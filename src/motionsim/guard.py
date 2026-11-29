@@ -214,6 +214,7 @@ WARNING_LEVEL: dict[Code, Level | None] = {
 # those. Each code is named, so that a new one is placed here on purpose and not by default.
 INFORMS = frozenset(
     {
+        Code.recovery_left_out,
         # where the point leaves the data a loss term was built from
         Code.current_below_data,
         Code.current_beyond_table,
@@ -257,8 +258,6 @@ INFORMS = frozenset(
         Code.range_runs_away,
         # what a result leaves out, or takes as typical
         Code.case_taken_as_sink,
-        Code.recovery_left_out,
-        Code.output_charge_left_out,
         Code.typical_values,
         # filled in for the user, and said with the answer that rests on it
         Code.junction_to_air_taken,
@@ -287,6 +286,11 @@ REFUSES = frozenset(
 FAULTS = frozenset({Code.search_open})
 # A figure taken for the user by a rule, or a cooling the tool sized: a caution each (D160).
 CAPS = frozenset(TAKEN)
+# A loss the result leaves out because the datasheet does not give its figure: the loss and
+# the temperature shown are too low by an amount this data cannot tell, so it neither passes
+# nor fails.
+# Each with the figure to give, as a typed part names it.
+LEFT_OUT = {Code.body_recovery_left_out: "q_rr", Code.output_charge_left_out: "q_oss"}
 # The remarks that say a loss is drawn past the end of its data: one of them is quoted with
 # a verdict that this decides.
 PAST_THE_DATA = (Code.current_beyond_table, Code.temperature_beyond_data)
@@ -335,6 +339,8 @@ def temperature_check(device: Device, op: OperatingPoint, result: Result, juncti
     tj_max = device.ratings.tj_max
     peak, _, high, spread, told = _range_said(result)
     reads = f"junction peaks at {peak:.0f} °C{spread}"
+    # The margin is counted from the top of the range, and says so where a range is given.
+    top = "the top of that range " if spread else ""
     if not (math.isfinite(result.tj_switch_peak) and math.isfinite(result.tj_diode_peak)):
         # No comparison with a figure that is not a number holds, so none is left to pass it.
         return Check(Level.fail, "temperature", "the junction temperature could not be worked out")
@@ -366,9 +372,9 @@ def temperature_check(device: Device, op: OperatingPoint, result: Result, juncti
         )
     if tj_max - high < junction_margin:
         return Check(
-            Level.caution, "temperature", f"{reads}, only {tj_max - high:.0f} K below the {tj_max:g} °C rating"
+            Level.caution, "temperature", f"{reads}, {top}only {tj_max - high:.0f} K below the {tj_max:g} °C rating"
         )
-    return Check(Level.ok, "temperature", f"{reads}, {tj_max - high:.0f} K below its {tj_max:g} °C rating")
+    return Check(Level.ok, "temperature", f"{reads}, {top}{tj_max - high:.0f} K below its {tj_max:g} °C rating")
 
 
 def current_checks(
@@ -409,7 +415,7 @@ def current_checks(
             )
         ]
     else:
-        out = [Check(Level.ok, "current", f"peak current {said} against a {r.i_nominal:g} A rating")]
+        out = [Check(Level.ok, "current", f"peak current {said} against the device's {r.i_nominal:g} A rating")]
     pulsed = pulsed_check(device, i_peak * share, half * share, shared, overshoot, i_limit, overshoot_from)
     return out if pulsed is None else [*out, pulsed]
 
@@ -519,6 +525,21 @@ def data_check(result: Result) -> Check:
     return Check(Level.ok, "data", "inside the datasheet's own curves")
 
 
+def left_out_checks(result: Result) -> list[Check]:
+    """Undecided for each loss left out for want of its figure: what is shown is too low by
+    an amount the data given cannot tell."""
+    return [
+        Check(
+            Level.undecided,
+            "data",
+            f"{note}: the loss and the temperature shown are too low by it, so this data cannot say whether "
+            "the design passes. Give the figure to decide",
+            field=LEFT_OUT[note.code],
+        )
+        for note in coded(result.limits, *LEFT_OUT)
+    ]
+
+
 def taken_checks(result: Result) -> list[Check]:
     """A caution for each figure taken for the user, naming the value used and its box."""
     return [Check(Level.caution, "data", str(note), field=note.field) for note in coded(result.notes, *CAPS)]
@@ -566,6 +587,30 @@ def edge_checks(device: Device, op: OperatingPoint, i_peak: float | None = None)
     return [Check(Level.caution, "edges", f"{fastest}: check the motor's insulation rating and cable length")]
 
 
+def induced_checks(device: Device, op: OperatingPoint, i_peak: float | None = None) -> list[Check]:
+    """A caution where the other switch's edge could lift this gate to its threshold: the
+    turn-off resistor that holds the overshoot is also what the gate is held off through."""
+    if device.package.integrated_driver:
+        return []
+    from motionsim.recommend.gate import HOT_THRESHOLD, induced_gate_voltage
+
+    found = induced_gate_voltage(device, op, i_peak)
+    if found is None or found[0] <= HOT_THRESHOLD * found[1]:
+        return []
+    lifted, threshold = found
+    return [
+        Check(
+            Level.caution,
+            "gate",
+            f"as the other switch of the leg turns on, its edge lifts this gate to about {written(lifted, 2)} V "
+            f"through the {written(op.rg_off or 0.0, 3)} Ω it is held off by, against a threshold of "
+            f"{written(threshold, 2)} V at 25 °C that falls as the junction heats: the leg could conduct through "
+            "both switches. A Miller clamp, a turn-off level below nought or a separate, lower turn-off path "
+            "holds it off; an estimate from the gate charges",
+        )
+    ]
+
+
 def solver_checks(result: Result) -> list[Check]:
     return [] if result.converged else [Check(Level.caution, "solver", "temperatures did not settle")]
 
@@ -602,9 +647,11 @@ def check(
         *current_checks(device, op, i_peak, overshoot, i_limit, ripple_pp, overshoot_from),
         *protection_checks(device),
         data_check(result),
+        *left_out_checks(result),
         *taken_checks(result),
         *board_checks(op, result),
         *dead_time_checks(device, op),
         *edge_checks(device, op, i_peak),
+        *induced_checks(device, op, i_peak),
         *solver_checks(result),
     ]

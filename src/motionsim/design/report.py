@@ -4,11 +4,13 @@ from __future__ import annotations
 
 import re
 
-from motionsim.design.table import WORD
+from motionsim.design.table import check_said, motor_said, outcome_said, said
 from motionsim.service.catalogue import FIELDS, MOTOR_NAMES
 from motionsim.text import capital, written
 
-TAG = {"ok": "Passes", "caution": "**Caution**", "undecided": "**Undecided**", "fail": "**Fails**"}
+
+def _tag(check: dict) -> str:
+    return "Passes" if check["level"] == "ok" else f"**{check_said(check)}**"
 
 
 def _n(value, unit: str = "", digits: int = 3) -> str:
@@ -84,7 +86,7 @@ def _head(result: dict) -> list[str]:
         f"{result['date']} · MotionSim {result['motionsim']}, an exploratory tool. Results are estimates from datasheet "
         "values, stated assumptions and simplified models. Verify by measurement before building anything.",
         "",
-        f"**Outcome: {result.get('outcome', 'not run')}.**",
+        f"**Outcome: {outcome_said(result)}.**",
         "",
     ]
     if result.get("refusals"):
@@ -163,10 +165,10 @@ def _fit_section(result: dict) -> list[str]:
 
 ALONE = {
     "ok": "{name} passes every check at this design point.",
-    "caution": "{name} can do this, with cautions to read below.",
+    "caution": "{name} passes, with what it asks for to read below.",
     "undecided": "{name} is not decided by this data: what the datasheet leaves out "
     "could change the answer. The check below says what would settle it.",
-    "fail": "{name} does not pass at this point: see the checks below.",
+    "fail": "{name} is ruled out at this point: see the checks below.",
 }
 
 
@@ -181,7 +183,7 @@ def _verdict_table(candidates: list[dict]) -> list[str]:
             lines.append(f"| {_md(x['name'])} | cannot run: {x.get('problem') or ''} | | | | | | | |")
             continue
         lines.append(
-            f"| {_md(x['name'])} | {WORD[x['level']]} | {_n(r['loss'], 'W')} | {_n(r['conduction'], 'W')} | {_n(r['switching'], 'W')} | "
+            f"| {_md(x['name'])} | {said(x['level'], x.get('checks') or [])} | {_n(r['loss'], 'W')} | {_n(r['conduction'], 'W')} | {_n(r['switching'], 'W')} | "
             f"{_n(r['tj_peak'], '°C')} | {_n(x.get('margin'), 'K')} | {_n(x.get('stall_tj'), '°C')} | "
             f"{_n(100 * x['efficiency'], '%') if x.get('efficiency') is not None else 'n/a'} |"
         )
@@ -200,7 +202,7 @@ def _candidate_section(x: dict) -> list[str]:
         lines += [_said(x["problem"]) + (f" {_said(x['fix'])}" if x.get("fix") else ""), ""]
     for k in x["checks"]:
         if k["level"] != "ok":
-            lines.append(f"- {TAG[k['level']].rstrip('*')}, {k['topic']}.** {_said(k['message'])}")
+            lines.append(f"- **{check_said(k)}, {k['topic']}.** {_said(k['message'])}")
     lines += [f"- Passes, {k['topic']}. {_said(k['message'])}" for k in x["checks"] if k["level"] == "ok"]
     lines += _listed("Gate drive:", (x.get("gate") or {}).get("lines"))
     lines += _listed("What it needs around it:", x.get("needs"))
@@ -247,7 +249,7 @@ def _motion_section(result: dict, name: str) -> list[str]:
         needs = f"; the link needs at least {_n(1e6 * q['c_needed'], 'µF')} to take it" if q.get("c_needed") else ""
         lines.append(f"- Braking returns {_n(q['returned'], 'J')}" + needs)
     lines += [f"- Starting: {_said(line)}" for line in (motion.get("start") or {}).get("lines", [])]
-    lines += [f"- {TAG[k['level']]}, {k['topic']}. {_said(k['message'])}" for k in motion["checks"]]
+    lines += [f"- {_tag(k)}, {k['topic']}. {_said(k['message'])}" for k in motion["checks"]]
     return [*lines, ""]
 
 
@@ -289,7 +291,7 @@ def _motors_section(result: dict, name: str) -> list[str]:
             lines.append(f"| {_md(mo['name'])} | cannot run: {mo['refused']} | | | | | | |")
             continue
         lines.append(
-            f"| {_md(mo['name'])} | {WORD.get(mo['level'], 'cannot run')} | {_n(mo['i_peak'], 'A')} | {_n(mo['loss'], 'W')} | {_n(mo['tj_peak'], '°C')} | "
+            f"| {_md(mo['name'])} | {motor_said(mo)} | {_n(mo['i_peak'], 'A')} | {_n(mo['loss'], 'W')} | {_n(mo['tj_peak'], '°C')} | "
             f"{_n(mo['margin'], 'K')} | {_n(mo['capacitor_rms'], 'A rms')} | "
             f"{_n(100 * mo['efficiency'], '%') if mo.get('efficiency') is not None else 'n/a'} |"
         )
@@ -315,11 +317,7 @@ def _front_end_section(result: dict) -> list[str]:
         f"- Mains current {_n(r['i_line'], 'A rms')}, power factor {_n(r['power_factor'], '')}".rstrip()
         + ("." if r.get("within_limit") is not False else ", over the harmonic limits of IEC 61000-3-2 class A."),
     ]
-    lines += [
-        f"- {WORD.get(c['level'], c['level']).capitalize()}: {_said(c['message'])}"
-        for c in r["checks"]
-        if c["level"] != "ok"
-    ]
+    lines += [f"- {check_said(c)}: {_said(c['message'])}" for c in r["checks"] if c["level"] != "ok"]
     return [*lines, ""]
 
 
@@ -371,6 +369,17 @@ def _rests_section(result: dict) -> list[str]:
     return ["## What this rests on", "", *dict.fromkeys(rests), ""] if rests else []
 
 
+def _lab_section(result: dict) -> list[str]:
+    from motionsim import labplan
+
+    found = result.get("lab_plan")
+    if not found or not found.get("tests"):
+        return []
+    # The part's name is the user's file's own: made safe here as everywhere in the report.
+    named = {**found, "lead": found["lead"].replace(found["device"], _md(found["device"]))}
+    return labplan.markdown(named)
+
+
 def markdown(result: dict) -> str:
     """The design as a report in Markdown: what was tested, the verdict and why, the motion,
     what to build, what the part can drive, and what the result rests on. Written to be read
@@ -387,6 +396,7 @@ def markdown(result: dict) -> str:
         *_front_end_section(result),
         *_build_section(result, name),
         *_drive_section(result, name),
+        *_lab_section(result),
         *_rests_section(result),
     ]
     return "\n".join(lines).rstrip() + "\n"

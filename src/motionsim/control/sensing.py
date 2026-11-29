@@ -310,9 +310,9 @@ class PositionSensing(Block):
 
     def reset(self) -> None:
         self._line: deque[float] = deque(maxlen=self._late + 1)
-        self._seen: deque[float] = deque(maxlen=self._window + 1)
+        self._seen: deque[tuple[float, int]] = deque(maxlen=self._window + 1)
         self._last: float | None = None
-        self._turned = 0.0
+        self._turns = 0
 
     def step(self, t: float, *inputs: float) -> tuple[float, ...]:
         theta, omega_m = inputs
@@ -323,12 +323,15 @@ class PositionSensing(Block):
         read = math.floor(self._line[0] / self._count) * self._count
         # The angle may come wrapped to one electrical turn: a jump of whole turns between two
         # samples is taken back out, so the speed is that of the shaft and not of the wrap.
+        # The turns are counted whole, apart from the angle: added to it they would grow
+        # without end, and single precision would lose the angle's own digits in the sum.
         if self._last is not None:
-            self._turned -= math.floor((read - self._last) / self._turn + 0.5) * self._turn
+            self._turns -= math.floor((read - self._last) / self._turn + 0.5)
         self._last = read
-        self._seen.append(read + self._turned)
+        self._seen.append((read, self._turns))
         span = len(self._seen) - 1
-        speed = (self._seen[-1] - self._seen[0]) / (span * self.ctx.ts) if span else omega_m
+        (old, old_turns), (new, new_turns) = self._seen[0], self._seen[-1]
+        speed = ((new - old) + (new_turns - old_turns) * self._turn) / (span * self.ctx.ts) if span else omega_m
         return pairs * read, speed, pairs * speed
 
 

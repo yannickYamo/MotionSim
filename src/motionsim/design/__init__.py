@@ -31,7 +31,7 @@ from motionsim.design.setup_file import (
     starting_setup,
     validate_setup,
 )
-from motionsim.design.table import COLUMNS, WORD, csv_text, rows
+from motionsim.design.table import COLUMNS, WORD, csv_text, outcome_said, rows
 from motionsim.errors import Refusal
 from motionsim.service.answers import refusal_of
 from motionsim.service.front_end import front_end as front_end_of
@@ -39,6 +39,7 @@ from motionsim.service.front_end import front_end as front_end_of
 # The steps a report is made of answer from what the page has just asked for the same
 # design, where it has: see service/remembered.py.
 from motionsim.service.remembered import capability, cycle, motor_fit, proposal, recommendations
+from motionsim.service.verdict import lab_plan
 from motionsim.service.verdict import stage as stage_of
 from motionsim.service.workspace import Workspace, bring_device
 
@@ -60,6 +61,7 @@ __all__ = [
     "markdown",
     "normalise_setup",
     "outcome_of",
+    "outcome_said",
     "report_date",
     "rows",
     "run",
@@ -267,6 +269,14 @@ def run(
             }
     if motors is not None:
         out["motors"] = [_one_motor(m, k, chosen, setup, workspace) for k, m in enumerate(motors)]
+    if out["outcome"] != "does not pass":
+        # The bench work the verdict asks for, for the part followed: a list, never a step that
+        # can refuse a design.
+        try:
+            out["lab_plan"] = lab_plan({**_base(setup), "device": chosen, "motion": out.get("motion")}, workspace)
+        except Exception as exc:
+            if refusal_of(exc) is None:
+                raise
     if "build" in steps:
         out["build"] = run_build(setup, workspace, chosen)
     if "drive" in steps:

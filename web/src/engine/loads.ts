@@ -78,7 +78,7 @@ export function applyPreset(p: LoadPreset): void {
   state.segments = segments;
   state.phases = phases;
   state.loadKind = p.id;
-  res.cycle = null;
+  res.cycle = res.lab = null;
   save(state);
 }
 

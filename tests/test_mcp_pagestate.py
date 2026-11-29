@@ -105,3 +105,10 @@ def test_parts_on_the_page_and_none_ticked_are_mended_with_the_lead_else_the_fir
     assert pagestate.parts_held(s) and (s["devices"], s["lead"]) == (["x"], "x")
     for s in ({"added": [], "devices": [], "lead": ""}, {"added": ["x"], "devices": ["x"], "lead": "x"}):
         assert not pagestate.parts_held(dict(s))
+
+
+def test_the_gates_level_when_off_is_set_and_sent_as_the_page_sends_it(setup) -> None:
+    state = pagestate.initial(setup)
+    assert state["conditions"]["v_drive_off"] == "" and pagestate.request(state)["conditions"]["v_drive_off"] is None
+    pagestate.set_fields(state, {"v_drive_off": -4}, setup)
+    assert pagestate.request(state)["conditions"]["v_drive_off"] == -4

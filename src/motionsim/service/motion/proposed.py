@@ -340,9 +340,18 @@ def _figures(out: dict) -> dict:
 
 
 def _refused(t: _Tried) -> Refusal:
+    if t.stop is not None and t.stop["level"] == "undecided":
+        # Undecided is not failing: no load is lighter than a figure the datasheet left out.
+        return Refusal(
+            f"no load can be proposed while the data leaves this design undecided. {t.stop['message'][:1].upper()}{t.stop['message'][1:]}",
+            "give the figure the check names",
+            "",
+        )
     said = "" if t.stop is None else f": {t.stop['message']}"
+    # At the search's own floor the figure says nothing of the design: said in words.
+    lightest = "a fiftieth of" if t.k <= 1.2 * LEAST else f"{written(t.k, 2)} times"
     return Refusal(
-        f"no load of this kind passes on this design, even at {written(t.k, 2)} times the usual one{said}",
+        f"no load of this kind passes on this design, even at {lightest} the usual one{said}",
         "lower the supply or the design point, take a larger part, or cool it better",
         "",
     )

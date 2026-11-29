@@ -8,6 +8,7 @@ const RESULTS = 5;
 const page = vi.hoisted(() => ({
   step: 1,
   opened: 0,
+  left: null as string | null,
 }));
 
 vi.mock("../src/actions", () => ({
@@ -42,6 +43,8 @@ vi.mock("../src/control/lab", () => ({
     page.opened += 1;
   }),
   unmount: vi.fn(),
+  // The scheme the lab was left on, once it has been opened: null until then.
+  openOn: () => page.left,
 }));
 
 const { api } = await import("../src/api");
@@ -95,6 +98,16 @@ describe("the rail's panel after a Reset", () => {
     controlEntry();
     await vi.waitFor(() => expect(controlReady()).toBe(true));
     expect(controlStatus().scheme).not.toBe("");
+    // Left on another scheme, the lab opens on that one again: the station names it, and the
+    // results say so beside the scheme recommended.
+    const recommended = controlStatus().scheme;
+    fromRail();
+    await vi.waitFor(() => expect(page.opened).toBeGreaterThan(0));
+    page.left = "Direct torque control";
+    expect(controlStatus().scheme).toBe("Direct torque control");
+    expect(controlEntry()).toContain(recommended);
+    expect(controlEntry()).toContain("The lab is on <b>Direct torque control</b>, as you left it.");
+    page.left = null;
     carry.clear();
     expect(controlReady()).toBe(false);
     expect(controlStatus()).toMatchObject({ scheme: "" });

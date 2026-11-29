@@ -64,6 +64,7 @@ class Code(str, Enum):
     case_taken_as_sink = "case-taken-as-sink"
     reverse_drop_assumed = "reverse-drop-assumed"
     recovery_left_out = "recovery-left-out"
+    body_recovery_left_out = "body-recovery-left-out"
     output_charge_left_out = "output-charge-left-out"
     typical_values = "typical-values"
     # What was filled in for the user before the answer that rests on it.

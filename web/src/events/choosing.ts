@@ -199,7 +199,7 @@ function pickOption(el: HTMLInputElement): void {
     at('[data-bind="conditions.cooling"]')?.focus();
   }
   if (bind === "start.method") {
-    res.cycle = null;
+    res.cycle = res.lab = null;
     draw.panel(true);
     at('[data-bind="start.method"]')?.focus();
   }

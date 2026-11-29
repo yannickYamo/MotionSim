@@ -285,7 +285,7 @@ def test_trajectory_checks_the_most_current_any_leg_carries(capsys, tmp_path) ->
     answer = json.loads(out)
     assert answer["i_peak"] == pytest.approx(25.0, abs=1e-9)
     current = next(c for c in answer["checks"] if c["topic"] == "current")
-    assert "peak current 25 A against a 30 A rating" in current["message"]
+    assert "peak current 25 A against the device's 30 A rating" in current["message"]
     assert status in (0, 3, 4)
 
 

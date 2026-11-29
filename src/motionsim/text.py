@@ -21,6 +21,16 @@ def written(value: float, digits: int = 3) -> str:
     return f"{x:.10g}"
 
 
+def scaled(value: float, unit: str, digits: int = 3) -> str:
+    """A quantity with the prefix it is spoken with: 3730000 J is "3.73 MJ", 0.0214 F "21.4 mF".
+    From a millionth to a thousand million; outside that, the plain figure."""
+    size = abs(float(value))
+    for factor, prefix in ((1e9, "G"), (1e6, "M"), (1e3, "k"), (1.0, ""), (1e-3, "m"), (1e-6, "µ")):
+        if size >= factor:
+            return f"{written(value / factor, digits)} {prefix}{unit}"
+    return f"{written(value, digits)} {unit}"
+
+
 def said(value: float, digits: int = 3) -> str:
     """`written`, for a sentence the control lab shows: its sign a true minus, as the page writes
     a figure (web/src/format.ts, minus). Not for a figure that is read back as a number."""

@@ -154,8 +154,10 @@ export function motorPanel(): string {
   const suggestion = res.suggestion && res.suggestion.id === underTest() ? res.suggestion : null;
   const fits = suggestion ? suggestion.data.motors : null;
   const device = setup.devices.find((d) => d.id === underTest());
+  // Said while the supply is still the example's: on another, the line would be of a design that is gone.
+  const onIts = suggestion && Math.round(Number(state.conditions.v_dc)) === Math.round(suggestion.data.v_supply);
   const suits =
-    suggestion && device
+    suggestion && device && onIts
       ? ` The example is wound for your ${Math.round(device.v_max)} V device, ` +
         `on about ${Math.round(suggestion.data.v_supply)} V.`
       : "";

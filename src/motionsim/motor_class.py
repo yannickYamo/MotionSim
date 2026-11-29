@@ -203,8 +203,9 @@ APPLICATION_MOTORS: dict[str, MotorClass] = {
     # back-EMF, and the ripple of a 48 kHz carrier to about a fifth of the current's peak.
     "drone": MotorClass("pmsm", 2, 50_000, 44.4, 1.5, {"magnets": "surface", "l": 3.5e-5, "rs": 0.012, "i_max": 41}),
     # A ceiling fan's outer-rotor brushless motor: 16 poles, 350 rpm at its top step from
-    # rectified mains, tens of watts; a few hundred milliamps and tens of ohms.
-    "ceiling": MotorClass("bldc", 8, 350, 325, 1.5, {"r": 24.0, "l": 0.048, "i_max": 0.45}),
+    # rectified mains, tens of watts; a few hundred milliamps and tens of ohms. Driven with
+    # sinusoidal currents and no sensor, as such fans are for their quiet.
+    "ceiling": MotorClass("pmsm", 8, 350, 325, 1.5, {"magnets": "surface", "l": 0.048, "rs": 24.0, "i_max": 0.45}),
     # A room air conditioner's rotary compressor motor: 6 poles, sealed in the shell and so
     # started without a sensor, about 1 kW at 4800 rpm.
     "compressor": MotorClass("pmsm", 3, 4800, 325, 1.6, {"magnets": "surface", "l": 0.008, "rs": 0.9, "i_max": 6}),

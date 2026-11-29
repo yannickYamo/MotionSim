@@ -518,10 +518,10 @@ class Practice:
 
 # One row an application the page offers (service/applications.py). The physics that decides
 # each row: whether the product has to hold or be loaded at standstill or at speeds where no
-# observer reads the rotor (a measured angle: joint, axis, tool), whether a torque is asked and
+# observer reads the rotor (a measured angle: joint, axis, tool, and a washer tumbling), whether a torque is asked and
 # the speed follows from the load over a range far into field weakening (vehicle, tool), and
 # whether the product is built without a rotor sensor (appliances, for cost, or sealed in a
-# shell) and so must be started open loop, under load where it is (washer, compressor,
+# shell) and so must be started open loop, under load where it is (compressor,
 # conveyor). The carrier ratio and the start's torque are read after (see `chosen`).
 #
 # Sources, by author and title:
@@ -579,10 +579,11 @@ PRACTICE: dict[str, Practice] = {
         "rotor: torque control on rotor position sensors (Hall sensors in practice), the speed following the work",
     ),
     "drum": Practice(
-        "sensorless_emf",
-        "sensorless",
-        "a washer's direct drive is built with no rotor sensor for its cost, and is started under the wet "
-        "laundry: " + _ON_OBSERVER,
+        "foc_servo",
+        "speed",
+        "a washer's direct drive tumbles the wet laundry each way at a few percent of its spin speed, and starts "
+        "under it, where no observer of the back-EMF reads the rotor: the speed and current cascade on rotor "
+        "position sensors (Hall sensors in practice)",
     ),
     "compressor": Practice(
         "sensorless_emf",

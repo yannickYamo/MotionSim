@@ -117,7 +117,7 @@ def _from_charges(device: Device, op: OperatingPoint, margin: float) -> _Needed:
     delay, rise, fall = turn_off_time(device, op.v_drive, op.rg_off, high, v_off)
     needed = delay + rise + fall
     took = (
-        f"turning off through {op.rg_off:g} ohm takes about {needed * 1e9:.0f} ns: "
+        f"turning off through {op.rg_off:g} Ω takes about {needed * 1e9:.0f} ns: "
         f"{delay * 1e9:.0f} ns before anything happens, {rise * 1e9:.0f} ns for the voltage "
         f"to rise, {fall * 1e9:.0f} ns for the current to fall (from the gate charges)"
     )
@@ -199,7 +199,10 @@ def _with_margins(device: Device, op: OperatingPoint, needed: _Needed, driver_mi
         lines.append(f"no shorter than {floor * 1e9:.0f} ns, the least a common driver or controller is set to")
     figures = {"t_dead": value}
     if needed.least is None:
-        lines.append(f"at least {value * 1e9:.0f} ns")
+        # The figure worked out, and the round one a drive is set to: the same one said everywhere else.
+        setting = _round_up(value)
+        rounded_up = f", set as {setting * 1e9:.0f} ns" if f"{setting * 1e9:.0f}" != f"{value * 1e9:.0f}" else ""
+        lines.append(f"at least {value * 1e9:.0f} ns{rounded_up}")
     else:
         least = max(with_margins(needed.least), floor)
         figures.update(estimated=1.0, t_dead_least=least)
@@ -289,19 +292,19 @@ def open_dead_time(device: Device, op: OperatingPoint) -> tuple[float | None, st
             Code.dead_time_estimated if advice.get("estimated") else Code.dead_time_taken,
             "t_dead",
             f"dead time taken as {found * 1e9:.0f} ns, {how}: its loss is counted. Much firmware runs 300 to "
-            "800 ns by default; give yours if it is longer",
+            "800 ns by default; give yours, and never set one shorter than this",
         )
     if found and not advice.get("usual"):
         found = _round_up(found)
         return found, Note(
             Code.dead_time_taken,
             "t_dead",
-            f"dead time taken as {found * 1e9:.0f} ns, from the datasheet's turn-off times: it takes from "
+            f"dead time taken as {found * 1e9:.0f} ns, from the datasheet's turn-off times: it takes a slice of "
             "the voltage the stage can give. Give yours if it differs",
         )
     return IGBT_DEAD_TIME, Note(
         Code.dead_time_taken,
         "t_dead",
         f"dead time taken as {IGBT_DEAD_TIME * 1e6:g} µs, usual for an IGBT: the datasheet gives no turn-off "
-        "times to work one out from. It takes from the voltage the stage can give. Give yours if it differs",
+        "times to work one out from. It takes a slice of the voltage the stage can give. Give yours if it differs",
     )

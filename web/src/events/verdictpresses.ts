@@ -2,6 +2,7 @@
 // as the user's own, the line under the verdict opening its finding, and the comparison's rows
 // of one device opened or shut.
 
+import { deep } from "../engine/deep";
 import { save } from "../state";
 import { app, draw, ui } from "../store";
 import { moreRows } from "../views/comparison";
@@ -40,4 +41,19 @@ export function openFinding(fold: string): void {
   const summary = row?.querySelector<HTMLElement>("summary");
   summary?.scrollIntoView({ block: "nearest" });
   summary?.focus({ preventScroll: true });
+}
+
+/** The lab plan, from its line on the verdict: the Limits tab opened at the plan itself. */
+export function openLabPlan(): void {
+  const { state } = app;
+  state.tab = "limits";
+  save(state);
+  draw.panel(true);
+  const head = at<HTMLElement>("#limits-lab");
+  if (head) {
+    head.tabIndex = -1;
+    head.focus({ preventScroll: true });
+    head.scrollIntoView({ block: "start" });
+  }
+  void deep();
 }

@@ -54,7 +54,7 @@ def _resistors(data: dict, device, gate, asked: OperatingPoint, i_peak: float):
         [*coded(gate.lines, Code.gate_drive_taken, Code.loop_inductance_taken)]
         + found.lines
         + (
-            [f"you gave {asked.rg_on:g} ohm on and {asked.rg_off:g} ohm off; the results use yours"]
+            [f"you gave {asked.rg_on:g} Ω on and {asked.rg_off:g} Ω off; the results use yours"]
             if yours
             else ["the results use these values, since you gave none"]
         ),

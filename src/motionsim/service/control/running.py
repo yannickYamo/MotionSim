@@ -322,7 +322,12 @@ def _sensing(trace: Trace, scheme: Scheme) -> dict | None:
         # what it told is said alone.
         return {"observer": observer.name, "polarity": float(trace.wire(f"{injected.name}.polarity")[-1])}
     if error.size == 0:
-        return None
+        # An open-loop start that came to its hand-over speed and was never handed over waited
+        # for the observer; one the run ended before has nothing to say yet.
+        opened = None if start is None or start.kind != "if_startup" else start
+        if opened is None or np.abs(trace.wire(f"{opened.name}.omega_e")).max() < opened.params["handover"]:
+            return None
+        return {"observer": observer.name, "waited": True}
     return {
         "observer": observer.name,
         "from": float(trace.time[kept][0]),
@@ -509,9 +514,13 @@ def prepared(data: dict, workspace: Workspace) -> Ready:
     if test.fault is not None and test.fault[1] == "open_switch" and inverter.fidelity != "switched":
         inverter = replace(inverter, fidelity="switched")
         taken.append("an open switch has edges for the diodes to take over at: the stage is run switched")
-    if test.duration > scenario.MOST_DURATION:
+    # A start with no encoder whose open-loop run-up outlasts a run is given longer (scenario.MOST_START).
+    long_start = kind == "start" and scenario.open_loop_time(scheme) > 0.0
+    most = scenario.most_start(design, scheme) if long_start else scenario.MOST_DURATION
+    most = max(most, scenario.MOST_DURATION)
+    if test.duration > most:
         raise Refusal(
-            f"the test would last {written(test.duration, 3)} s, and {scenario.MOST_DURATION:g} s is the most",
+            f"the test would last {written(test.duration, 3)} s, and {written(most, 3)} s is the most",
             "shorten the test",
             "scenario.duration" if "duration" in asked else "scenario.settle",
         )
@@ -548,7 +557,10 @@ def execute(data: dict, workspace: Workspace, ready: Ready | None = None) -> Gen
     design, rest, scheme, kind, asked = ready.design, ready.rest, ready.scheme, ready.kind, ready.asked
     ctx, compiled, inverter, planned = ready.ctx, ready.compiled, ready.inverter, ready.planned
     stable, machine, first, test = ready.stable, ready.machine, ready.first, ready.planned.test
-    if ready.instants <= MOST_STEPS and ready.seconds > RUN_BUDGET:
+    # A start given longer than a run for its open-loop run-up (scenario.MOST_START) is held by
+    # the sampling instants a run may have, not by the seconds the other tests are sized to.
+    long_start = kind == "start" and scenario.open_loop_time(scheme) >= scenario.longest(design, scheme)
+    if ready.instants <= MOST_STEPS and ready.seconds > RUN_BUDGET and not long_start:
         raise over(ready.seconds, RUN_BUDGET, ready.instants, "the run goes through")
     plant = Plant(machine, planned.shaft.inertia, planned.shaft.load, planned.held, inverter.r_on, ready.coupling)
     kernel = Kernel(compiled, ctx, plant, inverter, test)

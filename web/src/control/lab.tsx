@@ -314,6 +314,12 @@ export function unmount(host: HTMLDialogElement): void {
   roots.delete(host);
 }
 
+/** The scheme the lab holds for a design, where it was opened on it: what it opens on again. */
+export function openOn(key: string): string | null {
+  const s = lab.get();
+  return s.designKey === key && s.scheme ? s.scheme.label : null;
+}
+
 /** Put the lab in its dialog, on the design as the page has it now. */
 export function mount(host: HTMLDialogElement, opened: Opened): void {
   begin(opened.key, opened.design, opened.presets);

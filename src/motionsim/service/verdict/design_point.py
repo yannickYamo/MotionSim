@@ -58,6 +58,8 @@ def _candidate(c, key: str, gate) -> dict:
         "gate": _gate_out(gate),
         "pwm": _switching_period(c.device, c.design, gate.op) if ran else None,
         "link": {"capacitor_rms": c.design.capacitor_rms, "ripple_pp": c.design.ripple_pp} if ran else None,
+        # The fundamental's peak with this device in the stage: the one figure the page says of it.
+        "i_peak": c.design.stage.i_peak if ran else None,
     }
 
 
@@ -88,6 +90,39 @@ def proposal(data: dict, workspace: Workspace) -> dict:
         "tied": [by_object[id(c.device)] for c in level_with_best(candidates)],
         "motor": {"name": motor.name, "type": motor.type},
     }
+
+
+def lab_plan(data: dict, workspace: Workspace) -> dict:
+    """The bench tests one device's verdict asks for at the design point, in the order to do
+    them (labplan). `motion`, where given, is the motion's answer: its checks are counted."""
+    from motionsim import labplan
+    from motionsim.propose import propose
+
+    motor = _motor(data["motor"])
+    op = _conditions(data["conditions"], motor)
+    rpm, torque = point(data["conditions"])
+    _switched(motor, op, data["conditions"])
+    device = workspace.device(data["device"])
+    gate = _gate(device, op, motor, data["conditions"])
+    try:
+        found = propose([device], motor, rpm, torque, op, tune=lambda d: gate.op)[0]
+    except Unreachable as exc:
+        raise _unreachable(exc, op) from None
+    candidate = _candidate(found, data["device"], gate)
+    motion = data.get("motion") if isinstance(data.get("motion"), dict) else None
+    if found.design is None:
+        return labplan.plan(candidate, data["conditions"], {}, motion)
+    facts = {
+        "v_dc": op.v_dc,
+        "f_sw": op.f_sw,
+        # What a switch carries at the peak, all the devices that share it together.
+        "i_peak": found.design.stage.i_peak,
+        "parallel": gate.op.parallel,
+        "v_max": device.ratings.v_max,
+        "tj_max": device.ratings.tj_max,
+        "point": f"{rpm:g} rpm, {torque:g} N·m",
+    }
+    return labplan.plan(candidate, data["conditions"], facts, motion)
 
 
 def motor_point(data: dict, workspace: Workspace) -> dict:

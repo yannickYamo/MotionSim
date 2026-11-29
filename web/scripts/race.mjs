@@ -409,14 +409,16 @@ async function cancelLargest() {
   hold(/Stopped looking/.test((await page.textContent("#announce")) ?? ""), "the largest load: the stop is said");
   if (inBrowser) {
     // The engine stops before its next probe: it says so (a search left to run answers, and
-    // never says it stopped), and posts no probe after that. Probes it had posted before it
-    // heard, which a busy page reads late, are not counted against it.
+    // never says it stopped), and posts no probe of that search after that. Probes it had
+    // posted before it heard, which a busy page reads late, are not counted against it; nor
+    // are those of another search the page asks on its own (the control lab's run under the
+    // results), which has its turn before this one or after it.
     await page.waitForTimeout(Math.min(4 * twoProbes, 120000));
     const after = await page.evaluate((t) => window.__fromEngine.filter((m) => m.at > t).map((m) => m.data), cancelled);
     const stop = after.findIndex((m) => m.status === 499);
     hold(stop >= 0, "the largest load: the engine in the browser says the search stopped");
     hold(
-      stop >= 0 && after.slice(stop + 1).every((m) => !("probe" in m)),
+      stop >= 0 && after.slice(stop + 1).every((m) => !("probe" in m && m.id === after[stop].id)),
       "the largest load: the engine posts no probe once it has stopped",
     );
   }

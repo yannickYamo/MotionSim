@@ -607,7 +607,7 @@ def test_a_design_the_data_cannot_decide_says_so_and_exits_with_its_own_status(t
     assert out["outcome"] == "undecided" and code == 4
     assert cli.main(["design", "run", str(file), "--skip", "drive", "--skip", "build", "--skip", "motion"]) == 4
     report = capsys.readouterr().out
-    assert "**Outcome: undecided.**" in report and "**Undecided, temperature.**" in report
+    assert "**Outcome: Undecided on this data.**" in report and "**Undecided, temperature.**" in report
 
 
 def test_switching_faster_than_a_datasheet_model_follows_is_a_caution(workspace) -> None:

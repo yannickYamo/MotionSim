@@ -15,13 +15,13 @@ import { applicationNow, proposalFor, startingLoad } from "../engine/proposed";
 import { suggestFor } from "../engine/suggest";
 import { useBoardFigures } from "../board/reading";
 import { dropLayout, openEvent, toEventBox, useEstimate, resetEdge } from "../eventask";
-import { putBack } from "../follow";
+import { loadBack, putBack } from "../follow";
 import { openChat, wireChat } from "../chat/chat";
 import { forgetKey, openSettings, saveKey } from "../settings/actions";
 import { shown } from "../shown";
 import { save } from "../state";
 import type { State, Tab } from "../state";
-import { DEVICE, MOST, RESULTS, SUPPLY, ZOOMS } from "../steps";
+import { DEVICE, MOST, RESULTS, STEPS, SUPPLY, ZOOMS } from "../steps";
 import { openLimitFull, openMotionFull, openPwmFull } from "../actions/fullscreen";
 import { app, draw, invalidate, picked, redrawAll, res, shownMadeUp, ui } from "../store";
 import { at, say } from "../views/html";
@@ -29,7 +29,7 @@ import { toColumn } from "../views/oncolumn";
 import { openControl, fromRail } from "../control/entry";
 import { firstRunShown } from "../views/firstrun";
 import { choosePick, pickedId, taking, togglePick } from "./picker";
-import { openFinding, toggleMoreRows, useThisLoad } from "./verdictpresses";
+import { openFinding, openLabPlan, toggleMoreRows, useThisLoad } from "./verdictpresses";
 import { addFromMenu, editColumn, removeColumn, saveVariant, settleSwitch, shutDialog, undoColumn } from "./columns";
 import { cancelLargest, findLargest } from "./largest";
 import { shutMenu } from "./menus";
@@ -172,7 +172,6 @@ function setMapSide(el: HTMLElement): void {
 }
 
 // A part chosen in the list with none on the page yet is brought at once: the way on opens.
-// On the first visit's question the list only selects: Try it beside it brings the part.
 taking.chose = (made) => {
   if (made && !app.state.devices.length && !firstRunShown()) bringExample(made);
 };
@@ -212,15 +211,20 @@ function firstBack(): void {
   draw.panel();
 }
 
-/** The first visit's made-up part, chosen in its list: brought onto step 1, from which the
- *  steps lead on one by one (motor, supply and point, load) to the results. */
-function firstTry(): void {
-  const made = pickedId();
+/** The first visit's application: its made-up part brought with the motor, point and load such
+ *  a drive has, and the verdict opened at once. Every step stays one press away on the rail. */
+function firstApp(el: HTMLElement): void {
+  const made = el.dataset.firstApp;
   if (!made) return;
   ui.firstRun = false;
   ui.yourPart = false;
   picked.id = "";
   bringExample(made);
+  app.state.visited = STEPS.map((_, k) => k);
+  goTo(RESULTS);
+  // The application's motor and point are what was asked for, not figures that moved under
+  // the user: nothing is said of them moving, and nothing offers to put the old ones back.
+  ui.firstApp = made;
 }
 
 /** The figures typed in the compact table: a range in a box is read as its middle, and the part
@@ -287,7 +291,7 @@ function setFocus(el: HTMLElement): void {
   if (state.focus === el.dataset.focus) return;
   state.focus = el.dataset.focus!;
   res.cycle = res.grid = res.advised = null;
-  res.capable = null;
+  res.capable = res.lab = null;
   res.biggest = null;
   if (state.compare !== "devices") invalidate("compared");
   save(state);
@@ -330,6 +334,7 @@ function settleFollowed(el: HTMLElement): void {
   const { state, setup } = app;
   if (el.dataset.followed === "back") {
     for (const change of [...(ui.followed?.changes ?? [])].reverse()) putBack(state, setup, change);
+    if (loadBack(state, ui.followed?.load)) invalidate("motion");
     res.fit = null;
     fitFor(true);
   }
@@ -486,7 +491,8 @@ const PRESSES: [string, Press][] = [
     },
   ],
   ["yourPart", openYourPart],
-  ["firstTry", firstTry],
+  ["firstApp", firstApp],
+  ["labPlan", openLabPlan],
   ["firstBack", firstBack],
   ["quickAdd", () => void quickAdd()],
   ["unpin", unpinA],

@@ -259,7 +259,7 @@ def test_a_scheme_read_through_an_encoder_is_exported_and_steps_as_the_simulatio
     r = out["replay"]
     assert r["ran"] and r["passed"], r["said"]
     source = unzipped(out["zip"])["core/motionsim_ctrl.c"]
-    assert "sensor = encoder" in source and "b->turned" in source
+    assert "sensor = encoder" in source and "b->turns" in source
 
 
 @needs_compiler
@@ -299,3 +299,104 @@ def test_the_readme_says_when_the_currents_are_sampled_for_every_update(timing, 
     scheme["timing"] = {**scheme["timing"], **timing}
     out = bundle(base | {"scheme": scheme}, ws)
     assert said in unzipped(out["zip"])["README.md"]
+
+
+def test_no_name_of_a_scheme_reaches_the_c_as_code():
+    """A scheme's label is written into comments of the C, its blocks' names into its names and
+    a table of strings, and the replay compiles all of it on this machine. A label that would end
+    the comment, join a line or read as a trigraph stays words inside it; a block's name or a
+    scheme's id that is not a plain name is refused."""
+    from motionsim.control.codegen.firmware import outside, uncommented
+
+    ws = workspace()
+    base = started("example-mosfet", ws)
+    scheme = next(x for x in posted("/api/control/presets", base, ws)["schemes"] if x["id"] == "foc_torque")
+    for hostile in ("Is this better?? */ int injected(void); /* \\", "x *\\ int injected(void); \\* y"):
+        ready = prepared(base | {"scheme": scheme | {"label": hostile}}, ws)
+        check(ready.compiled)
+        g = generate(ready.compiled, ready.ctx, [hostile])
+        assert "injected" in g.source and "injected" in g.header  # the words are there, as words
+        for written in (g.header, g.source):
+            assert "injected(" not in uncommented(written) and outside(written) is None
+    for name in ('x"}; int injected(void) { return 7; } static const char *const Q[] = {"y', "x */ y", "asm", "9x", ""):
+        text = (
+            json.dumps(scheme)
+            .replace('"position"', json.dumps(name))
+            .replace('"position.', json.dumps(name)[:-1] + ".")
+        )
+        status, body = dispatch("/api/control/export_c", base | {"scheme": json.loads(text)}, ws)
+        assert status == 422 and "cannot name a block" in body["refused"], name
+    status, body = dispatch(
+        "/api/control/export_c", base | {"scheme": scheme | {"id": "x). */\nint injected(void);\n/* ("}}, ws
+    )
+    assert status == 422 and "cannot be a scheme's id" in body["refused"]
+
+
+def test_the_replay_compiles_nothing_that_reaches_past_the_export(tmp_path):
+    (tmp_path / "core").mkdir()
+    (tmp_path / "test").mkdir()
+    (tmp_path / "core" / "motionsim_ctrl.c").write_text('#include "/etc/passwd"\n', encoding="utf-8")
+    (tmp_path / "test" / "replay.c").write_text("int main(void) { return 0; }\n", encoding="utf-8")
+    built, why = replay._compiled("cc", tmp_path, "double")
+    assert built is None and "reaches outside" in why
+
+
+LONG_RUN = r"""
+#include <math.h>
+#include <stdio.h>
+#include "motionsim_ctrl.h"
+int main(void) {
+    static motionsim_ctrl_state s;
+    motionsim_ctrl_in in = {0};
+    motionsim_ctrl_out out;
+    const double speed = 314.159265, pairs = PAIRS, ts = TS, two_pi = 6.283185307179586;
+    double angle = 0.0, early = 0.0, late = 0.0;
+    long k, steps = STEPS;
+    motionsim_ctrl_init(&s);
+    in.v_dc = 48.0f;
+    for (k = 0; k < steps; k++) {
+        angle += pairs * speed * ts;
+        if (angle >= 3.141592653589793) angle -= two_pi; /* as an encoder gives it: one turn */
+        in.theta_e = (ms_real)angle;
+        in.omega_m = (ms_real)speed;
+        motionsim_ctrl_step(&s, &in, &out);
+        if (k >= 100 && k < 20100 && fabs(out.omega_m - speed) > early) early = fabs(out.omega_m - speed);
+        if (k >= steps - 20000 && fabs(out.omega_m - speed) > late) late = fabs(out.omega_m - speed);
+    }
+    printf("%.9g %.9g\n", early / speed, late / speed);
+    return 0;
+}
+"""
+
+
+@needs_compiler
+def test_an_encoder_reads_the_speed_as_well_after_minutes_in_single_precision(tmp_path):
+    """The exported C in single precision, an encoder at 3000 rpm for two minutes of samples:
+    the speed it reads is no further off at the end than in the first second. A sum of turns
+    that grows with the run loses the angle's digits and fails this."""
+    import subprocess
+
+    ws = workspace()
+    base = started("example-mosfet", ws)
+    scheme = next(x for x in posted("/api/control/presets", base, ws)["schemes"] if x["id"] == "foc_torque")
+    for block in scheme["blocks"]:
+        if block["kind"] == "position_sensing":
+            block["params"]["sensor"] = "encoder"
+    ready = prepared(base | {"scheme": scheme}, ws)
+    g = generate(ready.compiled, ready.ctx, ["a made-up design"])
+    (tmp_path / "motionsim_ctrl.h").write_text(g.header, encoding="utf-8")
+    (tmp_path / "motionsim_ctrl.c").write_text(g.source, encoding="utf-8")
+    run = LONG_RUN.replace("PAIRS", str(ready.ctx.pole_pairs)).replace("TS", repr(ready.ctx.ts))
+    (tmp_path / "long.c").write_text(run.replace("STEPS", "2400000"), encoding="utf-8")
+    out = tmp_path / "long"
+    built = subprocess.run(
+        [*replay.compiler().split(), "-std=c99", "-O2", "-o", str(out), "motionsim_ctrl.c", "long.c", "-lm"],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert built.returncode == 0, built.stderr
+    early, late = map(float, subprocess.run([str(out)], capture_output=True, text=True, check=True).stdout.split())
+    assert early < 0.03, early  # a count of 4096 over the eight samples the speed is taken on
+    assert late <= 1.2 * early, (early, late)

@@ -22,6 +22,11 @@ ROUTES = ("presets", "loops", "run", "explorations", "sweep")
 NAN, INF = float("nan"), float("inf")
 HOSTILE = (True, False, 0, -1, 2.5, 1e300, -1e300, NAN, INF, 2**70, "x", "1e3", [], [1, 2], ["a"], {}, {"a": 1}, [[]])
 
+# A trip of 2.5 s is a length the lab takes, and runs: 2.5 s of a tripped drive, which is over
+# half a minute of work here and past the time limit on a slower machine. It is no wrong kind
+# of value, and what a trip does is held by tests/test_control_trip_load.py.
+LONG = ("scenario", "trip", "duration")
+
 
 @pytest.fixture(scope="module")
 def ws():
@@ -103,6 +108,8 @@ def answered(route: str, data: dict, ws) -> tuple[int, dict]:
 @pytest.mark.parametrize("path", fields(), ids=".".join)
 def test_a_field_given_a_value_of_the_wrong_kind_is_refused_in_words_or_runs(ws, base, scheme, route, path) -> None:
     for value in HOSTILE:
+        if path == LONG and value == 2.5:
+            continue
         status, body = answered(route, with_field(base, scheme, path, value), ws)
         assert status in (200, 422), f"{'.'.join(path)} = {value!r}: {status} {body}"
         if status == 422:

@@ -459,7 +459,7 @@ APPLICATIONS: dict[str, Application] = {
         "A quick programme: a wet load tumbled each way at 45 rpm, two rinses, then a spin to 1400 rpm, half an hour",
         ("inertia", "friction_coulomb", "friction_viscous", "tumble_mass", "tumble_radius"),
         _washer,
-        Usage(220, "runs", "220 washes a year, what an energy label counts"),
+        Usage(220, "runs", "what an energy label counts"),
         motor="washer",
         why=(
             "8 kg of dry laundry holds about as much again of water: 16 kg wet, half of it lifted on the "
@@ -497,7 +497,7 @@ APPLICATIONS: dict[str, Application] = {
         "steady, manoeuvres and a landing",
         ("fan_coefficient", "inertia", "friction_coulomb"),
         _drone,
-        Usage(150, "runs", "150 flights a year, about three a week through the flying season"),
+        Usage(150, "runs", "about three flights a week through the flying season"),
         motor="drone",
         start="open_loop",
         why=(
@@ -530,7 +530,7 @@ APPLICATIONS: dict[str, Application] = {
         "A rotary compressor started against pressure, run fast to cool the room, then slower, and off",
         ("constant_torque", "pulsation_torque", "breakaway_torque", "inertia"),
         _compressor,
-        Usage(1500, "hours", "1500 hours of cooling a year"),
+        Usage(1500, "hours", "a cooling season"),
         motor="compressor",
         start="open_loop",
         why=(
@@ -547,7 +547,7 @@ APPLICATIONS: dict[str, Application] = {
         "Torque grows with the square of speed: a soft start, then running for hours",
         ("fan_coefficient", "inertia", "friction_coulomb", "gear_ratio"),
         _pump,
-        Usage(5000, "hours", "a circulating pump runs most of the year: 5000 hours"),
+        Usage(5000, "hours", "a circulating pump runs most of the year"),
         start="open_loop",
         why=(
             "a centrifugal pump or fan: 80% of the design torque at the design speed, a fan's law",
@@ -560,6 +560,7 @@ APPLICATIONS: dict[str, Application] = {
         ("constant_torque", "breakaway_torque", "inertia", "gear_ratio", "gear_efficiency"),
         _conveyor,
         Usage(4000, "hours", "two shifts a working day"),
+        start="open_loop",
         why=(
             "60% of the design torque to move the goods, and a quarter more at standstill for the "
             "static friction of a loaded belt",
@@ -612,7 +613,7 @@ APPLICATIONS: dict[str, Application] = {
         "Started into the work, bogged down near a stall, and rests between: " + HOUR,
         ("constant_torque", "breakaway_torque", "inertia", "gear_ratio"),
         _tool,
-        Usage(300, "hours", "a trade's 300 hours a year"),
+        Usage(300, "hours", "a trade's use"),
         why=(
             "65% of the design torque to cut at full speed, rising as the tool slows as a bit or a blade "
             "biting deeper does: 30% more at standstill, gone by half its speed; started into the work, "

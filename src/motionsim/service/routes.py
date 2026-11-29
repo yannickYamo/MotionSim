@@ -21,6 +21,7 @@ from motionsim.service.remembered import capability, cycle, motor_fit, proposal,
 from motionsim.service.validate import asked
 from motionsim.service.verdict import (
     compare,
+    lab_plan,
     largest_current,
     motor_point,
     simulate,
@@ -73,6 +74,7 @@ ROUTES: dict[str, Route] = {
     "/api/compare": compare,
     "/api/max-current": largest_current,
     "/api/point": motor_point,
+    "/api/lab-plan": lab_plan,
     "/api/trajectory": trajectory,
     "/api/cooling": cooling_offer,
     "/api/event": lambda data, ws: _event(data, ws),
@@ -89,7 +91,7 @@ ROUTES: dict[str, Route] = {
 # Requests that bring a device in: their figures are text and names, checked by what reads them.
 ADDING: dict[str, Route] = {
     "/api/device": lambda data, ws: add_device(data.get("name", ""), data.get("text", ""), ws),
-    "/api/typed": lambda data, ws: add_typed(data.get("figures"), ws),
+    "/api/typed": lambda data, ws: add_typed(data.get("figures"), ws, data.get("replaces")),
     "/api/measure": lambda data, ws: add_measurement(
         data.get("device", ""), data.get("name", ""), data.get("text", ""), ws
     ),

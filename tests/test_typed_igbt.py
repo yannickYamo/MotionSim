@@ -199,6 +199,18 @@ def test_the_page_takes_a_typed_igbt_and_names_it_by_its_kind(tmp_path) -> None:
     assert caught.value.field == "rds_on"
 
 
+def test_a_typed_part_typed_again_is_the_same_part_and_another_one_is_a_second(tmp_path) -> None:
+    ws = page.Workspace(tmp_path)
+    first = page.add_typed(HOT, ws)["device"]
+    # Given a figure more from the part it was, it keeps its name and is written over.
+    again = page.add_typed(HOT, ws, first["id"])["device"]
+    typed = lambda: [d["name"] for d in ws.listing() if d["name"].startswith("Typed")]
+    assert (again["id"], again["name"]) == (first["id"], first["name"]) and typed() == ["Typed IGBT 1"]
+    # Typed with nothing said of another part, it stands beside the first.
+    second = page.add_typed(HOT, ws)["device"]
+    assert second["name"] == "Typed IGBT 2" and len(typed()) == 2
+
+
 def test_the_command_line_builds_a_typed_igbt_from_its_template(tmp_path, capsys) -> None:
     from motionsim import cli
 

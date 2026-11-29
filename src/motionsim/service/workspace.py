@@ -252,8 +252,10 @@ def add_device(name: str, text: str, workspace: Workspace) -> dict:
     return {"device": workspace.summary(key, device)}
 
 
-def add_typed(figures: dict | None, workspace: Workspace) -> dict:
-    """A device from the figures the user typed in, built and kept like any other."""
+def add_typed(figures: dict | None, workspace: Workspace, replaces: object = None) -> dict:
+    """A device from the figures the user typed in, built and kept like any other. Typed again
+    with a figure more, it is the same part: `replaces` is the part it was, whose name is then
+    free for it, so that it is written over and not kept beside itself."""
     import re
 
     from motionsim.fit.typed import Mistyped, from_figures, typed_keys
@@ -268,7 +270,7 @@ def add_typed(figures: dict | None, workspace: Workspace) -> dict:
             f"a typed part holds {', '.join(sorted(known))}",
             stray[0],
         )
-    names = {d["name"] for d in workspace.listing()}
+    names = {d["name"] for d in workspace.listing() if d["id"] != replaces}
     try:
         device = from_figures(figures or {}, lambda name: name in names)
     except Mistyped as exc:

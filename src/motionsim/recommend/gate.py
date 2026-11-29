@@ -3,6 +3,7 @@ resistors a run is made with where the user left them open."""
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field, replace
 
 import numpy as np
@@ -152,7 +153,10 @@ def _resistor_limits(
         on[f"gate driver's {driver_peak:g} A peak"] = (op.v_drive - low) / driver_peak
         off[f"gate driver's {driver_peak:g} A peak"] = (op.v_drive - low) / driver_peak
     else:
-        lines.append("the gate driver's peak current is not considered: give it to include it")
+        lines.append(
+            "the gate driver's peak current is not considered: the edges are as fast as said only with a driver that "
+            "gives the gate swing over the resistor at its peak"
+        )
     for limits in (on, off):
         if not limits:
             # Nothing outside the chip slows this edge: it is as fast as the chip's own gate
@@ -181,20 +185,20 @@ def _fitted(name: str, limits: dict[str, float], inside: float | None) -> tuple[
             Note(
                 Code.gate_resistor,
                 figure,
-                f"{name}: {written(inside, 2)} ohm in total, which is the transistor's own gate resistance: no "
+                f"{name}: {written(inside, 2)} Ω in total, which is the transistor's own gate resistance: no "
                 f"external resistor is needed for the limits, and none can make it faster",
             )
         ]
     lines: list[str] = [
-        Note(Code.gate_resistor, figure, f"{name}: at least {written(value, 2)} ohm in total, set by {reason}")
+        Note(Code.gate_resistor, figure, f"{name}: at least {written(value, 3)} Ω in total, set by {reason}")
     ]
     if inside is not None:
         lines.append(
             Note(
                 Code.gate_resistor,
                 figure,
-                f"{name}: the transistor's own gate resistance is {written(inside, 2)} ohm of that, leaving "
-                f"{written(max(value - inside, 0), 2)} ohm for the driver and the external resistor",
+                f"{name}: the transistor's own gate resistance is {written(inside, 2)} Ω of that, leaving "
+                f"{written(max(value - inside, 0), 3)} Ω for the driver and the external resistor",
             )
         )
     return value, lines
@@ -287,8 +291,8 @@ def _along_the_figure(e_on: SwitchingEnergy, op: OperatingPoint, rg_on: float, r
     lo, hi = e_on.rg_values[0], e_on.rg_values[-1]
     lines = [
         f"the losses follow your gate resistors along the datasheet's own figure of switching "
-        f"energy against gate resistance, measured from {lo:g} to {hi:g} ohm at one current",
-        f"the datasheet's switching energy was taken at {e_on.rg:g} ohm",
+        f"energy against gate resistance, measured from {lo:g} to {hi:g} Ω at one current",
+        f"the datasheet's switching energy was taken at {e_on.rg:g} Ω",
     ]
     if not (lo <= rg_on <= hi and lo <= rg_off <= hi):
         lines.append(
@@ -302,7 +306,7 @@ def _tested_with(rg: float | None, rg_off: float | None, follows: bool) -> list[
     they were taken with, and what another resistor would do."""
     lines: list[str] = []
     if rg:
-        both = f"{rg:g} ohm" if rg_off == rg else f"{rg:g} ohm turning on and {rg_off:g} ohm turning off"
+        both = f"{rg:g} Ω" if rg_off == rg else f"{rg:g} Ω turning on and {rg_off:g} Ω turning off"
         lines.append(
             f"the losses are the datasheet's measured switching energy, taken with a gate "
             f"resistor of {both}: start with that"
@@ -436,6 +440,36 @@ def edge_rates(device: Device, op: OperatingPoint, i_peak: float | None = None) 
     return (on, off) if held is None else (min(on, held[0]), min(off, held[1]))
 
 
+HOT_THRESHOLD = 0.75  # of the threshold at 25 °C: what a hot junction is taken to keep of it
+
+
+def induced_gate_voltage(device: Device, op: OperatingPoint, i_peak: float | None = None) -> tuple[float, float] | None:
+    """V, the most the gate of the switch that is off is lifted to as the other switch of its
+    leg turns on, and the threshold it is held against; None where the charges do not give it.
+
+    The drain's edge pushes a current C_gd·dv/dt out of the gate, through the turn-off
+    resistor to the driver's low level; the gate's own capacitance takes it up meanwhile.
+    Over an edge that lasts V_dc/(dv/dt) the gate rises by
+    R_off·C_gd·(dv/dt)·(1 − exp(−t_edge/(R_off·C_iss))): the resistor's drop for a slow edge
+    or a small resistor, and for a large one the capacitive divider C_gd·V_dc/C_iss, which no
+    resistor lowers. C_gd is the gate-drain charge over the supply voltage, C_iss the charge
+    to the threshold over the threshold. An estimate: the loop's inductance and the
+    source's are left out, and each adds to it."""
+    from motionsim.recommend.turn_off import _gate
+
+    rates = edge_rates(device, op, i_peak)
+    c = device.switch.charge
+    if rates is None or c is None or not op.rg_off:
+        return None
+    c_iss, v_th, _ = _gate(device)
+    if v_th <= 0 or c_iss <= 0:
+        return None
+    c_gd = miller_charge(c, op.v_dc) / op.v_dc
+    edge = op.v_dc / rates[0]
+    lifted = op.rg_off * c_gd * rates[0] * -math.expm1(-edge / (op.rg_off * c_iss))
+    return (op.v_drive_off or 0.0) + lifted, v_th
+
+
 def _choose_gate(device: Device, op: OperatingPoint, i_peak: float) -> GateDrive:
     """The conditions with the gate drive filled in where the user left it open.
 
@@ -479,7 +513,7 @@ def _low_level(device: Device, op: OperatingPoint) -> tuple[OperatingPoint, list
                 Code.gate_drive_taken,
                 "v_drive_off",
                 f"gate driver's low level taken as {usual:g} V, usual for a {device.technology}: the turn-off is "
-                "that much faster, and its resistor larger; give v_drive_off if yours differs",
+                "that much faster, and its resistor larger; give the gate level when off if yours differs",
             )
         ]
         if usual

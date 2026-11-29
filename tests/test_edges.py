@@ -354,8 +354,8 @@ def test_the_reports_tables_put_each_figure_under_its_own_heading() -> None:
         ],
     }
     text = design.markdown(result)
-    assert "| X | passes | 30 W | 10 W | 20 W | 90 °C | 60 K | 95 °C | 90 % |" in text
-    assert "| m | passes | 10 A | 20 W | 90 °C | 60 K | 5 A rms | 90 % |" in text
+    assert "| X | Passes | 30 W | 10 W | 20 W | 90 °C | 60 K | 95 °C | 90 % |" in text
+    assert "| m | Passes | 10 A | 20 W | 90 °C | 60 K | 5 A rms | 90 % |" in text
 
 
 def test_a_file_named_like_a_made_up_part_does_not_take_its_place(tmp_path) -> None:

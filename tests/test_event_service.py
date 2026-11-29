@@ -253,3 +253,10 @@ def test_an_igbt_driven_to_its_plateau_and_no_further_is_refused_for_the_event(w
     assert got["status"] == 422, got
     assert got["body"]["field"] == "v_drive"
     assert f"the plateau is {plateau:g} V" in got["body"]["refused"]
+
+
+def test_the_designs_gate_level_when_off_is_the_events(ws, answers) -> None:
+    start, _, _ = answers["example-mosfet"]
+    body = {**start, "conditions": {**start["conditions"], "v_drive_off": -4}, "device": "example-mosfet"}
+    got = ask(ws, "/api/event", body)["body"]
+    assert got["used"]["v_off"] == -4 and "v_off" not in {a["field"] for a in got["assumed"]}

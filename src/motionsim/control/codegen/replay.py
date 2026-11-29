@@ -44,6 +44,7 @@ from pathlib import Path
 import numpy as np
 
 from motionsim.control.blocks import Context
+from motionsim.control.codegen.firmware import outside
 from motionsim.control.codegen.writer import Generated
 from motionsim.control.observers import wrapped
 from motionsim.control.presets import Design
@@ -245,8 +246,14 @@ def _compiled(cc: str, root: Path, precision: str) -> tuple[Path | None, str]:
     # is of the C against the arithmetic of the simulation, one rounding an operation.
     flags = ["-std=c99", "-O2", "-ffp-contract=off", "-Wall", "-Wextra", "-DMOTIONSIM_CTRL_REPLAY"]
     flags += ["-DMOTIONSIM_CTRL_DOUBLE"] if precision == "double" else []
+    sources = [root / "core" / "motionsim_ctrl.c", root / "test" / "replay.c"]
+    # What is compiled here runs on this machine: nothing that reaches past the export's own
+    # files is, as with a port's.
+    for source in [*sources, *sorted((root / "core").glob("*.h"))]:
+        if (reach := outside(source.read_text(encoding="utf-8"))) is not None:
+            return None, f"{source.name}: {reach}"
     command = [*cc.split(), *flags, "-I", str(root / "core"), "-o", str(out)]
-    command += [str(root / "core" / "motionsim_ctrl.c"), str(root / "test" / "replay.c"), "-lm"]
+    command += [*map(str, sources), "-lm"]
     done = subprocess.run(command, capture_output=True, text=True, timeout=SECONDS, check=False)
     return (out if done.returncode == 0 else None), (done.stderr or "").strip()
 

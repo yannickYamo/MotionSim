@@ -10,7 +10,7 @@ import { presetsFor } from "./engine/loads";
 import { suggestFor } from "./engine/suggest";
 import { readMission } from "./mission";
 import { save } from "./state";
-import { LOAD, MOTOR, RESULTS, STEPS } from "./steps";
+import { DEVICE, LOAD, MOTOR, RESULTS, STEPS } from "./steps";
 import { app, conditionsGiven, draw, invalidate, res, ui } from "./store";
 import { $, reduced } from "./views/html";
 
@@ -34,9 +34,15 @@ export async function addMission(file: File): Promise<void> {
   schedule();
 }
 
+/** A part's "added" is said once, on the visit it was added in: not on every return to the step. */
+function addedSaid(to: number): void {
+  if (app.state.step === DEVICE && to !== DEVICE && ui.reading?.outcome) ui.reading = null;
+}
+
 export function goTo(step: number, fromHistory = false): void {
   const { state } = app;
   ui.missionFault = null; // a file refused is said where it was refused, not for ever after
+  addedSaid(step);
   if (!fromHistory && step !== state.step) history.pushState({ step }, "");
   const way = Math.sign(step - state.step); // forward from the right, back from the left
   void suggestFor();

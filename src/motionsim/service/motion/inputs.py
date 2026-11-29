@@ -4,7 +4,7 @@ the conditions, the load and how it moves or a mission profile, the heatsink and
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
@@ -14,6 +14,7 @@ from motionsim.engine import OperatingPoint
 from motionsim.engine.notes import Code, code_of
 from motionsim.errors import Refusal
 from motionsim.load import Load, Profile
+from motionsim.motor import Unreachable
 from motionsim.service.answers import reason_of
 from motionsim.service.validate import MOST_SPEED, MOST_TORQUE, _conditions, _count, _motor, _number
 from motionsim.service.verdict import _gate
@@ -264,6 +265,50 @@ def _heatsink(data: dict, op: OperatingPoint, length: float = 0.0, steady: bool 
     return None, method
 
 
+# The motion's peak is read at instants and without the switching ripple, and its heaviest
+# moment falls between them: the gate drive is chosen for this much more than the largest read.
+PEAK_ROOM = 1.05
+
+
+def _most_current(motor, op, instants) -> float:
+    """A peak, the largest phase current a motion's instants ask of the motor; nought for the
+    instants it cannot reach, which the motion itself is refused or marked for."""
+    most = 0.0
+    for x in instants:
+        try:
+            most = max(most, motor.stage(x.motor_rpm, x.motor_torque, op.v_dc, op.pwm).i_peak)
+        except (Unreachable, Refusal, ValueError):
+            continue
+    return most
+
+
+def _motion_gate(device, op, motor, conditions: dict, asked) -> tuple:
+    """The conditions a motion is judged with, its gate drive in them, and what was taken for
+    it. One board runs the design point and the motion: its resistors are chosen for the larger
+    of their currents, and where that is the motion's the resistor to fit is said, beside the
+    design point's."""
+    from motionsim.recommend import USUAL_LOOP
+
+    most = _most_current(motor, op, asked)
+    gate = _gate(device, op, motor, conditions, at_least=PEAK_ROOM * most)
+    alone = _gate(device, op, motor, conditions).op.rg_off
+    above = _gate(device, op, motor, conditions, at_least=most).op.rg_off
+    op = gate.op
+    taken: list = [line for line in gate.lines if code_of(line) in (Code.dead_time_taken, Code.dead_time_estimated)]
+    if op.l_loop is None:
+        # A motion's overshoot is checked whether or not the loop inductance was given: left out,
+        # the check would pass a turn-off resistor that cannot hold the motion's peak. It is the
+        # one the resistors are chosen with.
+        op = replace(op, l_loop=USUAL_LOOP)
+        taken.append(f"loop inductance taken as {USUAL_LOOP * 1e9:g} nH for the motion's overshoot: give your board's")
+    if op.rg_off is not None and alone is not None and above is not None and above > alone:
+        taken.append(
+            f"the motion's most current is above the design point's: fit the turn-off resistor chosen for it, "
+            f"{written(op.rg_off, 2)} Ω, where the design point alone takes {written(alone, 2)} Ω"
+        )
+    return op, taken
+
+
 def motion_inputs(data: dict, workspace: Workspace) -> Motion:
     """Everything a motion is followed with, checked: the motor and conditions, the device
     and its gate drive, the load and its motion or a mission profile, the heatsink, how
@@ -271,9 +316,6 @@ def motion_inputs(data: dict, workspace: Workspace) -> Motion:
     motor = _motor(data["motor"])
     op = _conditions(data["conditions"], motor)
     device = workspace.device(data["device"])
-    gate = _gate(device, op, motor, data["conditions"])
-    op = gate.op
-    taken = [line for line in gate.lines if code_of(line) in (Code.dead_time_taken, Code.dead_time_estimated)]
     mission = _mission(data.get("mission"))
     load, profile = _load_and_profile(data, mission)
     repeats = _count(data.get("repeats", 1), "repeats", low=1, high=50, field="repeats")
@@ -291,6 +333,10 @@ def motion_inputs(data: dict, workspace: Workspace) -> Motion:
         _within_any_motor(((x.time, x.motor_rpm, x.motor_torque) for x in found), "profile")
         if profile.is_duty or any(s.until_steady or s.slope_percent is not None for s, _ in profile.stretches()):
             samples = found
+        asked = found
+    else:
+        asked = mission or []
+    op, taken = _motion_gate(device, op, motor, data["conditions"], asked)
     stretches = 0 if profile is None else len(profile.stretches())
     counted = len(samples) if samples is not None else stretches * per_segment
     instants = (len(mission) if mission is not None else counted) * repeats

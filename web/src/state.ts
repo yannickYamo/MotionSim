@@ -60,6 +60,7 @@ export interface State {
     v_drive: string;
     rg_on: string;
     rg_off: string;
+    v_drive_off: string;
     t_dead_ns: string;
     l_loop_nh: string;
     parallel: number;
@@ -186,6 +187,7 @@ function freshConditions(start: Setup["motors"][string]["start"]): State["condit
     v_drive: "",
     rg_on: "",
     rg_off: "",
+    v_drive_off: "",
     t_dead_ns: "",
     l_loop_nh: "",
     parallel: 1,
@@ -352,6 +354,7 @@ export function request(state: State) {
       v_drive: number(c.v_drive),
       rg_on: number(c.rg_on),
       rg_off: number(c.rg_off),
+      v_drive_off: number(c.v_drive_off),
       t_dead: number(c.t_dead_ns, 1e-9) ?? null,
       l_loop: number(c.l_loop_nh, 1e-9),
       t_min_pulse: number(c.t_min_ns, 1e-9) ?? 0,

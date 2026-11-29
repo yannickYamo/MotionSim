@@ -175,6 +175,8 @@ export interface Candidate {
   gate: GateUsed;
   pwm: SwitchingPeriod | null;
   link: { capacitor_rms: number | null; ripple_pp: number | null } | null;
+  /** The motor current's peak with this device in the stage (its voltage drop and the iron loss counted). */
+  i_peak?: number | null;
   id: string;
   name: string;
   technology: string;
@@ -211,6 +213,8 @@ export interface Cycle extends DutyAnswer {
   summary: Record<string, number | null>;
   checks: Check[];
   i_peak: (number | null)[];
+  /** The gate drive the motion was judged with, fitted for its own peak current. */
+  gate?: { rg_off: number | null; t_dead: number | null };
   life: {
     repeats: number | null;
     hours: number | null;

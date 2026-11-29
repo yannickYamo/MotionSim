@@ -57,7 +57,7 @@ def _assumptions(
                 Code.mutual_heating_assumed,
                 "rth_mutual",
                 f"heating between chips computed for {kind}: {typical:.2f} K/W "
-                f"({low:.2f} to {high:.2f}) per watt in each other chip",
+                f"({low:.2f} to {high:.2f}) from each other chip",
             )
         )
     low, typical, high = (case_sink(device, v, op) for v in assumed.VARIANTS)
@@ -186,6 +186,16 @@ def _model_limits(device: Device, peak_basis: PeakBasis, op: OperatingPoint | No
             )
         )
     estimated = sw.kind is ChipKind.mosfet and (sw.e_on is None or sw.e_off is None)
+    # A gallium-nitride transistor has no recovery; any other MOSFET's body diode has.
+    if estimated and sw.charge is not None and not sw.charge.q_rr and "gan" not in device.technology.lower():
+        limits.append(
+            Note(
+                Code.body_recovery_left_out,
+                "recovery charge",
+                "the body diode's recovery loss is left out: the datasheet gives no recovery charge. In a "
+                "hard-switched bridge it is often the largest loss of a silicon MOSFET",
+            )
+        )
     if estimated and sw.charge is not None and not sw.charge.q_oss:
         limits.append(
             Note(

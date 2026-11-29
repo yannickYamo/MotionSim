@@ -1,5 +1,6 @@
-// The first visit asks one question: your part, or a made-up one. A made-up part is chosen
-// from its list and walked through every step, on its usual motor, point and load. Your part is dropped as a file
+// The first visit asks one question: what the drive has to do. Each application is one press
+// from its verdict, on a made-up part with the motor, point and load such a drive has; or the
+// user starts from a part of their own. Your part is dropped as a file
 // or given as the few figures a verdict needs, in a compact symbol, value, unit table that
 // takes a pasted datasheet row; everything else is assumed and said to be.
 
@@ -9,39 +10,45 @@ import { icon } from "../icons";
 import { app, ui } from "../store";
 import type { TypedField } from "../typedkind";
 import { fieldsOf, kindOf } from "../typedkind";
-import { dropZone, examplePick, howToRead, lastOutcome, spareExamples } from "./device";
+import type { DeviceSummary } from "../api";
+import { dropZone, howToRead, lastOutcome, ratingOf, spareExamples } from "./device";
 import { kindSwitch } from "./typed";
 import { waiting } from "./html";
 
 /** Whether step 1 shows the first visit's question, or the ways to bring your part. */
 export const firstRunShown = (): boolean => ui.firstRun && !app.state.devices.length;
 
-/** The first made-up part on the list: whether there is one to offer. */
-const madeUp = () => spareExamples()[0];
+/** One application to start from: what the drive does, over the made-up part such a drive is
+ *  tried on. A press opens its verdict, on its usual motor, point and load. */
+function appTile(d: DeviceSummary): string {
+  const name = d.use ?? d.name.replace(/^made-up /, "");
+  return (
+    `<button type="button" class="app-tile" data-first-app="${escape(d.id)}">` +
+    `<span class="app-name">${escape(sentence(name))}${icon("arrow-right")}</span>` +
+    `<span class="app-said">${ratingOf(d)}</span></button>`
+  );
+}
 
-/** The question: two choices, your part first (the next action), a made-up part beside it. */
+/** The question: what the drive has to do, each application one press from its verdict, and
+ *  beside them the other way in, a part of your own. */
 function question(): string {
-  const d = madeUp();
+  const made = spareExamples();
+  const apps = made.length
+    ? `<div class="apps" role="group" aria-labelledby="apps-label">` +
+      `<span class="pick-label" id="apps-label">Start from what it drives: a verdict in one press</span>` +
+      `<div class="app-tiles">${made.map(appTile).join("")}</div>` +
+      `<p class="quiet small">Each opens on a made-up part, with the motor, point and load such a drive has. ` +
+      `Change any of them after.</p></div>`
+    : "";
   const yours =
     `<button type="button" class="choice is-next" data-your-part>` +
     `<span class="choice-mark">${icon("upload")}</span>` +
-    `<span class="choice-name">Your part${icon("arrow-right")}</span>` +
+    `<span class="choice-name">Start from your part${icon("arrow-right")}</span>` +
     `<span class="choice-said">Datasheet PDF, device file, a pasted row, or nine figures</span></button>`;
-  // A made-up part is chosen where it is offered: the list is on this screen, and the press
-  // beside it brings the part shown onto step 1, to walk through every step with it.
-  const go = `<button type="button" class="ghost pick-go" data-first-try>` + `Try it${icon("arrow-right")}</button>`;
-  const tryIt = d
-    ? `<section class="choice choice-pick" aria-labelledby="example-pick-label">` +
-      `<span class="choice-mark">${icon("bolt")}</span>` +
-      `<span class="choice-name">Try a made-up part</span>` +
-      `<span class="choice-said">Not a real part: each opens on its usual application, ` +
-      `then each step in turn.</span>` +
-      `<div class="choice-body">${examplePick(spareExamples(), "Made-up part", go)}</div></section>`
-    : "";
   return (
-    `<h2 tabindex="-1" class="first-title">Will your part survive your drive?</h2>` +
+    `<h2 tabindex="-1" class="first-title">What does your drive have to do?</h2>` +
     `<p class="lead">Loss, Tj and the limit that sets them, on your motor, point and duty.</p>` +
-    `<div class="choices">${yours}${tryIt}</div>`
+    `${apps}<div class="choices">${yours}</div>`
   );
 }
 

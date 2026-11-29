@@ -79,7 +79,7 @@ function saidAs(raw: string | number, unit: string): string {
 }
 
 /** The engine's name for a figure, as the page's box for it is bound. */
-const BOX: Record<string, string[]> = {
+export const BOX: Record<string, string[]> = {
   f_sw: ["f_khz"],
   t_dead: ["t_dead_ns"],
   l_loop: ["l_loop_nh"],
@@ -253,12 +253,15 @@ export const verdict = (level: string, words?: VerdictWords) => verdictMarkup(wo
 
 const CHECK_ICON: Record<string, string> = { ok: "check", fail: "x", undecided: "help-circle" };
 
+/** The figures of a check that are the design's own, not the part's: their boxes are on the
+ *  supply step. */
+export const OF_THE_DESIGN = new Set(["rth_sink", "board_area", "f_sw", "t_dead", "l_loop", "v_drive_off"]);
+
 /** The way from a check about one figure to its box: the datasheet's figure for one the tool
- *  took, or a cooling of the user's own for one the tool sized. */
+ *  took, or the design's own for one that is set on the supply step. */
 function toFigure(c: Check): string {
   if (!c.field) return "";
-  const cooling = c.field === "rth_sink" || c.field === "board_area";
-  const label = cooling ? "Give your own figure" : "Add the datasheet figure";
+  const label = OF_THE_DESIGN.has(c.field) ? "Give your own figure" : "Add the datasheet figure";
   return (
     ` <button type="button" class="link to-figure" data-to-figure="${escape(c.field)}" ` +
     `data-figure-of="${escape(c.device ?? "")}">${icon("arrow-left")}${label}</button>`
@@ -306,8 +309,12 @@ export const isAction = (c: Check): boolean => c.level === "fail" || (c.level !=
  *  where the engine's sentences turn from the number and its limit to the reason and the fix. */
 export function splitFinding(message: string): [string, string] {
   const at = message.search(/[:;] /);
-  if (at < 16 || at > 140) return [message, ""];
-  return [message.slice(0, at), message.slice(at + 2)];
+  if (at >= 16 && at <= 140) return [message.slice(0, at), message.slice(at + 2)];
+  if (message.length <= 140) return [message, ""];
+  // A long sentence that turns later than a line holds: cut at its last comma within the line.
+  const comma = message.lastIndexOf(", ", 140);
+  if (comma < 16) return [message, ""];
+  return [message.slice(0, comma), message.slice(comma + 2)];
 }
 
 /** Findings one line each: the topic, the number against its limit, and, one press away in

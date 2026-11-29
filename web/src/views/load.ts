@@ -1,4 +1,4 @@
-import { driveAssumed } from "../drive";
+import { loadSet } from "../drive";
 import type { LoadPreset } from "../api";
 import { motionPreview } from "../charts";
 import { escape, num, ratio, sentence, whole } from "../format";
@@ -188,7 +188,7 @@ function usualMotor(p: LoadPreset): string {
 function whyList(p: LoadPreset): string {
   if (!p.why?.length || !p.usage) return "";
   const use = p.usage;
-  const usage = `<li>${escape(sentence(use.said))}: ${num(use.per_year)} ${use.unit} a year, for its life.</li>`;
+  const usage = `<li>${escape(sentence(use.said))}: ${whole(use.per_year)} ${use.unit} a year, for its life.</li>`;
   const lines = p.why.map((w) => `<li>${escape(sentence(w))}.</li>`).join("");
   return `<h4>Where the figures come from</h4><ul class="plain small">${lines}${usage}</ul>`;
 }
@@ -406,7 +406,7 @@ export function loadPanel(): string {
   const proposal = `<div id="load-proposal">${proposalBlock()}</div>`;
   // Until the user changes a figure or takes the load as theirs, it is the page's assumption,
   // and said to be: opening the step is not choosing it.
-  const assumed = driveAssumed(state);
+  const assumed = !loadSet(state);
   // Taking the load is its own line under the words: a button set inside a sentence pushes the
   // line it is on apart from the others.
   const take = assumed
