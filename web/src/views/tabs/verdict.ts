@@ -10,6 +10,7 @@ import { proposalNow } from "../../engine/proposed";
 import { icon } from "../../icons";
 import { SUPPLY } from "../../steps";
 import { app, focused, res, underTest, verdictOf } from "../../store";
+import { motorSet } from "../../drive";
 import { checkList, findingList, isAction, levelClass, readout, verdict } from "../html";
 import { verdictShort } from "../../verdictwords";
 import { motionCautions, wordsOf } from "../verdictline";
@@ -209,7 +210,10 @@ function marginOf(c: Candidate): string {
     if (now.answer instanceof Refused && /^no load can be proposed/i.test(now.answer.reason))
       return readout("Load margin", "not decided", "the data leaves this design undecided", "caution");
     if (!p) return readout("Load margin", "under 1×", "no load of this kind passes", "fail");
-    const limit = p.open || p.binding.limit === "none" ? "nothing limits it within 16×" : `limit: ${p.binding.words}`;
+    // Against a motor the page sized to the part, the margin is partly the page's own choice: said so.
+    const whose = motorSet(state) ? "" : ", on an assumed motor";
+    const limit =
+      (p.open || p.binding.limit === "none" ? "nothing limits it within 16×" : `limit: ${p.binding.words}`) + whose;
     const why = `This part carries up to ${ratio(p.scale)}× the usual ${p.label.toLowerCase()} load: ${limitedBy(p)}.`;
     return readout("Load margin", `${ratio(p.scale)}×`, limit, p.scale < 1.2 ? "caution" : "", why);
   }

@@ -107,7 +107,7 @@ async function applicationKnown(): Promise<void> {
   const id = underTest();
   if (!id || applications.has(id) || res.suggestion?.id === id) return;
   try {
-    const data = await once(`suggest:${id}`, () => api.suggest(id));
+    const data = await once(`suggest:${id}:${app.state.application}`, () => api.suggest(id, app.state.application));
     applications.set(id, data?.application?.id ?? "");
   } catch {
     // Nothing is known of what suits it: the usual load stands.

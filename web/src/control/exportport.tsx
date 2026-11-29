@@ -43,7 +43,7 @@ export type Ported = {
 export const MAKE_PORT = "Make the port";
 export const PORT_SAID =
   "Peripheral code for the chip (PWM, ADC trigger, interrupt) written by your language model with your key, " +
-  "around the law the replay proved; compiled where the firmware service is up, never run on hardware.";
+  "around the control law checked by the replay; compiled where the firmware service is up, never run on hardware.";
 
 type Doing = { busy: boolean; said: string; ported: Ported | null; since: number; failed: boolean };
 

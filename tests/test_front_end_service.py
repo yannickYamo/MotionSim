@@ -109,3 +109,23 @@ def test_one_phase_asked_for_more_than_it_gives_is_said_and_three_phases_are_not
     # A drive of a kilowatt on one phase is not told so.
     _, small = asked(ws, "example-sic", ONE)
     assert not any("fed from three phases" in c["message"] for c in small["result"]["checks"])
+
+
+def test_a_part_rated_under_the_link_is_proposed_no_stage_and_told_what_such_drives_run_from(ws) -> None:
+    # A 100 V part's drive is not fed from a rectified mains by any stage: none is recommended.
+    for mains, least in ((ONE, "309"), (THREE, "540")):
+        status, body = asked(ws, "example-mosfet", mains)
+        assert status == 422 and body["field"] == "supply"
+        assert "rated 100 V" in body["refused"] and f"link of {least} V or more" in body["refused"]
+        assert "battery" in body["fix"]
+
+
+def test_a_totem_pole_is_recommended_for_a_wide_bandgap_part_and_not_for_a_silicon_one(ws) -> None:
+    # The silicon IGBT: a boost PFC, though the totem-pole's worked-out loss is lower.
+    _, body = asked(ws, "example", ONE)
+    by_id = {c["id"]: c for c in body["choices"]}
+    assert by_id["totem_pole"]["loss"] < by_id["boost"]["loss"]
+    assert body["recommended"] == "boost"
+    # It stays the user's to choose, and the silicon-carbide part still gets it.
+    assert asked(ws, "example", ONE, front_end={"topology": "totem_pole"})[1]["chosen"] == "totem_pole"
+    assert asked(ws, "example-sic", ONE)[1]["recommended"] == "totem_pole"

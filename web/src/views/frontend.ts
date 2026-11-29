@@ -217,7 +217,7 @@ function capacitorLine(r: FrontEndResult, a: FrontEndAnswer): string[] {
   }
   if (cap.capacitance && cap.v_ripple) {
     const sized = cap.sized ? " (sized here for a fall of a tenth between two crests)" : "";
-    const moves = `the link moves ${num(cap.v_ripple)} V peak to peak at the mains' rhythm`;
+    const moves = `the link moves ${num(cap.v_ripple)} V peak to peak at the mains' ripple frequency`;
     out.push(`With ${eng(cap.capacitance, "F", 2)}${sized} ${moves}.`);
   }
   return out;

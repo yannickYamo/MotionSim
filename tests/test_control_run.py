@@ -405,7 +405,17 @@ def test_a_second_of_switched_simulation_at_20_khz_takes_under_8_seconds() -> No
     took = time.perf_counter() - began
     assert trace.time.size == 20000 and trace.ended == "duration"
     assert trace.wire("plant.i_q")[-1] == pytest.approx(2.0 / (1.5 * SURFACE.pole_pairs * SURFACE.psi), rel=0.01)
-    assert took < 8.0, f"{took:.2f} s"
+    # The time is the engine's own: a line tracer (a coverage run) slows this loop tenfold and
+    # is no measure of it. The figures above are held either way.
+    assert _traced() or took < 8.0, f"{took:.2f} s"
+
+
+def _traced() -> bool:
+    try:
+        from coverage import Coverage
+    except ImportError:
+        return False
+    return Coverage.current() is not None
 
 
 def test_under_twelve_switching_periods_a_turn_the_analysis_is_said_to_be_of_the_rotor_still() -> None:

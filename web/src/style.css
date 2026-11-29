@@ -2662,6 +2662,11 @@ td.is-unread .help {
 .verdict-line.undecided {
   color: var(--ink);
 }
+/* A made-up part on an assumed drive: an example's pass is said, not drawn as one. */
+.verdict-line.ok.is-example,
+.verdict-line.is-example .v-said.ok {
+  color: var(--ink);
+}
 /* The first verdict of the visit comes in 150 ms after the glows begin. */
 .verdict-line.enters {
   animation: verdict-in var(--dur-2) var(--ease-out) 150ms both;
@@ -5115,13 +5120,18 @@ details[open] > summary .f-more {
   color: var(--ink);
   font-weight: 600;
 }
+/* A choice not offered here: dimmed, and the reason is said under the choices. */
+.segmented.radios label:has(input:disabled) {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
 .segmented.radios label:has(input:focus-visible) {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
   z-index: 1;
 }
 @media (hover: hover) and (pointer: fine) {
-  .segmented.radios label:not(:has(input:checked)):hover {
+  .segmented.radios label:not(:has(input:checked)):not(:has(input:disabled)):hover {
     color: var(--ink);
   }
 }
@@ -5330,63 +5340,157 @@ details[open] > summary .f-more {
 }
 /* The applications to start from: one quiet tile each, as many to a row as fit, the name of
    what the drive does over the made-up part it is tried on. */
-.apps {
-  display: grid;
-  gap: var(--s2);
-  margin: var(--s6) 0 0;
-}
+/* The applications of the first screen: an icon in a mark square over its name. */
 .app-tiles {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-  gap: var(--s2);
+  grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
+  gap: var(--s3);
+  margin: var(--s5) 0 0;
 }
 .app-tile {
   display: grid;
-  gap: var(--s1);
-  min-height: 64px;
-  padding: var(--s3) var(--s4);
+  justify-items: start;
+  gap: var(--s3);
+  min-height: 116px;
+  padding: var(--s4);
   text-align: left;
   font: inherit;
   color: var(--ink);
-  background: var(--ground);
-  border: 1px solid var(--edge);
-  border-radius: var(--r);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
   cursor: pointer;
   transition:
     background-color var(--dur-1) var(--ease-out),
-    border-color var(--dur-1) var(--ease-out);
+    border-color var(--dur-1) var(--ease-out),
+    transform var(--dur-1) var(--ease-out);
 }
-.app-tile:hover {
-  background: var(--surface);
-  border-color: var(--ink-2);
-}
-.app-tile:active {
-  transform: scale(0.99);
-}
-.app-name {
-  display: inline-flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--s2);
-  font-weight: 600;
-}
-.app-name .icon {
-  color: var(--ink-3);
+.app-mark {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  color: var(--ink);
+  background: var(--raised);
+  border-radius: var(--r);
   transition: transform var(--dur-2) var(--ease-out);
 }
-.app-tile:hover .app-name .icon {
-  transform: translateX(3px);
+.app-mark .icon {
+  width: 28px;
+  height: 28px;
 }
-.app-said {
+.app-name {
+  align-self: end;
+  font-weight: 600;
+}
+.app-tile.is-other {
+  background: transparent;
+  border-style: dashed;
+  border-color: var(--line-strong);
+}
+.app-tile.is-other .app-mark {
+  color: var(--ink-2);
+  background: transparent;
+  border: 1px solid var(--line);
+}
+.app-tile.is-other .app-name {
+  color: var(--ink-2);
+}
+@media (hover: hover) and (pointer: fine) {
+  .app-tile:hover {
+    background: var(--raised);
+    border-color: var(--edge);
+  }
+  .app-tile:hover .app-mark {
+    background: var(--ground);
+    transform: translateY(-2px);
+  }
+}
+.app-tile:active {
+  transform: scale(0.97);
+}
+/* A part outside the chosen application's voltage class: a caution, said where the part is chosen. */
+.refusal.is-caution {
+  background: color-mix(in oklab, var(--caution) 8%, var(--ground));
+  border-color: var(--caution);
+  margin-bottom: var(--s4);
+}
+.refusal.is-caution .icon {
+  color: var(--caution);
+}
+/* What the drives of an application are built with: three rows parted by hairlines. */
+.first-back {
+  display: inline-flex;
+  align-self: start;
+  justify-self: start;
+  width: auto;
+  margin: 0 0 var(--s3) calc(-1 * var(--s3));
+  border-color: transparent;
+}
+.practice {
+  margin: var(--s5) 0 var(--s6);
+  border-top: 1px solid var(--line);
+}
+.practice-row {
+  display: grid;
+  grid-template-columns: 88px minmax(0, 1fr);
+  gap: var(--s4);
+  padding: var(--s3) 0;
+  border-bottom: 1px solid var(--line);
+}
+.practice-row dt {
   color: var(--ink-3);
   font-size: var(--t-small);
+  padding-top: 2px;
+}
+.practice-row dd {
+  display: grid;
+  gap: var(--s1);
+  margin: 0;
+}
+.practice-what {
+  font-weight: 600;
+}
+.practice-why {
+  color: var(--ink-2);
+  font-size: var(--t-small);
+}
+.chosen-for {
+  margin: var(--s2) 0 var(--s4);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .app-tile {
+    animation: rise var(--dur-3) var(--ease-out) both;
+  }
+  .app-tile:nth-child(2) {
+    animation-delay: 30ms;
+  }
+  .app-tile:nth-child(3) {
+    animation-delay: 60ms;
+  }
+  .app-tile:nth-child(4) {
+    animation-delay: 90ms;
+  }
+  .app-tile:nth-child(n + 5) {
+    animation-delay: 120ms;
+  }
+  .practice-row {
+    animation: rise var(--dur-2) var(--ease-out) both;
+  }
+  .practice-row:nth-child(2) {
+    animation-delay: 50ms;
+  }
+  .practice-row:nth-child(3) {
+    animation-delay: 100ms;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .app-tile,
-  .app-name .icon {
+  .app-mark {
     transition: none;
   }
-  .app-tile:active {
+  .app-tile:active,
+  .app-tile:hover .app-mark {
     transform: none;
   }
 }

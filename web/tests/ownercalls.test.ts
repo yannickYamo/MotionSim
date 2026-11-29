@@ -99,3 +99,102 @@ describe("what a part's model rests on", () => {
     expect(open(made.id)).not.toContain("came as a device file");
   });
 });
+
+describe("a made-up part on an assumed drive", () => {
+  const alone = (example: boolean) => {
+    const [first] = res.proposal!.candidates;
+    res.proposal!.candidates = [first];
+    Object.assign(app.state, { devices: [first.id], added: [first.id], lead: first.id });
+    app.setup.devices.find((d) => d.id === first.id)!.example = example;
+    renderPanel();
+    return document.querySelector("#panel .verdict-line")!;
+  };
+
+  it("has its verdict said as an example's, and its pass not drawn as one", () => {
+    const line = alone(true);
+    expect(line.textContent).toContain("Example: ");
+    expect(line.textContent).toContain("on an assumed drive");
+    expect(line.classList.contains("is-example")).toBe(true);
+  });
+
+  it("is an example no longer once the part is the user's own, or any of the drive is", () => {
+    expect(alone(false).textContent).not.toContain("Example");
+    app.state.kindPicked = true;
+    const line = alone(true);
+    expect(line.textContent).not.toContain("Example");
+    expect(line.classList.contains("is-example")).toBe(false);
+  });
+});
+
+describe("a part of one's own on an application chosen", () => {
+  it("is said to be outside the application's voltage class where the part is chosen", () => {
+    const [made, mine] = app.setup.devices;
+    Object.assign(made, { use: "washing machine", practice: { icon: "wash-machine", rows: [] } });
+    Object.assign(app.state, { step: 0, application: made.id, devices: [mine.id], added: [mine.id], lead: mine.id });
+    const application = { id: "drum", label: "Washing machine", start: "sensor", supply: "one-way" as const };
+    const misfit = "It is rated 100 V, and a drive for a washing machine runs from about 325 V";
+    res.suggestion = { id: mine.id, data: { v_supply: 48, motors: {}, application: { ...application, misfit } } };
+    renderPanel();
+    expect(text("#panel .chosen-for")).toBe("Application: washing machine. Change");
+    expect(text("#panel .refusal.is-caution")).toContain("Not this application's voltage class. It is rated 100 V");
+    expect(document.querySelector("#panel .refusal.is-caution")!.getAttribute("role")).toBe("alert");
+    expect(document.querySelector("#panel .chosen-for [data-change-application]")).not.toBeNull();
+    // A part that stands the supply is told nothing.
+    res.suggestion.data.application = { ...application, fits: true, misfit: null };
+    renderPanel();
+    expect(document.querySelector("#panel .refusal.is-caution")).toBeNull();
+    expect(text("#panel .chosen-for")).toBe("Application: washing machine. Change");
+  });
+});
+
+describe("step 4 on an application chosen", () => {
+  it("says the load is the application's and lists it first, until the user makes it their own", () => {
+    const loads = (answers.loads as { loads: { id: string; label: string }[] }).loads;
+    const mine = loads[loads.length - 1];
+    const [part] = app.setup.devices;
+    res.presets = { key: "k", list: loads as never };
+    Object.assign(app.state, { step: 3, devices: [part.id], added: [part.id], loadKind: mine.id, loadTouched: false });
+    const application = { id: mine.id, label: mine.label, start: "sensor", supply: "one-way" as const };
+    res.suggestion = { id: part.id, data: { v_supply: 48, motors: {}, application } };
+    renderPanel();
+    expect(text("#panel .lead")).toContain(`The load of your application: ${mine.label.toLowerCase()}`);
+    const first = document.querySelector("#panel .loads .kind")!;
+    expect(first.querySelector(".kind-name")!.textContent).toContain(mine.label);
+    expect(first.querySelector(".tag")!.textContent).toBe("this application");
+    expect(first.classList.contains("is-on")).toBe(true);
+    app.state.loadTouched = true;
+    renderPanel();
+    expect(text("#panel .lead")).toContain("Your duty");
+  });
+});
+
+describe("the supply on step 3", () => {
+  it("does not offer the mains to a part rated under its link, and says what the application runs from", () => {
+    const [part] = app.setup.devices;
+    Object.assign(part, { v_max: 100 });
+    Object.assign(app.state, { step: 2, devices: [part.id], added: [part.id], supply: "one-way" });
+    const application = { id: "joint", label: "Robot joint", start: "sensor", supply: "one-way" as const };
+    res.suggestion = { id: part.id, data: { v_supply: 48, motors: {}, application } };
+    renderPanel();
+    const mains = document.querySelector<HTMLInputElement>('#panel input[name="supply-kind"][value="mains"]')!;
+    expect(mains.disabled).toBe(true);
+    expect(text("#supply-kind-h")).toContain("Usual for this application.");
+    expect(text("#supply-kind-h")).toContain(
+      "a 230 V mains makes a link of 325 V or more, and the part is rated 100 V",
+    );
+    // A product that plugs into the wall opens on its rectified link, and is told the way to its front end.
+    res.suggestion.data.application = { ...application, mains: true };
+    renderPanel();
+    expect(text("#supply-kind-h")).toContain("plugs into the mains: the voltage here is its rectified link");
+    res.suggestion.data.application = application;
+    // On another kind of supply, the application's own is named.
+    app.state.supply = "battery";
+    renderPanel();
+    expect(text("#supply-kind-h")).toContain("This application (robot joint) usually runs from a DC power supply.");
+    // A part that stands the link is offered the mains.
+    part.v_max = 650;
+    renderPanel();
+    expect(document.querySelector<HTMLInputElement>('#panel input[value="mains"]')!.disabled).toBe(false);
+    expect(text("#supply-kind-h")).not.toContain("not offered");
+  });
+});

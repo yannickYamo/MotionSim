@@ -42,25 +42,20 @@ const words = (html: string) => {
 };
 
 describe("the first visit", () => {
-  it("asks what the drive has to do: an application a tile, and your part as the next action", () => {
+  it("asks for the application: each a tile, another way in for one not listed, and nothing else", () => {
     ui.firstRun = true;
     expect(firstRunShown()).toBe(true);
     const d = document.createElement("div");
     d.innerHTML = firstRunPanel();
-    // The applications come first, each a tile in view; nothing is chosen from a list.
-    const tiles = [...d.querySelectorAll(".apps [data-first-app]")];
+    // The applications are tiles in view; nothing is chosen from a list.
+    const tiles = [...d.querySelectorAll(".app-tiles [data-first-app]")];
     expect(tiles).toHaveLength(app.setup.devices.filter((x) => x.example).length);
     expect(d.querySelector("[role=combobox]")).toBeNull();
-    expect(d.querySelector(".apps")!.compareDocumentPosition(d.querySelector(".choices")!)).toBe(
-      Node.DOCUMENT_POSITION_FOLLOWING,
-    );
-    const choices = [...d.querySelectorAll(".choices > .choice")];
-    expect(choices).toHaveLength(1);
-    expect(choices[0].matches("button.is-next[data-your-part]")).toBe(true);
+    expect(d.querySelectorAll(".app-tiles .app-tile.is-other[data-first-own]")).toHaveLength(1);
     expect(d.querySelector("[data-first-leave]")).toBeNull();
-    // The words outside the tiles are a decision screen's; a tile is two short lines.
+    // Outside the tiles the screen says one thing: what to choose.
     d.querySelectorAll(".app-tile").forEach((t) => t.remove());
-    expect(words(d.innerHTML)).toBeLessThanOrEqual(60);
+    expect(words(d.innerHTML)).toBeLessThanOrEqual(5);
   });
   it("gives your part as a drop, a paste box and a short table, within a decision screen's budget", () => {
     Object.assign(ui, { firstRun: true, yourPart: true });

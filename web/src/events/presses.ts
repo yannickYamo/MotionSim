@@ -21,7 +21,7 @@ import { forgetKey, openSettings, saveKey } from "../settings/actions";
 import { shown } from "../shown";
 import { save } from "../state";
 import type { State, Tab } from "../state";
-import { DEVICE, MOST, RESULTS, STEPS, SUPPLY, ZOOMS } from "../steps";
+import { DEVICE, RESULTS, SUPPLY, ZOOMS } from "../steps";
 import { openLimitFull, openMotionFull, openPwmFull } from "../actions/fullscreen";
 import { app, draw, invalidate, picked, redrawAll, res, shownMadeUp, ui } from "../store";
 import { at, say } from "../views/html";
@@ -33,10 +33,9 @@ import { openFinding, openLabPlan, toggleMoreRows, useThisLoad } from "./verdict
 import { addFromMenu, editColumn, removeColumn, saveVariant, settleSwitch, shutDialog, undoColumn } from "./columns";
 import { cancelLargest, findLargest } from "./largest";
 import { shutMenu } from "./menus";
-import { partsChanged } from "./redraw";
+import { bringExample, firstApp, firstBack, firstOwn, firstPickBack, firstUse, openYourPart, quickAdd } from "./first";
 import { forgetDevice, undoForget } from "./undo";
 import { pin, pinNow, unpin } from "../pin";
-import { middleOf } from "../pasted";
 
 type Press = (el: HTMLElement) => void;
 
@@ -187,67 +186,6 @@ function addPicked(): void {
 /** Bring the made-up part, to try the tool with. */
 function addExample(el: HTMLElement): void {
   bringExample(el.dataset.example || "example");
-}
-
-function bringExample(made: string): void {
-  const { state } = app;
-  state.devices = [...new Set([...state.devices, made])].slice(-MOST);
-  state.added = [...new Set([...state.added, made])];
-  save(state);
-  partsChanged();
-  (at(`[data-drop-device="${made}"]`) ?? at("#panel h2"))?.focus({ preventScroll: true });
-}
-
-/** The first visit's own part: the ways to bring it, and the compact table. */
-function openYourPart(): void {
-  ui.yourPart = true;
-  draw.panel();
-  at<HTMLElement>("#drop")?.focus({ preventScroll: true });
-}
-
-/** Back to the first visit's question. */
-function firstBack(): void {
-  ui.yourPart = false;
-  draw.panel();
-}
-
-/** The first visit's application: its made-up part brought with the motor, point and load such
- *  a drive has, and the verdict opened at once. Every step stays one press away on the rail. */
-function firstApp(el: HTMLElement): void {
-  const made = el.dataset.firstApp;
-  if (!made) return;
-  ui.firstRun = false;
-  ui.yourPart = false;
-  picked.id = "";
-  bringExample(made);
-  app.state.visited = STEPS.map((_, k) => k);
-  goTo(RESULTS);
-  // The application's motor and point are what was asked for, not figures that moved under
-  // the user: nothing is said of them moving, and nothing offers to put the old ones back.
-  ui.firstApp = made;
-}
-
-/** The figures typed in the compact table: a range in a box is read as its middle, and the part
- *  is built and brought onto step 1, from which the steps lead on to the results. */
-async function quickAdd(): Promise<void> {
-  const { state } = app;
-  const notes: Record<string, string> = {};
-  for (const [key, text] of Object.entries(state.typed)) {
-    const mid = typeof text === "string" ? middleOf(text) : null;
-    if (mid) {
-      state.typed[key] = mid.text;
-      notes[key] = mid.note;
-    }
-  }
-  const before = state.devices.length;
-  await addTyped();
-  Object.assign(ui.typedNotes, notes);
-  if (state.devices.length > before && !ui.typedRefused && !Object.keys(ui.typedWrong).length) {
-    ui.firstRun = false;
-    ui.yourPart = false;
-    ui.pasted = "";
-  }
-  draw.panel(true);
 }
 
 /** Pin the result on the drawing as A: every key figure then says how far it moved from it. */
@@ -491,7 +429,11 @@ const PRESSES: [string, Press][] = [
     },
   ],
   ["yourPart", openYourPart],
+  ["changeApplication", startOver],
   ["firstApp", firstApp],
+  ["firstPickBack", firstPickBack],
+  ["firstUse", firstUse],
+  ["firstOwn", firstOwn],
   ["labPlan", openLabPlan],
   ["firstBack", firstBack],
   ["quickAdd", () => void quickAdd()],

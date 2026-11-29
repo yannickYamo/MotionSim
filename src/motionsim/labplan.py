@@ -104,6 +104,8 @@ RANK = {
     0.5: "confirms the rest",
 }
 
+GRAVITY = {"caution": 1, "undecided": 2, "fail": 3}
+
 INSTRUMENT = {
     "switching": "current shunt or Rogowski coil of 100 MHz or more, differential voltage probe of 200 MHz or more, "
     "the two deskewed",
@@ -148,16 +150,21 @@ def _flagged(candidate: dict, motion: dict | None) -> list[tuple[str, dict]]:
     answers it. A check on the data that leaves the verdict undecided is a switching figure the
     datasheet did not give (a recovery or an output charge): the double pulse measures the
     energy it is part of."""
-    out = []
+    # One line a subject: the design point and the motion each check it, at their own instant, and
+    # a bench test reads it once. The graver of the two is kept, and the motion's where they are alike.
+    kept: dict[tuple[str, str], dict] = {}
     for check in list(candidate.get("checks") or []) + list((motion or {}).get("checks") or []):
         if check.get("level") in ("ok", None):
             continue
         test = TOPIC.get(check.get("topic"))
         if test is None and check.get("topic") == "data" and check.get("level") == "undecided":
             test = "switching"
-        if test:
-            out.append((test, check))
-    return out
+        if not test:
+            continue
+        held = kept.get((test, check["topic"]))
+        if held is None or GRAVITY.get(check["level"], 0) >= GRAVITY.get(held["level"], 0):
+            kept[(test, check["topic"])] = check
+    return [(test, check) for (test, _), check in kept.items()]
 
 
 def _raised(candidate: dict, conditions: dict, motion: dict | None) -> dict[str, list[str]]:
@@ -196,7 +203,7 @@ def _raised(candidate: dict, conditions: dict, motion: dict | None) -> dict[str,
         )
     for test, check in _flagged(candidate, motion):
         add(test, check["message"])
-    add("temperature", "every loss and every thermal figure meets here: the one reading that checks them all")
+    add("temperature", "the total loss and the thermal path are checked together in this one reading")
     return found
 
 
@@ -276,6 +283,19 @@ def _points(test: str, facts: dict) -> list[str]:
         f"the design point ({facts['point']}), the link at {_volts(v)}, {written(f / 1000.0, 3)} kHz, "
         "first at half the torque, then held until the case stops rising"
     ]
+
+
+def _first_two(tests: list[dict[str, Any]], ranks: dict[str, tuple[float, str]]) -> str:
+    """Where the bench time is short: the two tests the verdict gains most from, by its own
+    ranking, said in the order they are run. The order still holds for what comes before them."""
+    if len(tests) <= 2:
+        return ""
+    two = sorted(tests, key=lambda t: -ranks[t["id"]][0])[:2]
+    a, b = (t["title"][0].lower() + t["title"][1:] for t in tests if t in two)
+    return (
+        f" With bench time for two only, the verdict gains most from {a} and {b}; the tests before them in "
+        "the order are what make them safe to run."
+    )
 
 
 def _predicted(test: str, candidate: dict, facts: dict) -> str | None:
@@ -399,7 +419,7 @@ def plan(candidate: dict, conditions: dict, facts: dict, motion: dict | None = N
         # The test the verdict leans on most, wherever it stands in the order.
         "most": most["id"] if flagged else None,
         "lead": f"{len(tests)} test{'' if len(tests) == 1 else 's'} for {name}, in the order a board is brought up. "
-        f"{leans}",
+        f"{leans}{_first_two(tests, ranks) if flagged else ''}",
         "note": "The order is a bring-up's: no test is reached before the ones that make it safe to run. It does not "
         "say that a test left off this list can be skipped: every figure here is an estimate until it is measured.",
     }

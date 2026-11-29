@@ -15,7 +15,7 @@ import { reviewBlock, setAsideItem } from "./review";
 import { typedForm } from "./typed";
 
 /** A made-up part by what tells it from the others: its voltage and its kind. */
-const madeUpName = (d: DeviceSummary) => escape(d.name.replace(/^made-up /, ""));
+export const madeUpName = (d: DeviceSummary) => escape(d.name.replace(/^made-up /, ""));
 
 /** What tells a made-up part apart beyond its name: its technology and its rated current. */
 /** A part's kind and its rated current, the rating as a datasheet prints it: 30 A, never 30.0 A. */
@@ -50,7 +50,11 @@ function deviceRow(d: DeviceSummary): string {
   const on = app.state.devices.includes(d.id);
   const open = ui.review?.id === d.id;
   const id = escape(d.id);
-  const name = `${escape(d.name)}${d.example ? ' <span class="tag">made-up part</span>' : ""}`;
+  // The switch proposed for the application chosen is named by its class and said to be no real part.
+  const proposed = d.example && d.id === app.state.application;
+  const name = proposed
+    ? `${madeUpName(d)} <span class="tag">not a real part</span>`
+    : `${escape(d.name)}${d.example ? ' <span class="tag">made-up part</span>' : ""}`;
   const facts =
     `<span class="device-facts">${escape(d.technology)} · ${num(d.v_max)} V · ${num(d.i_nominal)} A</span>` +
     `<span class="device-facts kind-of-part">${packaging(d)}</span>` +
@@ -161,6 +165,9 @@ function partList(parts: DeviceSummary[]): string {
     ? "Tick the ones to test. More than one are compared under the same conditions."
     : "Ticked: this is the part under test.";
   const rows = parts.map(deviceRow).join("");
+  // The one part on the page is the switch proposed for the application: said as that, with no tick to explain.
+  if (!many && parts[0].id === app.state.application)
+    return `<h3>The switch we propose</h3><ul class="devices">${rows}</ul>`;
   return `<h3>Your ${many ? "parts" : "part"}</h3><p class="quiet">${said}</p><ul class="devices">${rows}</ul>`;
 }
 
@@ -261,6 +268,17 @@ function newcomerPaths(spare: DeviceSummary[], drop: string, how: string): strin
   return `${file}${typed}${tryPath(spare)}${undoNote()}`;
 }
 
+/** The fold that brings a further part. On an application's proposed switch it is a part of the
+ *  user's own to try in its place or beside it, and the other applications' parts are not offered. */
+function anotherPart(inDialog: boolean, fold: string, ways: string, inner: string): string {
+  const forApp = !inDialog && !!app.state.application;
+  const title = forApp ? `${icon("upload")}Try your own part` : `${icon("plus")}Add another part to compare`;
+  return (
+    `<details class="more add-another" ${fold}>` +
+    `<summary>${title}<span class="quiet">${ways}</span></summary>${inner}</details>`
+  );
+}
+
 /** The lead of the device step, and every way it offers to bring a part. In the + Add
  *  dialog the fold of the ways to bring another stands open, under a name of its own. */
 function routes(inDialog: boolean): { lead: string; body: string } {
@@ -283,23 +301,18 @@ function routes(inDialog: boolean): { lead: string; body: string } {
   }
   const ways = `${canRead ? "drop its datasheet, " : ""}type in its figures, or drop a device file.`;
   if (!parts.length) {
-    const lead = `<p class="lead">The power transistor or module you have in mind: ${ways}</p>`;
+    const lead = `<p class="lead">The power transistor or module under test: ${ways}</p>`;
     return { lead, body: `${drop}${said}${typedForm()}${how}${undoNote()}${exampleLink(spare)}` };
   }
   // Once a part is chosen it comes first, where the made-up parts were offered: every way to
   // bring another folds into one place, to compare with it.
-  const lead = `<p class="lead">The power transistor or module you have in mind.</p>`;
+  const lead = `<p class="lead">The power transistor or module under test.</p>`;
   const fold = inDialog
     ? 'data-fold="add-another-to-compare" open'
     : `data-fold="add-another"${anotherOpen() ? " open" : ""}`;
-  const another =
-    `<details class="more add-another" ${fold}>` +
-    `<summary>${icon("plus")}Add another part to compare<span class="quiet">${ways}</span></summary>` +
-    `${drop}${typedForm()}${how}</details>`;
-  return {
-    lead,
-    body: `${said}${partList(parts)}${undoNote()}${reviewBlock()}${another}${exampleLink(spare)}`,
-  };
+  const another = anotherPart(inDialog, fold, ways, `${drop}${typedForm()}${how}`);
+  const tail = !inDialog && state.application ? "" : exampleLink(spare);
+  return { lead, body: `${said}${partList(parts)}${undoNote()}${reviewBlock()}${another}${tail}` };
 }
 
 /** Every way to bring a part, without the step's heading, its lead or its way on: what the
@@ -309,6 +322,22 @@ export function deviceRoutes(): string {
 }
 
 /** The device step: the user's parts, and every way to bring another. */
+/** The application chosen on the first screen, and whether the part under test stands the
+ *  supply its drives run from: said where the part is chosen, before the steps go on. */
+function chosenFor(): string {
+  const made = app.setup.devices.find((d) => d.id === app.state.application);
+  if (!made?.use || !app.state.devices.length) return "";
+  const told = res.suggestion;
+  const misfit = told && told.id === underTest() ? told.data.application?.misfit : null;
+  const alert = misfit
+    ? `<div class="refusal is-caution" role="alert">${icon("alert-triangle")}<p><b>Not this application's ` +
+      `voltage class.</b> ${escape(sentence(misfit))}</p></div>`
+    : "";
+  // Another application is another design: the way to it is the page's own start over, which asks first.
+  const change = `<button type="button" class="link" data-change-application>Change</button>`;
+  return `<p class="quiet small chosen-for">Application: ${escape(made.use)}. ${change}</p>${alert}`;
+}
+
 export function devicesPanel(): string {
   const { lead, body } = routes(false);
   // The board is given with the switching event, in its fold: said here, with no control.
@@ -317,6 +346,6 @@ export function devicesPanel(): string {
     ? `<p class="aside quiet small">Board file (KiCad, IPC-2581): give it with the switching event for its loop ` +
       `inductances.</p>`
     : "";
-  return `<h2 tabindex="-1">The device you want to test</h2>${lead}
+  return `<h2 tabindex="-1">The device you want to test</h2>${lead}${chosenFor()}
 ${body}${boardNote}${setupFiles()}${nextButton(DEVICE)}`;
 }

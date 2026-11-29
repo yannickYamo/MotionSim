@@ -185,9 +185,7 @@ describe("the life under thermal cycling, in what a product lasts", () => {
     // 2200 washes at 220 a year: ten years.
     const text = lifeText({ repeats: 2200, hours: 1160 });
     expect(text).toContain("About 2.2 thousand repeats of this motion");
-    expect(text).toContain(
-      "At 220 runs a year (what an energy label counts), that is about 10 years.",
-    );
+    expect(text).toContain("At 220 runs a year (what an energy label counts), that is about 10 years.");
   });
 
   it("with no use a year known, says past 100 000 hours back to back that cycling does not limit it", () => {

@@ -145,6 +145,7 @@ export interface State {
   motorOwn: Record<string, string[]>; // for each kind of motor, the figures the user typed
   pointOf: Record<string, Partial<Point>>; // for each kind, the supply and design point figures the user typed
   loadPicked: string; // the kind of load the user picked; empty: the usual one for the motor
+  application: string; // the made-up part of the application chosen on the first screen; empty: none
   added: string[]; // the parts this user brought to the page; nothing else is listed
   focus: string | null;
   focusPicked: boolean; // the user chose which device the drawing shows, and it stays theirs
@@ -282,6 +283,7 @@ export function initial(setup: Setup): State {
     motorOwn: {},
     pointOf: {},
     loadPicked: "",
+    application: "",
     focus: null,
     focusPicked: false,
     tab: "proposal",

@@ -208,7 +208,7 @@ APPLICATION_MOTORS: dict[str, MotorClass] = {
     "ceiling": MotorClass("pmsm", 8, 350, 325, 1.5, {"magnets": "surface", "l": 0.048, "rs": 24.0, "i_max": 0.45}),
     # A room air conditioner's rotary compressor motor: 6 poles, sealed in the shell and so
     # started without a sensor, about 1 kW at 4800 rpm.
-    "compressor": MotorClass("pmsm", 3, 4800, 325, 1.6, {"magnets": "surface", "l": 0.008, "rs": 0.9, "i_max": 6}),
+    "compressor": MotorClass("pmsm", 3, 4800, 325, 1.6, {"magnets": "interior", "l": 0.008, "rs": 0.9, "i_max": 6}),
 }
 
 

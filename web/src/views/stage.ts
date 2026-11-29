@@ -267,7 +267,8 @@ const STARTING_KEPT =
   "Your part and what you entered are kept in this browser, and come back when the engine has started.";
 const STARTING_FIRST =
   "The first time, about 14 MB of Python runtime comes with this page and about 20 MB of numerical " +
-  "libraries from cdn.jsdelivr.net; your browser keeps both. Nothing you enter leaves this page. Carry on meanwhile.";
+  "libraries from cdn.jsdelivr.net; your browser keeps both. Nothing you enter leaves this page. The forms can be " +
+  "filled in while it loads.";
 
 /** What stands beside the drawing: by how far the user has come and what the engine said. */
 function cellsFor(
@@ -297,10 +298,10 @@ function cellsBeforeParts(chosen: DeviceSummary[]): string | null {
   if (!chosen.length) {
     // The empty place drawn: a datasheet handed to a transistor, beside what to do.
     return (
-      `<div class="readout start-empty"><dt>Start here</dt><dd>${emptyArt("part")}` +
+      `<div class="readout start-empty"><dt>Step 1</dt><dd>${emptyArt("part")}` +
       (ui.firstRun && !ui.yourPart
-        ? `<span class="figure words">Pick what your drive does</span>` +
-          `<span class="note">Or start from your part. Nothing is worked out until one is on the page.</span>`
+        ? `<span class="figure words">Choose an application</span>` +
+          `<span class="note">Nothing is worked out until a part is on the page.</span>`
         : `<span class="figure words">Choose the device to test</span>` +
           `<span class="note">Step 1. Nothing is worked out until you have brought a part.</span>`) +
       `</dd></div>`

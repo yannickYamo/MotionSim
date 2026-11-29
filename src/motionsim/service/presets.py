@@ -30,6 +30,7 @@ from motionsim.service.catalogue import (
     STARTING,
     WORKED_AT,
 )
+from motionsim.service.practice import PRACTICE
 from motionsim.service.validate import _motor, _number, point
 from motionsim.service.workspace import USES, Use, Workspace
 from motionsim.text import rounded, whole, written
@@ -151,15 +152,50 @@ def suggest(data: dict, workspace: Workspace) -> dict:
     device = workspace.device(data["device"])
     v_rated, positions, i_rated, technology = part_figures(device)
     bus, fits = motors_for(v_rated, positions, i_rated, technology)
+    use = USES.get(data["device"])
+    # A part of the user's own on an application they chose: the application's drive, as its
+    # made-up part opens on it, on the supply such drives run from where this part stands it.
+    chosen = data.get("application")
+    chosen = chosen if use is None and isinstance(chosen, str) and chosen in USES else None
+    fit: dict = {}
+    if chosen:
+        usual = suggest({"device": chosen}, workspace)["v_supply"]
+        fit = _fit(device, bus, usual, USES[chosen].said)
+        if fit["fits"]:
+            # The class of drive is the application's part's, not that of a part rated far above it.
+            v_rated, positions, _, technology = part_figures(workspace.device(chosen))
+            bus, fits = motors_for(v_rated, positions, i_rated, technology)
+        use = USES[chosen]
     start = starting_class(v_rated, bus, i_rated, technology, positions)
     base = setup(workspace)["motors"]
     motors = {}
-    for kind, fit in fits.items():
+    for kind, how in fits.items():
         values, point = _sized_to(device, kind, *_example(kind, start, base, bus))
-        motors[kind] = {"fit": fit.fit, "why": fit.why, "values": values, "start": point}
-    out = {"v_supply": bus, "why": start.why, "motors": motors, "application": None}
-    use = USES.get(data["device"])
-    return _tried_on(use, device, start, base, out) if use else out
+        motors[kind] = {"fit": how.fit, "why": how.why, "values": values, "start": point}
+    out: dict[str, Any] = {"v_supply": bus, "why": start.why, "motors": motors, "application": None}
+    if use is None:
+        return out
+    out = _tried_on(use, device, start, base, out)
+    out["application"] = {**out["application"], **fit}
+    return out
+
+
+def _fit(device: Device, bus: float, usual: float, said: str) -> dict:
+    """Whether a part stands the supply an application's drives run from. Where it does not,
+    the drive is put on the supply the part does stand, and the user is told both."""
+    if bus >= usual * 0.999:
+        return {"fits": True, "misfit": None}
+    v = device.ratings.v_max
+    return {
+        "fits": False,
+        "misfit": f"{device.vendor} {device.part_number} is rated {written(v, 3)} V, which suits a supply up to {written(bus, 3)} V. "
+        f"A drive for {_a(said)} runs from about {written(usual, 3)} V: the steps go on at "
+        f"{written(bus, 3)} V, which is not that application's supply.",
+    }
+
+
+def _a(said: str) -> str:
+    return f"{'an' if said[0] in 'aeiou' else 'a'} {said}"
 
 
 def _starts_on(motors: dict, kind: str, values: dict, point: dict) -> None:
@@ -206,15 +242,30 @@ def _tried_on(use: Use, device: Device, start: Start, base: dict, out: dict) -> 
         why = f"this made-up part is opened on its application ({use.said}), whose drives use this kind of motor"
         motors[started] = {**motors[started], "why": why}
         out["why"] = why
+    _said_for(use, motors, out)
     out["application"] = {
         "id": use.application,
         "label": app.label,
         "start": app.start,
         "supply": use.supply,
+        "mains": use.mains,
         # Whether its load swings within a turn (a compressor's): known before the load is sized.
         "swings": "pulsation_torque" in app.fields,
     }
     return out
+
+
+def _said_for(use: Use, motors: dict, out: dict) -> None:
+    """Why the motor recommended is the one: on an application, what its drives are built with,
+    in the application's own words, never the rule for the part's class alone."""
+    made = next((k for k, u in USES.items() if u is use), None)
+    started = next((k for k, m in motors.items() if m["fit"] == "recommended"), None)
+    if made not in PRACTICE or started is None:
+        return
+    line = PRACTICE[made].motor
+    why = f"For {use.said}: {line.what}. {line.why[0].upper()}{line.why[1:]}"
+    motors[started] = {**motors[started], "why": why}
+    out["why"] = why
 
 
 def _link(item: dict, n: float) -> str:

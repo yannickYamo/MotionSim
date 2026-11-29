@@ -32,11 +32,11 @@ def test_a_design_started_for_a_part_runs_as_it_is_and_says_what_the_page_says(t
     capsys.readouterr()
     assert cli.main(["design", "run", str(file), "--json"]) == 0
     out = json.loads(capsys.readouterr().out)
-    # The joint lowers what it lifted, and on a supply that takes nothing back that energy is a
-    # caution: the design point itself passes.
+    # The joint lowers what it lifted, and its battery takes that energy back: the one caution
+    # left is the gate's, and the design point itself passes.
     assert out["outcome"] == "passes with cautions" and out["followed"] == "example-mosfet"
     # The gate's caution is the 48 V part's own, at the turn-off resistor chosen for it.
-    assert sorted(c["topic"] for c in out["motion"]["checks"] if c["level"] == "caution") == ["braking", "gate"]
+    assert sorted(c["topic"] for c in out["motion"]["checks"] if c["level"] == "caution") == ["gate"]
     assert set(out) >= {"fit", "stage", "verdict", "motion", "build", "drive", "setup", "devices"}
     # The same figures as the page's own steps, asked one by one.
     ws = page.Workspace(tmp_path / "ws")
@@ -70,8 +70,8 @@ def test_the_report_says_what_was_tested_the_verdict_and_what_it_rests_on(tmp_pa
         "## What this rests on",
     ):
         assert heading in text, heading
-    # The words are the page's own: the gate's caution and the braking energy are the two design actions.
-    assert "**Outcome: Passes · 2 design actions.**" in text and "3000 rpm, 4.74 N·m" in text and "e+0" not in text
+    # The words are the page's own: the gate's caution is the one design action.
+    assert "**Outcome: Passes · 1 design action.**" in text and "3000 rpm, 4.74 N·m" in text and "e+0" not in text
     assert "| made-up 100 V MOSFET | Passes · 1 design action |" in text and "Verify by measurement" in text
 
 

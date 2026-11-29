@@ -200,6 +200,28 @@ def _checked(solved: fe.FrontEnd, device, line: fe.Mains) -> list[dict]:
     return _checks(checks)
 
 
+def _stands_the_link(part, least: float, line: fe.Mains) -> None:
+    """A drive whose part is rated under the lowest link this mains makes is not fed from it
+    by any of these stages: such drives take their DC from an isolated supply or a battery,
+    and no stage is proposed for them."""
+    rated = part.ratings.v_max
+    if rated >= least:
+        return
+    raise Refusal(
+        f"the part under test is rated {written(rated, 3)} V, and a mains of {written(line.v_rms, 3)} V makes a "
+        f"link of {written(least, 3)} V or more: no stage here feeds this drive from it",
+        "a DC supply or a battery, as drives of this voltage have behind an isolated supply",
+        "supply",
+    )
+
+
+def _usual_with(choice: dict, device) -> bool:
+    """Whether a stage is one such a part is built into. A totem-pole stage in continuous
+    conduction is built with silicon carbide or gallium nitride; with a silicon part the
+    reverse recovery of its diode rules it out in practice, whatever the loss worked out."""
+    return choice["id"] != "totem_pole" or family(device.technology) in ("sic", "gan")
+
+
 def _recommend(choices: list[dict], drawn: float, braking: bool, device) -> tuple[str, str]:
     """The stage for this design and the reason, in a sentence. Among the stages that shape
     the current and pass their checks: the one that gives braking energy back where the
@@ -217,7 +239,9 @@ def _recommend(choices: list[dict], drawn: float, braking: bool, device) -> tupl
                 "A rectifier alone stays within the harmonic limits at this power, with the least loss "
                 "and the fewest parts: nothing has to shape the current."
             )
-    fit = [c for c in choices if c["shapes"] and c["level"] != "fail"]
+    passing = [c for c in choices if c["shapes"] and c["level"] != "fail"]
+    # A stage this part is not built into is recommended only where no other passes.
+    fit = [c for c in passing if _usual_with(c, device)] or passing
     if not fit:
         shaping = [c for c in choices if c["shapes"] and "refused" not in c] or [plain]
         best = min(shaping, key=lambda c: c.get("loss", float("inf")))
@@ -357,6 +381,7 @@ def front_end(data: dict, workspace: Workspace) -> dict:
     solved = [c for c in choices if "refused" not in c]
     if not solved:
         raise Refusal(choices[-1]["refused"], field="mains.v")
+    _stands_the_link(design.device, min(c["v_dc"] for c in solved), line)
     drawn = max(c["_solved"].p_link for c in solved)
     recommended, why = _recommend(choices, drawn, bool(data.get("brakes")), device)
     chosen = next(c for c in choices if c["id"] == (settings["topology"] or recommended))

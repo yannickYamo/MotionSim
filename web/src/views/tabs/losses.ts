@@ -128,8 +128,8 @@ export function lossesTab(): string {
   const hasDiode = r.hottest.diode_conduction + r.hottest.diode_recovery > 0;
   const times = whole(app.state.conditions.f_khz * 1000);
   const about =
-    '<p class="quiet">The hottest position. Conduction is the price of carrying current; ' +
-    `switching is paid ${times} times a second.</p>`;
+    '<p class="quiet">The hottest position. Conduction loss follows the current; ' +
+    `switching loss follows the carrier, ${times} events a second.</p>`;
   const head = `<h3>${escape(c.name)}: one switch position</h3>${about}`;
   const here = `${comparedLosses()}${head}\n${lossBar(r.hottest, hasDiode)}${positionsTable(r)}\n${restsOn(r)}`;
   return `${here}\n${mapSection(c.name)}`;

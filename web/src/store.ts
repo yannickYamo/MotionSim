@@ -179,6 +179,8 @@ export const ui = {
   /** The made-up part of the application just opened from the first screen, until its motor and
    *  point have landed. */
   firstApp: "",
+  /** The application picked on the first screen, whose practice is shown before a part is chosen. */
+  firstPick: "",
   /** On the first visit the user chose their own part: the ways to bring it, and the compact table. */
   yourPart: false,
   /** The part came by the first visit's fast path: the verdict is the next press, the motor,

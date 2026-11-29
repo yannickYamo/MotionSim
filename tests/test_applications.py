@@ -379,3 +379,77 @@ def test_the_washers_usual_motor_wound_for_a_600_v_parts_supply_spins_without_a_
     trips = [c for c in out["checks"] if c["topic"] == "trip"]
     assert trips and all(c["level"] != "fail" for c in trips)
     assert "560 V" in trips[0]["message"]
+
+
+# An application chosen first: what its drives use is said, and a part of the user's own takes
+# the application's drive where it stands that supply.
+
+
+def _own(ws, made: str, name: str) -> str:
+    """A made-up part's file in the user's folder under another name: a part of their own."""
+    from motionsim.service.workspace import EXAMPLES
+
+    (ws.folder / f"{name}.device.yaml").write_text(EXAMPLES[made].read_text())
+    return name
+
+
+def test_every_application_says_what_its_drives_are_built_with(ws) -> None:
+    from motionsim.service.practice import PRACTICE
+    from motionsim.service.workspace import USES
+
+    assert set(PRACTICE) == set(USES)
+    by_id = {d["id"]: d for d in page.setup(ws)["devices"]}
+    for made in USES:
+        rows = by_id[made]["practice"]["rows"]
+        assert [r["name"] for r in rows] == ["Supply", "Switch", "Motor", "Control"]
+        assert all(r["what"] and r["why"] and not r["why"].endswith(".") for r in rows)
+        assert by_id[made]["practice"]["icon"]
+
+
+def test_a_part_of_ones_own_takes_the_drive_of_the_application_chosen(ws) -> None:
+    mine = _own(ws, "example", "mine-600v")  # a 600 V part, for a robot joint's 48 V drive
+    made = page.suggest({"device": "example-mosfet"}, ws)
+    told = page.suggest({"device": mine, "application": "example-mosfet"}, ws)
+    assert told["v_supply"] == made["v_supply"] == 48
+    assert told["application"]["id"] == "joint" and told["application"]["fits"] is True
+    assert told["application"]["misfit"] is None
+    started = next(k for k, m in told["motors"].items() if m["fit"] == "recommended")
+    assert told["motors"][started]["start"]["rpm"] == made["motors"][started]["start"]["rpm"]
+    # With no application chosen the same part starts on the drive of its own class.
+    assert page.suggest({"device": mine}, ws)["application"] is None
+    assert page.suggest({"device": mine}, ws)["v_supply"] > 300
+
+
+def test_a_part_under_the_applications_voltage_is_said_not_to_fit_and_runs_where_it_can(ws) -> None:
+    mine = _own(ws, "example-mosfet", "mine-100v")  # a 100 V part, for a washing machine on 325 V
+    told = page.suggest({"device": mine, "application": "example"}, ws)
+    assert told["application"]["fits"] is False
+    said = told["application"]["misfit"]
+    assert "100 V" in said and "48 V" in said and "325 V" in said and "a washing machine" in said
+    assert told["v_supply"] == 48  # never left on a supply it cannot stand
+
+
+def test_a_made_up_part_keeps_its_own_application_whatever_was_chosen(ws) -> None:
+    alone = page.suggest({"device": "example-mosfet"}, ws)
+    assert page.suggest({"device": "example-mosfet", "application": "example"}, ws) == alone
+
+
+def test_what_is_said_of_an_application_is_what_its_proposal_is_set_up_with(ws) -> None:
+    """The common practice read on the first screen and the drive the steps are filled in with
+    are one statement: the supply, the motor's magnets and poles, and the reason on step 2."""
+    from motionsim.service.practice import PRACTICE
+    from motionsim.service.workspace import USES
+
+    for made, use in USES.items():
+        said, told = PRACTICE[made], page.suggest({"device": made}, ws)
+        application = told["application"]
+        assert ("battery" in said.supply.what) == (application["supply"] == "battery"), made
+        assert ("mains" in said.supply.what) == application["mains"], made
+        motor = next(m for m in told["motors"].values() if m["fit"] == "recommended")
+        assert ("buried" in said.motor.what) == (motor["values"].get("magnets") == "interior"), made
+        if "two-pole" in said.motor.what:
+            assert motor["values"]["pole_pairs"] == 1
+        # Step 2 gives the application's reason for the motor, not the rule for the part's class.
+        assert motor["why"].startswith(f"For {use.said}: {said.motor.what}."), made
+        # The part proposed stands the supply proposed, with room.
+        assert told["v_supply"] <= 0.8 * ws.device(made).ratings.v_max, made

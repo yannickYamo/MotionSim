@@ -20,7 +20,7 @@ export function toggleMoreRows(): void {
 export function useThisLoad(): void {
   app.state.loadTouched = true;
   save(app.state);
-  say("This load is yours now: the verdict is on your duty.");
+  say("This load is set as your duty.");
   draw.panel(true);
   draw.stage();
   at<HTMLElement>("#panel h2")?.focus({ preventScroll: true });

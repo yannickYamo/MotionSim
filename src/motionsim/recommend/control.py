@@ -125,7 +125,7 @@ def d_axis_current(total: Callable[[float], float | None], least: float, floor: 
     ]
     saving = usual - best
     if saving < 0.01 * usual:
-        lines.append("no other d-axis current loses 1% less: least current is the one to run")
+        lines.append("no other d-axis current loses 1% less: keep the least current")
         return Recommendation(topic, {"saving": 0.0, "i_d": least}, lines)
     # A least value found against the end of the search is where the search stopped, not
     # where the loss is least: said as that.

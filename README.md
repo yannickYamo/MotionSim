@@ -2,7 +2,7 @@
 
 [![ci](https://github.com/yannickYamo/MotionSim/actions/workflows/ci.yml/badge.svg)](https://github.com/yannickYamo/MotionSim/actions/workflows/ci.yml)
 
-MotionSim is an open-source simulator for motor drives. Give it a power transistor from any semiconductor manufacturer, a motor and a load, and it tells you what the part loses, how hot it runs and whether it holds. One physical model covers the whole drive: the switching edges, the losses and the junction temperature, the mains front end, the motor, and the control loop down to its C code.
+MotionSim is an open-source simulator for motor drives. Start from what you are building: a robot joint, a drone, an electric car, a washing machine. It proposes the drive such products use (the supply, the switch, the motor and the control), then tells you what the part loses, how hot it runs and whether it holds, with your own part from any semiconductor manufacturer in its place whenever you want. One physical model covers the whole drive: the switching edges, the losses and the junction temperature, the mains front end, the motor, and the control loop down to its C code.
 
 [Try it in your browser](https://yannickyamo.github.io/MotionSim/): nothing to install, no account, and nothing you enter leaves the page.
 
@@ -14,10 +14,12 @@ A drive is usually designed in pieces: a loss calculator from each semiconductor
 
 MotionSim is one tool and one simulation, from the circuit to the code:
 
-- **Choose the part.** Any manufacturer's transistor, modelled from its own datasheet and compared on your duty.
-- **Design the stage.** Losses, junction temperatures, gate drive, DC link and the mains front end.
-- **Match the motor.** Seven kinds of motor, each run through its real load from start-up until the heatsink is warm.
-- **Find the best control.** Twenty-four schemes, tuned for your motor, simulated switch by switch and compared on what they cost the power stage.
+- **Start from the application.** Choose what you are building and see what its drives are built with, and why.
+- **Choose the part.** Take the switch we propose, or bring any manufacturer's transistor, modelled from its own datasheet and compared on your duty.
+- **Match the motor and the supply.** Proposed for the application and sized to the part: seven kinds of motor, a battery, a DC supply or the mains with its front end.
+- **Run the real load.** The application's own duty, from start-up until the heatsink is warm.
+- **Find the best control.** The scheme the application calls for, out of twenty-four, tuned for your motor, simulated switch by switch and compared on what it costs the power stage.
+- **Take it to the bench.** A lab plan with every verdict: the tests that matter, in bring-up order.
 - **Export the code.** The control law as C, checked against the simulation, for your microcontroller.
 
 Change one figure and every answer follows, because it is the same model all the way down.
@@ -40,15 +42,17 @@ It runs where you work: in the browser with nothing to install, on your own mach
 
 ## The journey
 
-Start from what your drive has to do: pick a robot joint, a drone, a power tool, a washing machine, a vacuum cleaner, an air conditioner or an electric car, and its verdict is one press away, on a ready drive you then make your own. Or start from your part. Five steps, one page, the power stage drawn on screen the whole time.
+It starts with the application, not with a part number. Choose a robot joint, a drone, a power tool, a washing machine, a vacuum cleaner, an air conditioner or an electric car, and MotionSim introduces it: what such drives run from, which switch they use, which motor, which control, each with its reason.
 
-1. **The part.** Drop a datasheet, type a few of its figures, or pick an example.
-2. **The motor.** Proposed from the part, yours to change.
-3. **The supply.** A battery, a DC supply or the AC mains.
-4. **The load.** A washing machine, a compressor, a vehicle, a robot joint, or your own profile.
+Then it proposes the whole drive and walks you through it, five steps on one page with the power stage drawn on screen the whole time. Every step is filled in for your application and yours to change, and each one follows the others: bring a different part and the motor, the supply and the load are sized to it again.
+
+1. **The part.** The switch we propose for the application, or your own: drop a datasheet or type a few of its figures. A part outside the application's voltage class is flagged where you choose it.
+2. **The motor.** The one such products have, sized to the part.
+3. **The supply.** What the application runs from: a battery, a DC supply or the AC mains with the front end that suits the part.
+4. **The load.** The application's own duty, or your own profile.
 5. **The answer.** Passes, ruled out, or undecided on this data, with what limits the part and what to change.
 
-From there, open the control lab, close the loop and take the code. And take the lab plan to the bench: the tests that matter, in bring-up order, each with its operating points, instrument, prediction and limits.
+From there, open the control lab on the scheme chosen for the application, close the loop and take the code. And take the lab plan to the bench: the tests that matter, in bring-up order, each with its operating points, instrument, prediction and limits.
 
 ### One design, start to finish
 
@@ -78,6 +82,7 @@ From there, open the control lab, close the loop and take the code. And take the
 
 ## Outcomes
 
+- **A drive that starts right.** The supply, switch, motor and control your application calls for, proposed before you choose a part.
 - **A part chosen on your own duty.** Up to five parts, from any manufacturers, side by side.
 - **An answer you can stand behind.** Every figure opens on its equation and its datasheet page. Where the datasheet cannot settle it, you are told what to measure.
 - **Fewer lab loops.** A lab plan with every verdict: what to measure first and why, at which points, with what instrument, and when to stop.
@@ -139,7 +144,7 @@ made-up 600 V IGBT (Si IGBT)
 | | Manufacturers' web tools | Circuit simulators | MotionSim |
 |---|---|---|---|
 | Parts | One manufacturer's | Any, if you build the model | Any manufacturer's, from its datasheet |
-| What you give | An operating point | A circuit | A motor, a supply and a load |
+| What you give | An operating point | A circuit | An application, or your own part, motor and load |
 | Where the model comes from | Not shown | Entered by hand | Each value with its datasheet page |
 | Assumptions and gaps | Not shown | Not shown | Listed in each result |
 | Comparing parts | Within one manufacturer | Model by model | Any manufacturers, side by side |

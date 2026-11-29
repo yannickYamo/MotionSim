@@ -446,7 +446,7 @@ export function stripsGraph(key: string | null, back: Back): Graph | null {
       ["Lasts", when(whole.t1 - whole.t0, whole)],
       ["Strips", String(only.length)],
     ],
-    note: "What was asked for is dashed in the ink of what answers it.",
+    note: "A reference is dashed, in the colour of its response.",
     back,
     time: {
       whole,
