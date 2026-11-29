@@ -90,6 +90,12 @@ function reopen(): void {
   }
 }
 
+/** The scheme recommended for the design, by its name. */
+const recommended = (p: Presets): string => p.schemes.find((s) => s.id === p.chosen)?.label ?? p.chosen;
+
+/** The scheme the lab was left on for this design, where it has been opened on it. */
+const schemeOpen = (): string | null => lab.now()?.openOn(held.key) ?? null;
+
 const HOSTED =
   "The control lab runs on your own machine: start MotionSim there with <code>motionsim serve</code>, " +
   "or with <code>docker compose up</code>.";
@@ -110,10 +116,11 @@ export function entryWords(): string {
   }
   const lead = "See the whole control loop of this drive as a block diagram, run it in time and read what it costs.";
   if (!held.presets) return `<p class="quiet">${lead} Choosing a scheme for this design.</p>`;
-  const scheme = held.presets.schemes.find((s) => s.id === held.presets!.chosen);
-  const chosen = `<p><b>${escape(scheme?.label ?? held.presets.chosen)}</b> is chosen for this design: ${escape(
-    held.presets.why,
-  )}.</p>`;
+  const label = recommended(held.presets);
+  const on = schemeOpen();
+  // Left on another scheme, the lab opens on that one again: said, so the press holds no surprise.
+  const left = on && on !== label ? ` The lab is on <b>${escape(on)}</b>, as you left it.` : "";
+  const chosen = `<p><b>${escape(label)}</b> is chosen for this design: ${escape(held.presets.why)}.${left}</p>`;
   const open = `<button type="button" class="ghost" data-control-open>${icon("route")}Open the control lab</button>`;
   return `<p class="quiet">${lead}</p>${chosen}<p>${open}</p>`;
 }
@@ -148,8 +155,7 @@ export function controlStatus(): { state: LabState; scheme: string } {
   current();
   const presets = held.presets;
   if (presets) {
-    const scheme = presets.schemes.find((s) => s.id === presets.chosen);
-    return { state: "ready", scheme: scheme?.label ?? presets.chosen };
+    return { state: "ready", scheme: schemeOpen() ?? recommended(presets) };
   }
   if (held.refused || held.fault) return { state: "unreachable", scheme: "" };
   return { state: held.asked ? "choosing" : "waiting", scheme: "" };
@@ -192,12 +198,24 @@ export function fromRail(): void {
 }
 
 let dialog: HTMLDialogElement | null = null;
+/** The press the lab was last opened from: where the keyboard is put back when it shuts. */
+let opener = "[data-control-rail]";
 
 /** Open the lab over the page, fetching its code the first time. */
 export function openControl(): void {
   if (!held.presets) return;
   const { key, body: design } = designOfPage();
-  dialog ??= document.body.appendChild(Object.assign(document.createElement("dialog"), { className: "control-lab" }));
+  const from = document.activeElement?.closest("[data-control-rail], [data-control-open]");
+  if (from) opener = from.hasAttribute("data-control-rail") ? "[data-control-rail]" : "[data-control-open]";
+  if (!dialog) {
+    dialog = document.body.appendChild(Object.assign(document.createElement("dialog"), { className: "control-lab" }));
+    // Shut, the page names the scheme the lab was left on, and the press it was opened from is in hand again.
+    dialog.addEventListener("close", () => {
+      if (app.state.step === RESULTS) draw.panel(true);
+      draw.rail();
+      document.querySelector<HTMLElement>(opener)?.focus({ preventScroll: true });
+    });
+  }
   dialog.setAttribute("aria-label", "Control lab");
   if (!dialog.open) dialog.showModal();
   if (!dialog.childElementCount) {

@@ -283,7 +283,7 @@
           "lines": [
             "the losses are the datasheet's measured switching energy, at the gate resistor its test conditions give: start with that value",
             "a larger resistor switches slower and loses more than shown here; a smaller one loses less but raises overshoot and interference",
-            "dead time taken as 1 \u00b5s, usual for an IGBT: the datasheet gives no turn-off times to work one out from. It takes from the voltage the stage can give. Give yours if it differs"
+            "dead time taken as 1 \u00b5s, usual for an IGBT: the datasheet gives no turn-off times to work one out from. It takes a slice of the voltage the stage can give. Give yours if it differs"
           ],
           "t_dead": 1e-6
         },

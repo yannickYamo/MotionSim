@@ -204,7 +204,12 @@ def step_response(
         elif outside[-1] + 1 < ts.size and ts[-1] - ts[outside[-1] + 1] >= stay - 1e-12:
             settled = float(ts[outside[-1] + 1])
     end = ys[-max(ts.size // 20, 1) :]
-    reached = high is not None and abs(float(np.mean(ys[tail])) - 1.0) <= used
+    # Reached: the run's end sits at the target. Its end is the last quarter, or, where the
+    # target was first come to later than that (a start whose open-loop run-up is most of the
+    # run), what follows that instant, so long as it is the last twentieth at the least.
+    arrived = crossing(1.0 - used)
+    since = tail if arrived is None or arrived > ts[-end.size] else tail & (ts >= arrived)
+    reached = high is not None and abs(float(np.mean(ys[since])) - 1.0) <= used
     return {
         "rise_time": None if low is None or high is None else high - low,
         "overshoot": max(float(np.max(ys)) - 1.0, 0.0),
@@ -212,7 +217,7 @@ def step_response(
         "steady_state_error": float((1.0 - end.mean()) * size),
         "band": used,
         "reached": bool(reached),
-        "reach_time": crossing(1.0 - used),
+        "reach_time": arrived,
     }
 
 

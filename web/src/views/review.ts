@@ -65,11 +65,30 @@ function reviewHead(name: string, id: string): string {
   return `<div class="review-head"><h3>What the model of ${escape(name)} rests on</h3>${close}</div>`;
 }
 
+/** Where a part's model came from: read from a datasheet or brought as a file, typed in from
+ *  a few figures, or made up for the examples. */
+type Origin = "file" | "typed" | "made-up";
+
+const WHENCE: Record<Origin, string> = {
+  file: "This part came as a device file, so there is no datasheet reading to show. These are the tables in the file.",
+  typed:
+    "This part was typed in from a few datasheet figures, so there is no datasheet reading to show. " +
+    "These are the tables worked out from them.",
+  "made-up": "This is a made-up part, with no datasheet behind it. These are its tables.",
+};
+
 /** One table of the model as a chart, with where it came from. */
-function tableRead(title: string, t: ModelTable | null): string {
+function tableRead(title: string, t: ModelTable | null, origin: Origin): string {
   if (!t || !t.curves?.length) return "";
+  // Only a part read from a datasheet has a curve of it behind a table.
   const basis =
-    t.basis === "point" ? "From table values; the line between them is assumed." : "From the datasheet's curve.";
+    origin === "typed"
+      ? "Worked out from the figures typed in."
+      : origin === "made-up"
+        ? "Made up, as the part is."
+        : t.basis === "point"
+          ? "From table values; the line between them is assumed."
+          : "From the datasheet's curve.";
   const page = t.page ? ` Page ${t.page}.` : "";
   const assumption = t.assumption ? ` ${escape(sentence(t.assumption))}.` : "";
   const note = `<p class="small quiet">${basis}${page}${assumption}</p>`;
@@ -77,13 +96,13 @@ function tableRead(title: string, t: ModelTable | null): string {
 }
 
 /** Every table the model holds, each as a chart. */
-const reviewCharts = (data: Reading): string =>
-  tableRead("on-state voltage", data.conduction) +
-  tableRead("diode voltage", data.diode) +
-  tableRead("reverse voltage", data.reverse) +
-  tableRead("turn-on energy", data.e_on) +
-  tableRead("turn-off energy", data.e_off) +
-  tableRead("recovery energy", data.e_rr);
+const reviewCharts = (data: Reading, origin: Origin): string =>
+  tableRead("on-state voltage", data.conduction, origin) +
+  tableRead("diode voltage", data.diode, origin) +
+  tableRead("reverse voltage", data.reverse, origin) +
+  tableRead("turn-on energy", data.e_on, origin) +
+  tableRead("turn-off energy", data.e_off, origin) +
+  tableRead("recovery energy", data.e_rr, origin);
 
 /** The values and curves a check did not pass, which the model leaves out. */
 function setAside(r: DatasheetRead): SetAside[] {
@@ -159,12 +178,12 @@ export function reviewBlock(): string {
   }
   const data = review.data;
   if (!data) return `<section class="review" id="review">${head}<p class="waiting">Opening the model</p></section>`;
-  const charts = reviewCharts(data);
   const r = data.reading;
+  const part = app.setup.devices.find((d) => d.id === review.id);
+  const origin: Origin = r ? "file" : app.state.typedOf[review.id] ? "typed" : part?.example ? "made-up" : "file";
+  const charts = reviewCharts(data, origin);
   if (!r) {
-    const said =
-      `<p class="quiet">This part came as a device file, so there is no datasheet reading to show. ` +
-      `These are the tables in the file.</p>`;
+    const said = `<p class="quiet">${WHENCE[origin]}</p>`;
     return `<section class="review" id="review">${head}${said}<div class="read-grid">${charts}</div></section>`;
   }
   const used = r.figures.filter((f) => !f.flags.length);

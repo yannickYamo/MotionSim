@@ -96,6 +96,7 @@ NEEDS = {
     "/api/stage": ("motor", "conditions"),
     "/api/proposal": ("motor", "conditions", "devices"),
     "/api/event": ("motor", "conditions", "device"),
+    "/api/lab-plan": ("motor", "conditions", "device"),
     "/api/cycle": ("motor", "conditions", "device"),
     "/api/map": ("motor", "conditions", "device"),
     "/api/capability": ("motor", "conditions", "device"),

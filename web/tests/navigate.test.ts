@@ -91,7 +91,7 @@ describe("the results", () => {
     res.cycle = answers.cycle as never;
     renderPanel();
     const primary = [...document.querySelectorAll<HTMLButtonElement>("#panel .primary")];
-    expect(primary.map((b) => b.textContent)).toEqual(["Pin as A, then change one input"]);
+    expect(primary.map((b) => b.textContent)).toEqual(["Compare with a change"]);
     expect(primary[0].hasAttribute("data-pin-a")).toBe(true);
     const menu = document.querySelector("#panel #export-menu")!;
     expect([...menu.querySelectorAll("[role=menuitem]")].map((b) => b.textContent)).toEqual([

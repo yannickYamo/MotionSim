@@ -229,7 +229,9 @@ def quality(ran, answer: dict) -> dict:
         "limited": _limited(ran),
         "anti_windup": windup,
         "sensing": answer["sensing"],
-        "checks": [c for c in answer["checks"] if c.get("level") != "ok"],
+        # The gate's own caution is the stage's, said with the results where its resistors are
+        # chosen: the lab judges the control.
+        "checks": [c for c in answer["checks"] if c.get("level") != "ok" and c.get("topic") != "gate"],
         "stability": {k: ran.stability.get(k) for k in ("linear_stable", "loop", "said")},
         "blocks": _blocks(ran.scheme),
         "pulsed": answer.get("pulsed"),

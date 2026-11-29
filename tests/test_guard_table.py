@@ -229,8 +229,9 @@ def test_a_rating_warning_is_judged_by_its_code_whatever_its_words(code: Code, e
 
 def test_every_code_has_a_level_decided_for_it() -> None:
     """A code added to the engine with no level decided here is a mistake caught now, not a
-    warning silently passed over later. Each code is in exactly one of the five places."""
+    warning silently passed over later. Each code is in exactly one of the six places."""
     places = [set(guard.WARNING_LEVEL), set(guard.INFORMS), set(guard.REFUSES), set(guard.FAULTS), set(guard.CAPS)]
+    places.append(set(guard.LEFT_OUT))
     assert set().union(*places) == set(Code)
     assert sum(len(p) for p in places) == len(Code)
     assert {code: guard.WARNING_LEVEL[code] for code, _ in WARNINGS} == {
@@ -395,4 +396,4 @@ def test_with_no_ripple_known_the_current_check_reads_as_it_did() -> None:
     """A point told outright has no motor inductance to work a ripple out from."""
     for unknown in (dict(), dict(ripple_pp=None), dict(ripple_pp=0.0)):
         found = [c for c in checks_for(dict(i_peak=20.0, **unknown)) if c.topic == "current"]
-        assert [c.message for c in found] == ["peak current 20 A against a 30 A rating"]
+        assert [c.message for c in found] == ["peak current 20 A against the device's 30 A rating"]

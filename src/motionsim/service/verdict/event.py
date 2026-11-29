@@ -32,7 +32,10 @@ def _detail(data: dict, op, gate):
     layout = (
         read_layout(asked["layout"], asked.get("layout_name") or "layout.yaml") if asked.get("layout") else Detail()
     )
-    stage = Detail(l_loop=op.l_loop, rg_on=gate.rg_on, rg_off=gate.rg_off, v_on=op.v_drive)
+    # The gate's level when off is the design's where the user gave it, as the other figures are.
+    typed = (data.get("conditions") or {}).get("v_drive_off")
+    given_off = op.v_drive_off if typed not in ("", None) else None
+    stage = Detail(l_loop=op.l_loop, rg_on=gate.rg_on, rg_off=gate.rg_off, v_on=op.v_drive, v_off=given_off)
     return Detail(**boxes).over(layout).over(stage)
 
 

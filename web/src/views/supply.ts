@@ -32,7 +32,8 @@ function gateFace(): string {
       : used.kind === "datasheet"
         ? "as the datasheet measured with"
         : "chosen for you, change them here";
-  return `${num(used.rg_on, 2)} Ω on, ${num(used.rg_off ?? 0, 2)} Ω off${drive}${dead}: ${whose}`;
+  // Whose the resistors are is said of them alone: a dead time or a level typed is the user's.
+  return `${num(used.rg_on, 2)} Ω on, ${num(used.rg_off ?? 0, 2)} Ω off (${whose})${drive}${dead}`;
 }
 
 /** What the supply fold says on its face. */
@@ -374,8 +375,10 @@ function deadTimeFold(c: Conditions): string {
 
 /** The gate drive and the loop it switches in, open once a figure is given or refused. */
 function gateDriveFold(c: Conditions): string {
-  const refused = ["v_drive", "rg_on", "rg_off", "t_dead", "l_loop", "edge_limit"].includes(res.blocked?.field ?? "");
-  const open = refused ? " open data-must-open" : c.v_drive || c.rg_on ? " open" : "";
+  const refused = ["v_drive", "v_drive_off", "rg_on", "rg_off", "t_dead", "l_loop", "edge_limit"].includes(
+    res.blocked?.field ?? "",
+  );
+  const open = refused ? " open data-must-open" : c.v_drive || c.rg_on || c.v_drive_off ? " open" : "";
   const edges = EDGE_FACE[c.edge_limit] ?? EDGE_FACE.cable;
   const face = `<span class="quiet">${escape(gateFace())}; ${edges}</span>`;
   const summary = `<summary>${icon("adjustments")}Gate drive and layout${face}</summary>`;
@@ -396,6 +399,14 @@ function gateDriveFold(c: Conditions): string {
   );
   const on = field("conditions.rg_on", "Turn-on gate resistance", c.rg_on, "Ω");
   const off = field("conditions.rg_off", "Turn-off gate resistance", c.rg_off, "Ω");
+  const low = field(
+    "conditions.v_drive_off",
+    "Gate level when off",
+    c.v_drive_off,
+    "V",
+    "0, or below it to hold the gate off against the other switch's edge: -2 to -5 is usual. " +
+      "A Miller clamp does the same job.",
+  );
   const loop = field(
     "conditions.l_loop_nh",
     "Loop inductance",
@@ -406,7 +417,7 @@ function gateDriveFold(c: Conditions): string {
   return (
     `<details class="more" data-fold="gate"${open}>${summary}<div class="fields">\n` +
     `${drive}${dead}${shortest}\n` +
-    `${on}${off}\n` +
+    `${on}${off}${low}\n` +
     `${loop}<div class="wide">${edgeLimitField(c)}</div></div></details>`
   );
 }

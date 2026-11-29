@@ -40,7 +40,7 @@ It runs where you work: in the browser with nothing to install, on your own mach
 
 ## The journey
 
-Five steps, one page, the power stage drawn on screen the whole time.
+Start from what your drive has to do: pick a robot joint, a drone, a power tool, a washing machine, a vacuum cleaner, an air conditioner or an electric car, and its verdict is one press away, on a ready drive you then make your own. Or start from your part. Five steps, one page, the power stage drawn on screen the whole time.
 
 1. **The part.** Drop a datasheet, type a few of its figures, or pick an example.
 2. **The motor.** Proposed from the part, yours to change.
@@ -48,7 +48,7 @@ Five steps, one page, the power stage drawn on screen the whole time.
 4. **The load.** A washing machine, a compressor, a vehicle, a robot joint, or your own profile.
 5. **The answer.** Passes, ruled out, or undecided on this data, with what limits the part and what to change.
 
-From there, open the control lab, close the loop and take the code.
+From there, open the control lab, close the loop and take the code. And take the lab plan to the bench: the tests that matter, in bring-up order, each with its operating points, instrument, prediction and limits.
 
 ### One design, start to finish
 
@@ -80,6 +80,7 @@ From there, open the control lab, close the loop and take the code.
 
 - **A part chosen on your own duty.** Up to five parts, from any manufacturers, side by side.
 - **An answer you can stand behind.** Every figure opens on its equation and its datasheet page. Where the datasheet cannot settle it, you are told what to measure.
+- **Fewer lab loops.** A lab plan with every verdict: what to measure first and why, at which points, with what instrument, and when to stop.
 - **Thermal trouble found before the prototype.** The hottest moment of the real duty, and the life that cycling leaves.
 - **A drive, not only a part.** The front end, the tuned control and the C that runs it, from the same design.
 
@@ -127,7 +128,7 @@ made-up 600 V IGBT (Si IGBT)
   T case                  64.5 °C
   margin to Tj max        45.3 °C
   hottest junction        76.9 to 104.7 °C across the thermal assumptions
-    - heating between chips computed for a generic module, construction not given: 0.21 K/W (0.00 to 0.68) per watt in each other chip
+    - heating between chips computed for a generic module, construction not given: 0.21 K/W (0.00 to 0.68) from each other chip
   data support        interpolated
 ```
 

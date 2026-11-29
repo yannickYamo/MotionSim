@@ -279,6 +279,8 @@ def cycle(data: dict, workspace: Workspace) -> dict:
         "device": workspace.summary(data["device"], m.device),
         "sizing": _sizing(data, m, reached),
         "taken": m.taken,
+        # The gate drive the motion was judged with: one board runs the design point and the motion.
+        "gate": {"rg_off": m.op.rg_off, "t_dead": m.op.t_dead},
     }
 
 

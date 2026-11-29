@@ -32,6 +32,7 @@ sampled at `f_control` hertz.
 from __future__ import annotations
 
 import copy
+import re
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -96,7 +97,9 @@ SOURCES: dict[str, tuple[str, str]] = {
 }
 SHUNT_SOURCES = 15  # where the stage's shunt readings begin on the bus
 SAFE_SOURCES = 25  # where the safe state and the current it returns are on the bus
-RESERVED = ("time", "plant", "cmd", "const", "inverter")
+RESERVED = ("time", "plant", "cmd", "const", "inverter", "asm")
+# A block's name is written into the exported C, as part of its names and in its tables.
+NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,63}")
 UPDATES = ("single", "double", "multi", "every")
 PER_CARRIER = (4, 6, 8)  # updates a carrier period, for "multi": an even count, the halves split alike
 CARRIERS = (2, 3, 4, 5, 6, 7, 8)  # carrier periods an update, for "every"
@@ -213,14 +216,27 @@ def _actuation(given: Any) -> dict:
     return out
 
 
+def _id(given: Any) -> str:
+    """A scheme's id: a short name of letters, digits, _ and -."""
+    name = str(given or "custom")
+    if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", name):
+        raise _refused(
+            f"{name[:40]!r} cannot be a scheme's id: letters, digits, _ and - (64 at most)",
+            "give the scheme a short id",
+            "scheme.id",
+        )
+    return name
+
+
 def _block(given: Any, k: int) -> BlockSpec:
     where = f"scheme.blocks[{k}]"
     if not isinstance(given, dict) or not isinstance(given.get("name"), str) or not isinstance(given.get("kind"), str):
         raise _refused(f"{where} needs a name and a kind", "give each block a name and a kind", where)
     name = given["name"]
-    if not name or "." in name or name in RESERVED:
+    if not NAME.fullmatch(name) or name in RESERVED:
         raise _refused(
-            f"{name!r} cannot name a block: no dot in a name, and {', '.join(RESERVED)} are the kernel's own",
+            f"{name[:40]!r} cannot name a block: a name is letters, digits and _ (64 at most, not a digit first), "
+            f"and {', '.join(RESERVED)} are taken",
             "choose another name",
             where,
         )
@@ -247,7 +263,7 @@ def scheme_from(data: Any) -> Scheme:
             f"the scheme has {len(blocks)} blocks, and {MOST_BLOCKS} is the most", "take blocks out", "scheme.blocks"
         )
     return Scheme(
-        id=str(data.get("id") or "custom"),
+        id=_id(data.get("id")),
         label=str(data.get("label") or "Custom scheme"),
         about=str(data.get("about") or ""),
         blocks=[_block(b, k) for k, b in enumerate(blocks)],

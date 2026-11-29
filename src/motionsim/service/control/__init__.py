@@ -125,7 +125,8 @@ POST /api/control/run          needs motor, conditions, device; takes scheme and
                       shaft's own through the test, 0)
         start:        "to_rpm", "duration", "shape" ("hard" | "slew" | "s-curve": how the torque
                       comes up to its limit), "current_limit" (A rms), "angle" (electrical ° the
-                      rotor stands at when the start begins, 0)
+                      rotor stands at when the start begins, 0), "from_rpm" (the speed the
+                      shaft already turns at as the start begins, below nought the other way, 0)
         load_step:    "torque" (N·m added to the load), "t_step", "duration"
         stall:        "torque" (N·m held), "rpm" (nought, or very low), "angle" (electrical °
                       the rotor stands at; -90: phase a carries the whole current), "duration";

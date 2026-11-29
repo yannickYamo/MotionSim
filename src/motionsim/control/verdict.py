@@ -1249,15 +1249,52 @@ def _limited(q: dict) -> list[dict]:
     return out
 
 
+LOST = 90.0  # °: past a quarter turn off the rotor the torque has the wrong sign, and a pole is slipped
+
+
 def _sensing(q: dict) -> list[dict]:
     sensing = q.get("sensing") or {}
     error = _num(sensing.get("angle_error_rms"))
+    start = _block(q, kind="if_startup")
     if error is None:
-        return []
+        # Only a start that came to its hand-over speed and waited there: one the run ended
+        # before, or a reading of the rotor's polarity alone, is no hand-over missed.
+        if start is None or q.get("test") != "start" or not sensing.get("waited"):
+            return []
+        # The open-loop start never handed over: the observer did not come to agree with it.
+        return [
+            _finding(
+                "handover",
+                "sensing",
+                IMPROVE,
+                3,
+                "the observer never took the angle over: through the run it did not agree with the open-loop "
+                "start, as it does once the rotor follows it",
+                _lever(start, "current", "raise"),
+                "a larger starting current holds the rotor to the imposed angle against the load; a slower ramp "
+                "does too",
+                head="the start never handed over to the observer",
+            )
+        ]
+    peak = _num(sensing.get("angle_error_peak"))
+    if start is not None and peak is not None and peak > LOST:
+        return [
+            _finding(
+                "angle",
+                "sensing",
+                IMPROVE,
+                3,
+                f"the observer's angle was up to {_n(peak, 2)}° off the rotor's after the hand-over: past a "
+                "quarter turn the torque turns against the motion and the rotor slips a pole",
+                _lever(start, "handover", "raise"),
+                "a higher hand-over speed gives the observer more back-EMF to hold the rotor by",
+                head="the observer lost the rotor after the hand-over",
+            )
+        ]
     # Where the angle is injected for, the angle in use is the injection's, blended to the observer's.
     injected = _block(q, kind="hf_injection")
     observer = injected or _block(q, prefix="observer_")
-    started = _block(q, kind="if_startup") is not None or injected is not None
+    started = start is not None or injected is not None
     who = "the angle in use" if injected else "the observer's angle"
     said = f"{'angle' if injected else 'observer angle'} error {_n(error, 2)}° rms" + (
         " once it has the rotor" if started else ""

@@ -2,7 +2,7 @@
 // The comparison: one table with a column each, the + Add menu that sets one more thing beside
 // the design, the menu of each column, the question before a change of kind, and Undo.
 import { readFileSync } from "node:fs";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../src/api", async (original) => {
   const real = await original<typeof import("../src/api")>();
@@ -318,11 +318,15 @@ describe("the tabs of the results", () => {
     press("[data-show-map]");
     expect(shown.map).toBe(false);
   });
-  it("hold what to build and what it can drive on Limits, each under its heading", () => {
+  it("hold what to build, what it can drive and the lab plan on Limits, each under its heading", () => {
     app.state.tab = "limits";
     renderPanel();
     expect(words("#tab-body h3")).toEqual(expect.arrayContaining(["What to build", "What it can drive"]));
-    expect(words("#tab-body > .tab-section > h3")).toEqual(["What to build", "What it can drive"]);
+    expect(words("#tab-body > .tab-section > h3")).toEqual([
+      "What to build",
+      "What it can drive",
+      "Lab plan: what to measure, in order",
+    ]);
   });
 });
 
@@ -427,39 +431,34 @@ describe("the control lab on the rail", () => {
   });
 });
 
-describe("the first visit's made-up parts", () => {
+describe("the first visit's applications", () => {
   beforeEach(() => {
     Object.assign(app.state, { step: DEVICE, devices: [], added: [], reached: DEVICE });
     Object.assign(ui, { firstRun: true, yourPart: false });
     renderPanel();
   });
-  it("are a list on the first screen itself: Try it brings the part chosen onto step 1, never past it", () => {
-    const options = [...document.querySelectorAll<HTMLElement>("#panel #example-pick-list [role=option]")];
-    expect(options.length).toBe(setup.devices.filter((d) => d.example).length);
-    const last = options[options.length - 1].dataset.exampleChoose!;
-    press("#example-pick");
-    press(`[data-example-choose="${last}"]`);
-    // Chosen, not yet brought: the first screen stays, showing the part chosen.
-    expect(app.state.devices).toEqual([]);
-    expect($("#panel .first-title")).not.toBeNull();
-    expect($<HTMLButtonElement>("#example-pick")!.dataset.value).toBe(last);
-    expect(document.body.textContent).not.toContain("See the verdict");
-    press("[data-first-try]");
-    expect(app.state.devices).toEqual([last]);
-    // Still step 1, the part on it, and the way on is the motor's step: every step in turn.
-    expect(app.state.step).toBe(DEVICE);
-    renderPanel();
-    const next = $<HTMLButtonElement>("#panel .actions .primary[data-step]")!;
-    expect(next.disabled).toBe(false);
-    expect(next.textContent).toContain("motor");
-    press("#panel .actions .primary[data-step]");
-    expect(app.state.step).toBe(DEVICE + 1);
+  afterEach(() => {
+    ui.firstRun = false;
   });
-  it("bring the first part when none is chosen, and stay on step 1", () => {
-    const first = $<HTMLButtonElement>("#example-pick")!.dataset.value!;
-    press("[data-first-try]");
-    expect(app.state.devices).toEqual([first]);
-    expect(app.state.step).toBe(DEVICE);
+  it("are tiles on the first screen itself, one for each made-up part's application, none in a list", () => {
+    const tiles = [...document.querySelectorAll<HTMLElement>("#panel [data-first-app]")];
+    const made = setup.devices.filter((d) => d.example);
+    expect(tiles.map((t) => t.dataset.firstApp)).toEqual(made.map((d) => d.id));
+    // Each says what the drive does first, and the part it is tried on under it.
+    expect(tiles[0].querySelector(".app-name")!.textContent).toBeTruthy();
+    expect(tiles[0].querySelector(".app-said")!.textContent).toContain("A rated");
+    expect($("#panel #example-pick")).toBeNull();
+    expect($("#panel .first-title")!.textContent).toBe("What does your drive have to do?");
+  });
+  it("open the verdict in one press, with every step behind it reached and one press away", () => {
+    const last = [...document.querySelectorAll<HTMLElement>("#panel [data-first-app]")].pop()!.dataset.firstApp!;
+    press(`[data-first-app="${last}"]`);
+    expect(app.state.devices).toEqual([last]);
+    expect(app.state.step).toBe(RESULTS);
+    expect(app.state.reached).toBe(RESULTS);
+    expect(app.state.visited).toEqual([0, 1, 2, 3, 4]);
+    expect(ui.firstRun).toBe(false);
+    expect($("#panel .first-title")).toBeNull();
   });
 });
 

@@ -310,7 +310,9 @@ motor_inertia: 0.00002  # rotor inertia, kg·m2
 inertia: 0.19           # load inertia at the load shaft, kg·m2 (m * r^2 for a point mass)
 friction_coulomb: 0.2   # constant friction torque, N·m
 friction_viscous: 0.01  # friction growing with speed, N·m per rad/s
-# constant_torque: 0    # a steady opposing torque, N·m (conveyor, winch)
+# constant_torque: 0    # a steady torque against the motion either way, N·m (a conveyor's drag).
+#                       # Not a hanging weight, which drives the shaft on the way down:
+#                       # use gravity or vehicle for a load that gives energy back
 # fan_coefficient: 0    # N·m per (rad/s)^2, for fans, pumps and propellers
 gravity:                # a mass on an arm
   mass: 3.0             # kg

@@ -122,17 +122,18 @@ def test_a_vacuum_switched_too_slowly_for_its_speed_is_cautioned(ws) -> None:
 
 
 def test_a_ceiling_fan_runs_up_at_its_current_limit_in_the_time_its_inertia_takes() -> None:
-    """Six-step: torque = kt·I. At the 0.45 A limit the motor gives kt·0.45; against the fan's
-    Coulomb friction c and k·ω², the run-up to ω takes J/√(a·k)·artanh(ω·√(k/a)), a = T − c."""
+    """Sinusoidal, magnets on the surface: torque = 1.5·p·ψ·I. At the limit of 0.45 A rms
+    (0.636 A peak) the motor gives 1.5·p·ψ·0.636; against the fan's Coulomb friction c and
+    k·ω², the run-up to ω takes J/√(a·k)·artanh(ω·√(k/a)), a = T − c."""
     p = _preset("ceiling_fan", "bldc")
     load, profile = Load.model_validate(p["load"]), Profile.model_validate(p["profile"])
     motor = _motor(p["motor"]["values"])
     limit = guard.current_limit(motor)
-    assert limit == pytest.approx(0.45)
+    assert limit == pytest.approx(0.45 * math.sqrt(2))
     _, runs = limited(profile, load, motor, 325, motor.default_pwm, limit)
     (up,) = runs
     j = load.inertia + load.motor_inertia
-    a = motor.kt * 0.45 - load.friction_coulomb
+    a = 1.5 * motor.pole_pairs * motor.flux_linkage * limit - load.friction_coulomb
     w = 260 * math.pi / 30
     by_hand = j / math.sqrt(a * load.fan_coefficient) * math.atanh(w * math.sqrt(load.fan_coefficient / a))
     assert up.reached and up.time == pytest.approx(by_hand, rel=0.03)
@@ -147,16 +148,18 @@ def test_a_constant_load_runs_up_in_inertia_times_speed_over_the_spare_torque() 
         {"segments": [{"duration": 30, "speed_start": 0, "speed_end": 260, "at_limit": True}]}
     )
     motor = _motor(p["motor"]["values"])
-    _, (up,) = limited(profile, load, motor, 325, motor.default_pwm, guard.current_limit(motor))
+    limit = guard.current_limit(motor)
+    _, (up,) = limited(profile, load, motor, 325, motor.default_pwm, limit)
     j = load.inertia + load.motor_inertia
-    by_hand = j * (260 * math.pi / 30) / (motor.kt * 0.45 - 1.0 - load.friction_coulomb)
+    torque = 1.5 * motor.pole_pairs * motor.flux_linkage * limit
+    by_hand = j * (260 * math.pi / 30) / (torque - 1.0 - load.friction_coulomb)
     assert up.time == pytest.approx(by_hand, rel=0.01)
 
 
 def test_the_ceiling_fan_start_sits_at_the_limit_and_says_for_how_long(ceiling) -> None:
     start = ceiling["startup"]
-    assert start["limit"] == pytest.approx(0.45)
-    assert start["current"] == pytest.approx(0.45, rel=0.02) and start["at_limit"]
+    assert start["limit"] == pytest.approx(0.45 * math.sqrt(2))
+    assert start["current"] == pytest.approx(0.45 * math.sqrt(2), rel=0.02) and start["at_limit"]
     assert start["run_up_reached"] and start["time"] >= 0.9 * start["run_up"]
     assert start["tj_peak"] is not None and start["tj_at"] <= start["until"]
 

@@ -82,13 +82,16 @@ function drawPlate(c: Candidate | null, shown: DeviceSummary | undefined, wait: 
 /** Whether the drawing has been drawn in yet on this visit. */
 let wiresDrawn = false;
 
+/** The stage as drawn: with an answer for the part, its peak is the one the checks are held against. */
+const stageOf = (c: Candidate | null) => (res.stage ? { ...res.stage, i_peak: c?.i_peak ?? res.stage.i_peak } : null);
+
 /** The device on the drawing, and what of its answer is drawn: nothing while the answer is on
  *  its way, since what it had was for other inputs. */
 function deviceDrawn(c: Candidate | null, shown: DeviceSummary | undefined, wait: boolean) {
   const { state } = app;
   return {
     kind: state.kind,
-    stage: state.reached >= SUPPLY && !wait ? res.stage : null,
+    stage: state.reached >= SUPPLY && !wait ? stageOf(c) : null,
     result: wait ? null : (c?.result ?? null),
     fet: shown ? !shown.technology.includes("IGBT") : false,
     blocked: refusedNow(),
@@ -295,8 +298,12 @@ function cellsBeforeParts(chosen: DeviceSummary[]): string | null {
     // The empty place drawn: a datasheet handed to a transistor, beside what to do.
     return (
       `<div class="readout start-empty"><dt>Start here</dt><dd>${emptyArt("part")}` +
-      `<span class="figure words">Choose the device to test</span>` +
-      `<span class="note">Step 1. Nothing is worked out until you have brought a part.</span></dd></div>`
+      (ui.firstRun && !ui.yourPart
+        ? `<span class="figure words">Pick what your drive does</span>` +
+          `<span class="note">Or start from your part. Nothing is worked out until one is on the page.</span>`
+        : `<span class="figure words">Choose the device to test</span>` +
+          `<span class="note">Step 1. Nothing is worked out until you have brought a part.</span>`) +
+      `</dd></div>`
     );
   }
   return null;

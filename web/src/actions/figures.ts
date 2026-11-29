@@ -5,20 +5,18 @@
 import { save } from "../state";
 import { DEVICE, SUPPLY } from "../steps";
 import { app, draw, ui, underTest } from "../store";
+import { BOX, idOf, OF_THE_DESIGN } from "../views/html";
 import { boxOf } from "../typedkind";
-
-/** The cooling figures a check may be about: their boxes are in the supply step. */
-const COOLING = new Set(["rth_sink", "board_area"]);
 
 /** Go to the box the check names, the keyboard in it, with the part's typed figures back in
  *  the form where it was typed in on this page. */
 export function toFigure(field: string, device: string): void {
   const { state } = app;
-  if (COOLING.has(field)) {
+  if (OF_THE_DESIGN.has(field)) {
     state.step = SUPPLY;
     draw.panel();
     draw.rail();
-    return focusBox(`#f-conditions-${field}`);
+    return focusBox(`#${idOf(`conditions.${BOX[field]?.[0] ?? field}`)}`);
   }
   // A check of the motion is of the device under test: it names no part of its own.
   const kept = state.typedOf[device || (underTest() ?? "")];

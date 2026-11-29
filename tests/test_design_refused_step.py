@@ -42,8 +42,8 @@ def test_a_refused_motion_step_is_a_refused_design(capsys, tmp_path, change) -> 
     report = tmp_path / "report.md"
     assert cli.main(["design", "run", file, "--md", str(report), "--skip", "drive", "--skip", "build"]) == REFUSED
     text = report.read_text(encoding="utf-8")
-    assert "**Outcome: refused.**" in text and "Not run: motion." in text
-    assert "**Outcome: passes" not in text
+    assert "**Outcome: Refused.**" in text and "Not run: motion." in text
+    assert "**Outcome: Passes" not in text
 
 
 def test_the_guide_says_a_refused_step_refuses_the_design(capsys) -> None:

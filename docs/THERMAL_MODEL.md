@@ -31,7 +31,7 @@ This is the ordinary thermal-resistance-matrix view of a multi-chip package, red
 
     k_copper · t_copper · ∇²θ − (k_ins / t_ins) · θ + q = 0
 
-The length `sqrt(k_copper · t_copper · t_ins / k_ins)` is how far heat travels sideways before it has gone down. Chips closer than that heat each other; chips much further apart do not. The equation is solved on a grid for each piece of copper, giving a matrix: the rise under each chip per watt in each other chip. Each chip's own die and solder layers are added to its own term.
+The length `sqrt(k_copper · t_copper · t_ins / k_ins)` is how far heat travels sideways before it has gone down. Chips closer than that heat each other; chips much further apart do not. The equation is solved on a grid for each piece of copper, giving a matrix: the rise under each chip from each other chip. Each chip's own die and solder layers are added to its own term.
 
 The solver is checked against two exact results: a chip covering its whole plate (pure one-dimensional conduction), and the temperature far from a small source on a large plate (the modified Bessel function solution).
 

@@ -190,18 +190,18 @@ describe("where a junction stands against its rating", () => {
 describe("a load of the user's own, set against the proposal", () => {
   it("is said by its torque against the proposal's and where its junction gets to", () => {
     expect(against(proposal, own(1.18, 168)).text).toBe(
-      "+18% torque over the proposal: the junction reaches 168 °C, 7 K under its 175 °C rating, " +
+      "+18% torque over the proposed load: the junction reaches 168 °C, 7 K under its 175 °C rating, " +
         "inside the 25 K margin.",
     );
     expect(against(proposal, own(1.18, 168)).level).toBe("caution");
     expect(against(proposal, own(0.5, 70)).text).toBe(
-      "50% less torque than the proposal: the junction reaches 70 °C, 105 K under its 175 °C rating.",
+      "50% less torque than the proposed load: the junction reaches 70 °C, 105 K under its 175 °C rating.",
     );
     const failing = own(1.3, 120, [{ level: "fail", topic: "motion", message: "the motor cannot follow it" }]);
     expect(against(proposal, failing)).toEqual({
       level: "fail",
       text:
-        "+30% torque over the proposal: the junction reaches 120 °C, 55 K under its 175 °C rating. " +
+        "+30% torque over the proposed load: the junction reaches 120 °C, 55 K under its 175 °C rating. " +
         "Does not pass: the motor cannot follow it.",
     });
   });
@@ -216,7 +216,7 @@ describe("a load of the user's own, set against the proposal", () => {
     expect(mock.cycle.mock.calls[0][0].load.inertia).toBe(9);
     renderPanel();
     const box = document.querySelector("#load-proposal")!;
-    expect(box.querySelector(".proposed-against")!.textContent).toContain("+18% torque over the proposal");
+    expect(box.querySelector(".proposed-against")!.textContent).toContain("+18% torque over the proposed load");
     expect(box.querySelector("[data-proposed-load]")).not.toBeNull();
     // Asked once for the same load.
     await feedbackFor();
@@ -262,7 +262,7 @@ describe("the results", () => {
     res.cycle = own(1.18, 168);
     renderPanel();
     expect(document.querySelector(".results-load")!.textContent).toContain(
-      "Your load. +18% torque over the proposal: the junction reaches 168 °C, 7 K under its 175 °C rating",
+      "Your load. +18% torque over the proposed load: the junction reaches 168 °C, 7 K under its 175 °C rating",
     );
   });
 });

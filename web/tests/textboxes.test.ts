@@ -32,12 +32,15 @@ describe("a figure typed with the box's own unit", () => {
     setPath("conditions.v_drive", "15 V", true, "V");
     setPath("conditions.rg_on", "4.7 Ω", true, "Ω");
     setPath("conditions.l_loop_nh", "20 nH", true, "nH");
+    setPath("conditions.v_drive_off", "-4 V", true, "V");
     const c = request(app.state).conditions;
     expect(c.t_dead).toBeCloseTo(50e-9, 15);
     expect(c.rth_case_sink).toBe(0.5);
     expect(c.v_drive).toBe(15);
     expect(c.rg_on).toBe(4.7);
     expect(c.l_loop).toBeCloseTo(20e-9, 15);
+    // The level a gate is held off at: below nought it clears the caution on the other switch's edge.
+    expect(c.v_drive_off).toBe(-4);
   });
   it("reaches the engine for the heatsink of the motion and the map's own range", () => {
     setPath("sink.rth", "0.8 K/W", true, "K/W");

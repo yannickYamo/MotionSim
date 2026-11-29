@@ -11,7 +11,7 @@ outright, and common.py what they all read. Every name is to be had from here.
 """
 
 from motionsim.service.verdict.common import FIXES, _distinct, _free_air, _gate, _sound, _unreachable
-from motionsim.service.verdict.design_point import PROBLEM_FIX, motor_point, proposal
+from motionsim.service.verdict.design_point import PROBLEM_FIX, lab_plan, motor_point, proposal
 from motionsim.service.verdict.motor import _reach, motor_fit, stage
 from motionsim.service.verdict.reach import MOST_CELLS, capability, speed_torque
 from motionsim.service.verdict.told import MOST_SWEEP, compare, largest_current, simulate, trajectory
@@ -29,6 +29,7 @@ __all__ = [
     "_unreachable",
     "capability",
     "compare",
+    "lab_plan",
     "largest_current",
     "motor_fit",
     "motor_point",

@@ -3,7 +3,7 @@ import type { Cycle, LoadPreset } from "../../api";
 import { minutesSaid, overlayChart, timeChart } from "../../charts/motion";
 import { series } from "../../compare";
 import type { Series } from "../../compare";
-import { degrees, eng, escape, fig, num, percent, sentence, watts } from "../../format";
+import { degrees, eng, escape, fig, num, percent, sentence, watts, whole } from "../../format";
 import { icon } from "../../icons";
 import { LOAD, STEPS } from "../../steps";
 import { app, focused, res } from "../../store";
@@ -45,7 +45,7 @@ function yearsOf(l: Cycle["life"], repeats: number): number | null {
 function countLines(l: Cycle["life"], repeats: number): string {
   const use = usageOf();
   const years = yearsOf(l, repeats);
-  const per = use ? `At ${num(use.per_year)} ${use.unit} a year (${escape(use.said)}), ` : "";
+  const per = use ? `At ${whole(use.per_year)} ${use.unit} a year (${escape(use.said)}), ` : "";
   if (years !== null && years > BEYOND_YEARS) {
     return (
       `<li>${per}these swings would take <b>more than ${BEYOND_YEARS} years</b> to wear the part out: ` +
@@ -276,7 +276,11 @@ function motionChecks(cycle: Cycle): string {
       `<span class="quiet">${escape(passed.map((x) => x.topic).join(", "))}</span></summary>` +
       `${checkList(passed)}</details>`
     : "";
-  return `<section class="finding-group">${open}${folded}</section>`;
+  // What the motion was judged with that nobody gave: said with its checks.
+  const taken = (cycle.taken ?? [])
+    .map((line) => `<p class="quiet small">${icon("info-circle")}${escape(sentence(line).replace(/\.$/, ""))}.</p>`)
+    .join("");
+  return `<section class="finding-group">${open}${folded}${taken}</section>`;
 }
 
 /** The device on the drawing through the motion, once it has been followed. */

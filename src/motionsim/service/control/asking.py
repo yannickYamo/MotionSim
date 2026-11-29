@@ -26,7 +26,11 @@ SCENARIOS = {
     "hold": ("Hold the design point", "The drive settled at the design speed and torque.", None),
     "torque_step": ("Torque step", "The torque asked for steps at a held speed.", "cmd.torque"),
     "speed_step": ("Speed step", "The speed asked for steps, against the load.", "cmd.speed"),
-    "start": ("Start from standstill", "From rest to a speed against the load, at the current limit.", None),
+    "start": (
+        "Start",
+        "From rest, or from the speed the shaft already turns at, to a speed against the load, at the current limit.",
+        None,
+    ),
     "load_step": ("Load step", "The load's torque steps while the speed is held.", "cmd.speed"),
     "stall": (
         "Stall or very low speed at high torque",
@@ -86,10 +90,16 @@ FIELDS: dict[str, dict[str, tuple[str, str, float, float]]] = {
     },
     "start": {
         "to_rpm": ("rpm", "speed to reach", 1e-3, MOST_SPEED),
-        "duration": ("s", "the most the test lasts", 1e-4, scenario.MOST_DURATION),
+        "duration": ("s", "the most the test lasts", 1e-4, scenario.MOST_START),
         "shape": ("", "how the torque comes up to its limit: hard, slew or s-curve", 0, 0),
         "current_limit": ("A", "the drive's current limit, rms", 1e-6, MOST_CURRENT),
         "angle": ("°", "electrical angle the rotor stands at when the start begins; 0 where not given", -360, 360),
+        "from_rpm": (
+            "rpm",
+            "speed the shaft already turns at when the start begins, below nought the other way; 0: at rest",
+            -MOST_SPEED,
+            MOST_SPEED,
+        ),
     },
     "load_step": {
         "torque": ("N·m", "torque added to the load", -MOST_TORQUE, MOST_TORQUE),
@@ -184,6 +194,13 @@ def _fits(kind: str, s: dict) -> None:
         )
     if kind == "torque_step" and s["from"] == s["to"]:
         raise Refusal("the torque steps from a value to the same value", "give two torques", "scenario.to")
+    if kind == "start" and s.get("from_rpm") and s["from_rpm"] / s["to_rpm"] >= 1.0:
+        raise Refusal(
+            f"the shaft already turns at {written(s['from_rpm'], 3)} rpm, at or past the {written(s['to_rpm'], 3)} rpm "
+            "the start is to reach",
+            "give a speed under the start's target, or use the speed step for a drive that is already running",
+            "scenario.from_rpm",
+        )
     if kind == "speed_step" and s["from_rpm"] == s["to_rpm"]:
         raise Refusal("the speed steps from a value to the same value", "give two speeds", "scenario.to_rpm")
 

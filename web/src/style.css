@@ -1759,7 +1759,8 @@ td.is-unread .help {
   line-height: 1.3;
   overflow-wrap: anywhere;
 }
-#panel h2 {
+#panel h2,
+#limits-lab {
   scroll-margin-top: 72px;
 }
 /* Under the sticky bar at the top of a phone, with a little air. */
@@ -5327,6 +5328,68 @@ details[open] > summary .f-more {
   color: var(--ink-3);
   font-size: var(--t-small);
 }
+/* The applications to start from: one quiet tile each, as many to a row as fit, the name of
+   what the drive does over the made-up part it is tried on. */
+.apps {
+  display: grid;
+  gap: var(--s2);
+  margin: var(--s6) 0 0;
+}
+.app-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: var(--s2);
+}
+.app-tile {
+  display: grid;
+  gap: var(--s1);
+  min-height: 64px;
+  padding: var(--s3) var(--s4);
+  text-align: left;
+  font: inherit;
+  color: var(--ink);
+  background: var(--ground);
+  border: 1px solid var(--edge);
+  border-radius: var(--r);
+  cursor: pointer;
+  transition:
+    background-color var(--dur-1) var(--ease-out),
+    border-color var(--dur-1) var(--ease-out);
+}
+.app-tile:hover {
+  background: var(--surface);
+  border-color: var(--ink-2);
+}
+.app-tile:active {
+  transform: scale(0.99);
+}
+.app-name {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+  font-weight: 600;
+}
+.app-name .icon {
+  color: var(--ink-3);
+  transition: transform var(--dur-2) var(--ease-out);
+}
+.app-tile:hover .app-name .icon {
+  transform: translateX(3px);
+}
+.app-said {
+  color: var(--ink-3);
+  font-size: var(--t-small);
+}
+@media (prefers-reduced-motion: reduce) {
+  .app-tile,
+  .app-name .icon {
+    transition: none;
+  }
+  .app-tile:active {
+    transform: none;
+  }
+}
 /* Your part is the next action: its edge and mark are orange, never a wash. */
 .choice.is-next {
   border-color: var(--orange);
@@ -5348,28 +5411,10 @@ details[open] > summary .f-more {
 .choice:active {
   transform: scale(0.99);
 }
-/* The made-up part's card holds its list: not a press itself, so it neither lifts nor moves. */
-.choice.choice-pick {
-  grid-template-areas: "mark name" "mark said" ". body";
-  cursor: default;
-}
-.choice.choice-pick:hover {
-  background: var(--ground);
-  border-color: var(--edge);
-}
-.choice.choice-pick:active {
-  transform: none;
-}
 .choice-body {
   grid-area: body;
   margin-top: var(--s3);
   min-width: 0;
-}
-/* On a phone the list takes the card's whole width, under the mark too. */
-@media (max-width: 600px) {
-  .choice.choice-pick {
-    grid-template-areas: "mark name" "mark said" "body body";
-  }
 }
 @media (prefers-reduced-motion: no-preference) {
   .choice {
@@ -6336,4 +6381,11 @@ body[data-at="4"] #readouts {
   color: var(--ink-2);
   font-size: var(--t-small);
   line-height: 1.55;
+}
+/* On a phone the way to the fix goes under the words, which keep the row's width. */
+@media (max-width: 600px) {
+  .first-line > .link {
+    grid-column: 2;
+    justify-self: start;
+  }
 }

@@ -10,7 +10,7 @@ import { latest, once } from "../guard";
 import { typedFigures } from "../parse";
 import { DEVICE, MOST, RESULTS } from "../steps";
 import { fieldsOf, kindOf, sentFigures } from "../typedkind";
-import { app, draw, ownDevices, res, ui } from "../store";
+import { app, draw, invalidate, ownDevices, res, ui } from "../store";
 import { wrongWords } from "../views/typed";
 import { refusalOf } from "../wording";
 import { partsMoved } from "./reports";
@@ -60,6 +60,36 @@ function toFirstWrong(): void {
   to.focus();
 }
 
+/** The part a typed one was, before it was typed again under another name: off the list. */
+function leave(id: string): void {
+  const { state } = app;
+  state.added = state.added.filter((d) => d !== id);
+  state.devices = state.devices.filter((d) => d !== id);
+  state.typedOf = Object.fromEntries(Object.entries(state.typedOf).filter(([k]) => k !== id));
+  api.forget(id);
+}
+
+/** A typed part put on the page: in the place of the part it was typed again from, or beside
+ *  the parts there. */
+function place(id: string, from: string | null): void {
+  const { state } = app;
+  if (from && state.devices.includes(from)) {
+    // Given again with a figure the tool took, the part takes the place of the one before it,
+    // where it stood: the design stays the design, the drawing stays on it, and a column
+    // keeps its place, with nothing else in the table moved or dropped.
+    state.devices = [...new Set(state.devices.map((d) => (d === from ? id : d)))];
+    state.added = [...new Set([...state.added, id])];
+    if (state.lead === from) state.lead = id;
+    if (state.focus === from) state.focus = id;
+  } else {
+    // Typed in on the results, to compare, it stands beside the parts there, made-up or not.
+    takeIn(id, !(state.step === RESULTS || state.reached > DEVICE));
+  }
+  if (from && from !== id) leave(from);
+  // Under the name it had, every answer worked out for it was for the figures before.
+  if (from === id) invalidate("all");
+}
+
 /** Add the part typed in from its datasheet figures. What the page can check itself is
  *  checked at once, every box together, before the engine is asked: in the browser the
  *  engine may still be starting, and that is said while it is waited for. */
@@ -82,27 +112,17 @@ export async function addTyped(): Promise<void> {
   draw.panel(true);
   try {
     const figures = sentFigures(kind, checked.figures, app.setup.typed);
-    const answer = await api.addTyped(figures);
+    // Typed again with a figure the tool took, it is the same part, and keeps its name.
     const from = ui.typedFrom;
+    const answer = await api.addTyped(figures, from);
     const read = { values: 0, curves: 0, flagged: [] };
     ui.reading = { name: answer.name, outcome: { device: answer.device, read }, file: answer.text };
     partsMoved();
     app.setup = await api.setup();
     const id = answer.device.id;
-    if (from && state.devices.includes(from)) {
-      // Given again with a figure the tool took, the part takes the place of the one before it,
-      // where it stood: the design stays the design, the drawing stays on it, and a column
-      // keeps its place, with nothing else in the table moved or dropped.
-      state.devices = [...new Set(state.devices.map((d) => (d === from ? id : d)))];
-      state.added = [...new Set([...state.added, id])];
-      if (state.lead === from) state.lead = id;
-      if (state.focus === from) state.focus = id;
-    } else {
-      // Typed in on the results, to compare, it stands beside the parts there, made-up or not.
-      takeIn(id, !(state.step === RESULTS || state.reached > DEVICE));
-    }
     // Its figures as typed are kept with it, for a figure the tool took to be given later.
     state.typedOf = { ...state.typedOf, [id]: { ...state.typed, kind } };
+    place(id, from);
     ui.typedFrom = null;
     state.typed = {};
     ui.typedNotes = {};

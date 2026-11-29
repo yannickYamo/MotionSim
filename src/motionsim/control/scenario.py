@@ -18,7 +18,8 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from motionsim.control.blocks import SPEED_REGULATORS
-from motionsim.control.kernel import Trial
+from motionsim.control.kernel import MOST_STEPS, Trial
+from motionsim.control.metrics import TAIL
 from motionsim.control.presets import BUILDERS, Design, bandwidth
 from motionsim.control.safestate import bridge_speed
 from motionsim.control.scheme import Scheme
@@ -32,6 +33,10 @@ LIMIT_SHAPES = {"hard": "step", "slew": "slew", "s-curve": "s-curve"}
 PICKS = ("torque", "change")  # the window of a motion: its peak torque, or its fastest change of torque
 WINDOW = 0.2  # s, the window of a motion followed by default
 MOST_DURATION = 5.0  # s of simulated time in one run
+# A start with no encoder on a heavy load: its open-loop run-up alone can outlast a run, and a
+# start cut off before the observer has the rotor shows nothing of it. Such a start is given
+# what its lowest target needs, up to this.
+MOST_START = 30.0  # s
 TRIP = 4.0  # times the drive's current limit: past it the loop is taken to have run away
 RUN_BUDGET = 30.0  # s of computing one run may take
 # What a sampling instant costs, as timed where this was written, with room: a scheme of
@@ -250,6 +255,13 @@ def longest(design: Design, scheme: Scheme) -> float:
     return min(MOST_DURATION, BUDGET_SHARE * RUN_BUDGET / (per_second * cost))
 
 
+def most_start(design: Design, scheme: Scheme) -> float:
+    """Seconds the longest start with no encoder may last: MOST_START, within the sampling
+    instants a run may have."""
+    instants = 4.0 if scheme.actuation.get("period") else 1.0
+    return min(MOST_START, 0.95 * MOST_STEPS * scheme.control_period(design.f_sw) / instants)
+
+
 def _rpm(value: float) -> float:
     return float(f"{value:.3g}")
 
@@ -324,16 +336,24 @@ def _start_sized(design: Design, scheme: Scheme, most: float) -> tuple[dict, str
         "shape": "hard",
         "current_limit": design.limit / math.sqrt(2.0),
         "angle": 0.0,
+        "from_rpm": 0.0,
     }
     # A start with no encoder is not over until the observer has the rotor: it is never
     # aimed below one and a half times the speed the open-loop start hands over at.
     least = 1.5 * handover_rpm(design, scheme) / max(abs(design.rpm), 1e-9)
     shares = [share for share in SHARES if share >= least] or [min(least, 1.0)]
+    long = open_loop_time(scheme) >= most
+    if long:
+        # The open-loop run-up alone outlasts a run: the start is given what its lowest target
+        # needs, so that the hand-over and what follows it are in the run, and as much again
+        # as the end of a run that is read for whether the speed was reached (metrics.TAIL).
+        needs = start_time(design, scheme, shares[-1] * design.rpm) / (1.0 - TAIL)
+        most = max(most, min(needs, most_start(design, scheme)))
     for share in shares:
         need = start_time(design, scheme, share * design.rpm)
         if need <= most or share == shares[-1]:
             break
-    out["duration"] = min(need, most)
+    out["duration"] = most if long else min(need, most)
     if share == 1.0:
         return out, None
     out["to_rpm"] = _rpm(share * design.rpm)
@@ -581,15 +601,25 @@ def _start(s: dict, design: Design, scheme: Scheme, shaft: Shaft, ts: float) -> 
     # Where it is given, the rotor stands at an angle of its own: a drive with no encoder does
     # not know it, and has to find it.
     standing = {"theta": math.radians(s["angle"])} if s.get("angle") else {}
+    # Where it is given, the shaft already turns as the start begins (a fan in a draught, a wheel
+    # rolling, a spindle running down), the way of the start or against it.
+    turning = float(s.get("from_rpm") or 0.0) * math.pi / 30.0
+    if turning:
+        standing["omega_m"] = turning
+    duration = s["duration"]
+    if turning * target < 0 and duration == sized("start", design, scheme)[0]["duration"]:
+        # A shaft turning against the start has to be brought to rest first: the time left
+        # open is given what that takes as well, within what a run may last.
+        duration = min(duration + ROOM * run_up(design, 0.0, abs(turning)), max(duration, longest(design, scheme)))
     test = Trial(
-        duration=s["duration"],
+        duration=duration,
         speed=lambda t: target,
         torque=lambda t: limit,
         initial=standing,
         # A scheme that only takes a torque runs up at its limit and is stopped at the speed.
         stop_speed=target if by_torque and target > 0 else None,
     )
-    tracked = {"kind": "step", "wire": "plant.omega_m", "from": 0.0, "to": target, "t_step": 0.0}
+    tracked = {"kind": "step", "wire": "plant.omega_m", "from": turning, "to": target, "t_step": 0.0}
     said = ["the torque limit is asked for until the speed is reached, where the run ends"] if by_torque else []
     return Plan(test, False, shaft, 0.0, tracked, said)
 
@@ -817,7 +847,9 @@ def plan(
         _motion(s, design, scheme, shaft, ts, window) if kind == "motion" else PLANS[kind](s, design, scheme, shaft, ts)
     )
     chosen, why = sized(kind, design, scheme)
-    if why and all(s.get(k) == v for k, v in chosen.items()):
+    # What was chosen is said while the figures it chose are the test's: where the rotor stands
+    # and how the shaft turns as a start begins are the user's own and change none of them.
+    if why and all(s.get(k) == v for k, v in chosen.items() if k not in ("angle", "from_rpm")):
         made.said.append(why)
     test = made.test
     test.trip = TRIP * design.limit

@@ -73,7 +73,7 @@ function resultsActions(): string {
   const pinNext =
     final && !pin.a
       ? `<button type="button" class="primary" data-pin-a title="Keep these figures as A; every key figure ` +
-        `then shows its change from A">${icon("pin")}Pin as A, then change one input</button>`
+        `then shows its change from A">${icon("pin")}Compare with a change</button>`
       : "";
   const saved = ui.savedMd ? `<p class="quiet saved">${icon("circle-check")}Saved ${escape(ui.savedMd)}</p>` : "";
   return (
@@ -342,7 +342,7 @@ export function markStale(): void {
   document.body.toggleAttribute("data-pending", now);
   // What the Limits tab asks for is worked out ahead while another tab is open: that is not
   // the open tab waiting, and dims nothing.
-  const ahead = app.state.tab === "limits" ? [] : ["recommend", "capability"];
+  const ahead = app.state.tab === "limits" ? [] : ["recommend", "capability", "labplan"];
   const stale = res.stale || [...res.loading].some((key) => !ahead.includes(key));
   // Said on the page itself too, for whatever watches it from outside to know it has settled.
   document.body.toggleAttribute("data-stale", stale);

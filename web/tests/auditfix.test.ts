@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Candidate, Proposal, Setup } from "../src/api";
 import { goTo } from "../src/actions";
-import { driveAssumed } from "../src/drive";
+import { assumedPart, driveAssumed } from "../src/drive";
 import { initial } from "../src/state";
 import { LOAD, MOTOR, RESULTS, SUPPLY } from "../src/steps";
 import { app, res, ui } from "../src/store";
@@ -126,6 +126,46 @@ describe("the one verdict vocabulary", () => {
     expect(first.querySelector("[data-open-finding]")!.getAttribute("data-open-finding")).toBe("acts-example-0");
   });
 
+  it("leads with a caution of the motion, and counts it, where the design point asks nothing", () => {
+    const c = onePart();
+    c.checks = c.checks.map((x) => ({ ...x, level: "ok" }));
+    c.level = "ok";
+    const cycle = structuredClone(answers.cycle) as { checks: { level: string; topic: string; message: string }[] };
+    cycle.checks = [
+      { level: "ok", topic: "temperature", message: "junction peaks at 62 °C" },
+      { level: "caution", topic: "braking", message: "braking returns 17.7 J to the DC link: it needs 12700 µF" },
+    ];
+    res.cycle = cycle as never;
+    renderPanel();
+    const head = document.querySelector("#panel .verdict-head")!;
+    const first = head.querySelector(".first-line")!;
+    expect(first.classList.contains("caution")).toBe(true);
+    expect(first.textContent).toContain("Over the motion");
+    expect(first.textContent).toContain("Over the motion Braking returns 17.7 J to the DC link");
+    expect(first.textContent).not.toContain("Holds over the whole motion");
+    expect(head.querySelector(".verdict-line")!.textContent).toContain("1 design action");
+    // The tab lists what the headline counts, and does not say the motion holds.
+    const tab = document.querySelector("#panel")!.textContent ?? "";
+    expect(tab).toContain("Over the motion. Braking returns 17.7 J to the DC link");
+    expect(tab).not.toContain("Holds over the whole motion");
+  });
+
+  it("lists a motion's caution beside its failing check, as the headline counts both", () => {
+    const c = onePart();
+    c.checks = c.checks.map((x) => ({ ...x, level: "ok" }));
+    c.level = "ok";
+    const cycle = structuredClone(answers.cycle) as { checks: { level: string; topic: string; message: string }[] };
+    cycle.checks = [
+      { level: "fail", topic: "temperature", message: "junction peaks at 190 °C, above the 175 °C rating" },
+      { level: "caution", topic: "braking", message: "braking returns 17.7 J to the DC link: it needs 12700 µF" },
+    ];
+    res.cycle = cycle as never;
+    renderPanel();
+    const tab = document.querySelector("#panel")!.textContent ?? "";
+    expect(tab).toContain("junction peaks at 190 °C");
+    expect(tab).toContain("Over the motion. Braking returns 17.7 J to the DC link");
+  });
+
   it("cuts a reason for a table cell at a word, to 60 characters at most", () => {
     const long = "Trip at 1400 rpm: back-EMF 455 V is above the 325 V link and the diodes charge it past its rating";
     expect(clipped(long).length).toBeLessThanOrEqual(60);
@@ -150,19 +190,23 @@ describe("a verdict on an assumed drive", () => {
     expect(document.querySelector("#panel .lead")!.textContent).toMatch(/^Assumed duty/);
     expect(document.querySelector("#panel [data-use-load]")).not.toBeNull();
   });
-  it("is the user's drive once they type a figure, or take the load as theirs", () => {
+  it("is the user's drive once both the motor and the load are theirs, and says which is not", () => {
     onePart();
+    // A figure of the point typed (the same 20 kHz over itself, a speed) makes nothing theirs.
     app.state.pointOf = { [app.state.kind]: { rpm: 1200 } };
-    expect(driveAssumed(app.state)).toBe(false);
+    expect(assumedPart(app.state)).toBe("drive");
     app.state.pointOf = {};
-    expect(driveAssumed(app.state)).toBe(true);
     app.state.loadTouched = true; // what Use this load does
+    expect(assumedPart(app.state)).toBe("motor");
+    app.state.loadTouched = false;
+    app.state.kindPicked = true;
+    expect(assumedPart(app.state)).toBe("load");
+    expect(driveAssumed(app.state)).toBe(true);
+    app.state.loadTouched = true;
+    expect(assumedPart(app.state)).toBe(null);
     expect(driveAssumed(app.state)).toBe(false);
-    goTo(RESULTS);
-    res.cycle = answers.cycle as never;
-    renderPanel();
-    expect(document.querySelector("#panel .verdict-line")!.textContent).toBe("Passes · 1 design action");
-    expect(document.querySelector("#panel .assumed-row")).toBeNull();
+    app.state.kindPicked = false;
+    app.state.loadTouched = false;
   });
 });
 

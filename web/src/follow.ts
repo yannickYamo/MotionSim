@@ -193,3 +193,21 @@ function own(state: State, key: keyof Point, value: string | number): void {
   (state.conditions as Record<string, unknown>)[key] = value;
   state.pointOf = { ...state.pointOf, [state.kind]: { ...state.pointOf[state.kind], [key]: value } };
 }
+
+/** The load as it stood before the starting point moved. */
+export interface LoadBefore {
+  kind: State["loadKind"];
+  figures: State["load"];
+  segments: State["segments"];
+  phases: State["phases"];
+  inertiaOwn: boolean;
+}
+
+/** The load put back where it was with the rest: the user's own from then on. Says whether it moved. */
+export function loadBack(state: State, was: LoadBefore | undefined): boolean {
+  if (!was || was.kind === state.loadKind) return false;
+  Object.assign(state, { loadKind: was.kind, load: was.figures, segments: was.segments, phases: was.phases });
+  state.inertiaOwn = was.inertiaOwn;
+  state.loadPicked = was.kind;
+  return true;
+}

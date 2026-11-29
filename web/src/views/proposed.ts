@@ -7,8 +7,8 @@ import type { Cycle, LoadProposal } from "../api";
 import { applicationNow, feedbackNow, isProposed, proposalFor, proposalNow } from "../engine/proposed";
 import { degrees, escape, num, ratio, sentence } from "../format";
 import { icon } from "../icons";
-import { app, res } from "../store";
-import { driveAssumed } from "../drive";
+import { app, res, underTest } from "../store";
+import { loadSet } from "../drive";
 import { refusal, waiting } from "./html";
 
 /** A scale as the page says it: "1.6×". */
@@ -116,8 +116,8 @@ function torqueAgainst(p: LoadProposal, c: Cycle): string {
   const rms = Number(c.summary.rms_torque) / p.figures.rms_torque - 1;
   const [ratio, what] = Math.abs(peak) >= 0.01 ? [peak, "torque"] : [rms, "rms torque"];
   const share = Math.round(Math.abs(ratio) * 100);
-  if (share < 1) return "The proposal's torque";
-  return ratio > 0 ? `+${share}% ${what} over the proposal` : `${share}% less ${what} than the proposal`;
+  if (share < 1) return "The proposed load's torque";
+  return ratio > 0 ? `+${share}% ${what} over the proposed load` : `${share}% less ${what} than the proposed load`;
 }
 
 /** Where the junction of a load gets to against its rating and the proposal's margin, and
@@ -179,7 +179,9 @@ export function proposalBlock(): string {
   if (now.answer instanceof Refused) {
     // The engine's own reason opens with the same words: they are said once.
     const reason = sentence(now.answer.reason);
-    const lead = /^no load of this kind passes/i.test(reason) ? "" : "No load of this kind passes on this design: ";
+    const lead = /^no load (of this kind passes|can be proposed)/i.test(reason)
+      ? ""
+      : "No load of this kind passes on this design: ";
     return (
       `<p class="fact warn">${icon("alert-triangle")}<span>${lead}` +
       `${escape(reason)}. The usual load stands, to look at.</span></p>`
@@ -189,6 +191,13 @@ export function proposalBlock(): string {
   if (isProposed()) return inPlace(p);
   if (state.loadTouched) return ownAgainst(p);
   return usualInPlace(p);
+}
+
+/** The part the load was found for: named where several are on the page. */
+function thePart(): string {
+  if (app.state.devices.length < 2) return "This part";
+  const id = underTest();
+  return escape(app.setup.devices.find((d) => d.id === id)?.name ?? "This part");
 }
 
 /** The results' word on the load: the proposal for the part and what limits it, or how the
@@ -206,9 +215,9 @@ export function resultsLoadLine(cycle: Cycle | null): string {
   }
   if (state.loadUsual && !state.loadTouched) {
     return (
-      `<p class="fact">${icon("weight")}<span>${driveAssumed(state) ? "Assumed duty" : "Your duty"}: ` +
+      `<p class="fact">${icon("weight")}<span>${loadSet(state) ? "Your duty" : "Assumed duty"}: ` +
       `the usual ${escape(p.label.toLowerCase())} load. ` +
-      `This part carries up to ${times(p.scale)}, ${escape(limitedBy(p))}.</span></p>`
+      `${thePart()} carries up to ${times(p.scale)}, ${escape(limitedBy(p))}.</span></p>`
     );
   }
   if (!cycle) return "";

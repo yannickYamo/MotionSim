@@ -112,10 +112,10 @@ export function deltaTag(key: keyof Figures, now: number | null | undefined): st
 
 /** How each input is named in the line that says what moved since A. */
 const NAMES: Record<string, string> = {
-  "conditions.v_dc": "Vdc",
+  "conditions.v_dc": "supply V",
   "conditions.rpm": "speed",
   "conditions.torque": "torque",
-  "conditions.f_khz": "f_sw",
+  "conditions.f_khz": "switching kHz",
   "conditions.pwm": "modulation",
   "conditions.t_sink": "heatsink",
   "conditions.t_ambient": "ambient",
@@ -123,6 +123,7 @@ const NAMES: Record<string, string> = {
   "conditions.parallel": "parallel",
   "conditions.rg_on": "Rg on",
   "conditions.rg_off": "Rg off",
+  "conditions.v_drive_off": "gate off level",
   "conditions.v_drive": "gate drive",
   "conditions.t_dead_ns": "dead time",
   devices: "parts",
@@ -146,7 +147,7 @@ const shownValue = (json: string | undefined): string => {
   return typeof v === "string" ? v : JSON.stringify(v);
 };
 
-/** What moved since A, as "f_sw 16 → 20", a few at most, and how many more. */
+/** What moved since A, as "switching kHz 16 → 20", a few at most, and how many more. */
 export function changedSinceA(): { lines: string[]; more: number } {
   const a = pin.a;
   if (!a) return { lines: [], more: 0 };

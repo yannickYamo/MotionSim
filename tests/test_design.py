@@ -35,7 +35,8 @@ def test_a_design_started_for_a_part_runs_as_it_is_and_says_what_the_page_says(t
     # The joint lowers what it lifted, and on a supply that takes nothing back that energy is a
     # caution: the design point itself passes.
     assert out["outcome"] == "passes with cautions" and out["followed"] == "example-mosfet"
-    assert [c["topic"] for c in out["motion"]["checks"] if c["level"] == "caution"] == ["braking"]
+    # The gate's caution is the 48 V part's own, at the turn-off resistor chosen for it.
+    assert sorted(c["topic"] for c in out["motion"]["checks"] if c["level"] == "caution") == ["braking", "gate"]
     assert set(out) >= {"fit", "stage", "verdict", "motion", "build", "drive", "setup", "devices"}
     # The same figures as the page's own steps, asked one by one.
     ws = page.Workspace(tmp_path / "ws")
@@ -69,8 +70,9 @@ def test_the_report_says_what_was_tested_the_verdict_and_what_it_rests_on(tmp_pa
         "## What this rests on",
     ):
         assert heading in text, heading
-    assert "**Outcome: passes with cautions.**" in text and "3000 rpm, 4.74 N·m" in text and "e+0" not in text
-    assert "| made-up 100 V MOSFET | passes |" in text and "Verify by measurement" in text
+    # The words are the page's own: the gate's caution and the braking energy are the two design actions.
+    assert "**Outcome: Passes · 2 design actions.**" in text and "3000 rpm, 4.74 N·m" in text and "e+0" not in text
+    assert "| made-up 100 V MOSFET | Passes · 1 design action |" in text and "Verify by measurement" in text
 
 
 def test_what_cannot_be_run_is_said_in_place_not_thrown(tmp_path, capsys) -> None:
@@ -115,7 +117,7 @@ def test_a_part_with_a_caution_at_the_design_point_passes_with_cautions(tmp_path
     out = json.loads(capsys.readouterr().out)
     (candidate,) = out["verdict"]["candidates"]
     assert candidate["level"] == "caution" and out["outcome"] == "passes with cautions"
-    assert {c["topic"] for c in candidate["checks"] if c["level"] == "caution"} == {"voltage"}
+    assert {c["topic"] for c in candidate["checks"] if c["level"] == "caution"} == {"voltage", "gate"}
 
 
 def test_a_motion_the_data_cannot_decide_does_not_lift_a_part_that_fails(tmp_path, capsys, monkeypatch) -> None:
@@ -369,6 +371,7 @@ def test_the_page_answers_a_malformed_request_with_a_refusal_not_a_fault(tmp_pat
         for route in (
             "/api/stage",
             "/api/proposal",
+            "/api/lab-plan",
             "/api/cycle",
             "/api/map",
             "/api/capability",
@@ -458,3 +461,45 @@ def test_a_device_that_could_not_be_solved_is_reported_with_what_to_do() -> None
         {"name": "made-up part", "problem": "no stable temperature here.", "fix": "Lower the current.", "checks": []}
     )
     assert "No stable temperature here. Lower the current." in lines
+
+
+def test_a_verdict_is_said_in_the_pages_words_everywhere_a_person_reads_it() -> None:
+    """Passes, with its design actions and its notes counted apart (a note is a check on the
+    data, the solver or the edges); a motion's caution counted where the design point did not
+    raise its topic; and the two words that never soften."""
+    from motionsim.design.table import outcome_said, said
+
+    gate = {"level": "caution", "topic": "gate"}
+    data = {"level": "caution", "topic": "data"}
+    assert said("ok") == "Passes"
+    assert said("caution", [gate, data, {"level": "ok", "topic": "voltage"}]) == "Passes · 1 design action · 1 note"
+    assert said("caution", [data, data]) == "Passes · 2 notes"
+    braking = {"level": "caution", "topic": "braking"}
+    assert said("caution", [gate], [braking, gate]) == "Passes · 2 design actions"
+    assert said("undecided", [gate]) == "Undecided on this data" and said("fail", [gate]) == "Ruled out"
+    assert outcome_said({"outcome": "does not pass"}) == "Ruled out"
+    assert outcome_said({"outcome": "refused"}) == "Refused"
+
+
+def test_the_outcome_counts_the_part_that_passes_and_the_front_end() -> None:
+    """Where the part followed is ruled out and another passes, the outcome is the passing
+    part's and so are its counts; a front end's caution is a design action of the design; a
+    motion's note is the motion's own."""
+    from motionsim.design.table import outcome_said, said
+
+    gate = {"level": "caution", "topic": "gate"}
+    result = {
+        "outcome": "passes with cautions",
+        "followed": "weak",
+        "verdict": {
+            "candidates": [
+                {"id": "weak", "level": "fail", "checks": [{"level": "fail", "topic": "voltage"}, gate, gate]},
+                {"id": "sound", "level": "caution", "checks": [gate, {"level": "caution", "topic": "data"}]},
+            ]
+        },
+    }
+    assert outcome_said(result) == "Passes · 1 design action · 1 note"
+    harmonic = {"level": "caution", "topic": "harmonics"}
+    with_front = result | {"front_end": {"result": {"checks": [harmonic, {"level": "ok", "topic": "link"}]}}}
+    assert outcome_said(with_front) == "Passes · 2 design actions · 1 note"
+    assert said("ok", [], [{"level": "caution", "topic": "data"}]) == "Passes"

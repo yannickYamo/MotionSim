@@ -6,9 +6,11 @@ to run the motor up open loop and hand over to the observer once the back-EMF is
 2. ramp: that direction is turned at a rising frequency (I-f control: the current's size is
    regulated, its angle is imposed). The rotor follows, lagging by the angle whose sine is
    the torque it needs over the torque the current could make;
-3. hand over: past the hand-over speed the frame is turned from the imposed angle to the
-   observer's over a set time, and the current references from the starting current to
-   what the outer loops ask;
+3. hand over: past the hand-over speed, and while the observer agrees with the start (it
+   sees the rotor turning the start's way, its angle behind the imposed one by no more than
+   a rotor that follows can be), the frame is turned from the imposed angle to the observer's over a set
+   time, and the current references from the starting current to what the outer loops ask.
+   Until the observer agrees the imposed speed is held at the hand-over speed;
 4. hand back, where asked (`handback` above nought): once on the observer, a shaft that
    slows under the hand-back speed is taken back open loop, the imposed angle and speed
    starting from the observer's, so that the drive passes through standstill (a reversal)
@@ -32,6 +34,20 @@ from motionsim.control.observers import wrapped
 
 HYSTERESIS = 0.8  # the most of the hand-over speed the hand-back speed is taken at
 
+# The hand-over goes on only while the observer has the rotor. Until it does, its angle is no
+# rotor's, and a frame turned over to it drops the torque: the rotor slips a pole and stalls.
+# What can be told without an encoder is whether the observer agrees with the start itself:
+# a rotor that follows lies behind the imposed angle by the load angle, between nought and a
+# quarter turn, with LOCK_ROOM either side for the observer's own error and the rotor's swing,
+# and turns the way of the start at LOCK_SPEED of the imposed speed or more (a rotor that
+# swings about the imposed angle is seen truly at another speed, so no more is asked). Past
+# the hand-over speed the share turned over to the observer rises while it agrees and stands
+# still while it does not; the imposed speed is held at the hand-over speed until the first
+# of it is turned over.
+LOCK_SPEED = 0.25
+LOCK_ROOM = math.pi / 3.0
+LOCK_BEHIND = 0.5 * math.pi + LOCK_ROOM
+
 
 @register
 class IfStartup(Block):
@@ -40,8 +56,8 @@ class IfStartup(Block):
     title = "Open-loop start and hand-over (I-f)"
     summary = (
         "Starts a motor with no encoder: aligns the rotor, turns the current at a rising frequency, then "
-        "hands the angle to the observer past a set speed. Until then, a rotor that fails to follow is not "
-        "seen."
+        "hands the angle to the observer past a set speed, while the observer agrees with the start. Until "
+        "then, a rotor that fails to follow is not seen."
     )
     definition = (
         "Starts a motor with no encoder: the starting current is brought up along a fixed direction so the "
@@ -50,7 +66,10 @@ class IfStartup(Block):
         "block `if_current` turns the current references over with it). Needed because an observer of the back-EMF has nothing to "
         "read at standstill. Until the hand-over the speed and the angle put out are the imposed ones, not "
         "the rotor's: a rotor that cannot follow the ramp (a current too small for the load, a ramp too "
-        "fast) is not seen. Tuned with half the drive's current limit, a ramp at half the acceleration that "
+        "fast) is not seen. The hand-over goes on only while the observer agrees with the start (it sees "
+        "the rotor turning the start's way, its angle behind the imposed one by no more than a rotor that "
+        "follows can be) and stands still while it does not. An observer that never agrees is never "
+        "handed to, and the run says so. Tuned with half the drive's current limit, a ramp at half the acceleration that "
         "current gives the inertia, and the hand-over at a tenth of the design speed. With a hand-back speed "
         "set, a shaft that slows under it on the observer is taken back open loop from the observer's angle and "
         "speed, the imposed speed moving toward the speed asked at the ramp, and handed over again past the "
@@ -95,6 +114,7 @@ class IfStartup(Block):
 
     def reset(self) -> None:
         self._angle = self._speed = self._time = self._share = 0.0
+        self._rising = False
         self._back = False
 
     def warm(self, settled: dict[str, float]) -> None:
@@ -118,9 +138,18 @@ class IfStartup(Block):
         self._time += ts
         current = p["current"] * min(self._time / p["align"], 1.0) if p["align"] > 0 else p["current"]
         if self._time > p["align"]:
-            self._speed += way * p["ramp"] * ts
+            # Held at the hand-over speed, and taken on from there only while the angle is being
+            # turned over: an observer that agreed once and no more does not let it run away.
+            if way * self._speed < p["handover"] or self._rising:
+                self._speed += way * p["ramp"] * ts
             self._angle = wrapped(self._angle + self._speed * ts)
-        if abs(self._speed) >= p["handover"]:
+        behind = way * wrapped(self._angle - seen)
+        # With no hand-over speed there is no open-loop run to agree with: the angle is the observer's.
+        agrees = p["handover"] <= 0.0 or (
+            way * seen_speed >= LOCK_SPEED * abs(self._speed) and -LOCK_ROOM <= behind <= LOCK_BEHIND
+        )
+        self._rising = agrees and way * self._speed >= p["handover"]
+        if self._rising:
             self._share = min(self._share + ts / p["blend"], 1.0)
         s = self._share
         angle = wrapped(self._angle + s * wrapped(seen - self._angle))

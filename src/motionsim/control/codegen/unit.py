@@ -81,8 +81,13 @@ def ident(name: str) -> str:
 
 
 def said(text: str) -> str:
-    """Words as a C comment holds them: on one line, with nothing that ends the comment."""
-    return " ".join(str(text).replace("*/", "* /").replace("/*", "/ *").split())
+    """Words as a C comment holds them: on one line, with nothing that ends the comment, joins
+    a line or reads as a trigraph."""
+    # The backslash first: turned to a stroke after, it would close the comment beside a star.
+    words = " ".join(str(text).replace("\\", "/").replace("*/", "* /").replace("/*", "/ *").split())
+    while "??" in words:
+        words = words.replace("??", "? ?")
+    return words
 
 
 def literal(value: float) -> str:

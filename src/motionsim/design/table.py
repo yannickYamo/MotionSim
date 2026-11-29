@@ -5,12 +5,75 @@ from __future__ import annotations
 import csv
 import io
 
+# One vocabulary for people, the page's own (web/src/verdictwords.ts): what a result comes to is
+# said in the same words on the page, in the report, in the table and on the command line. The
+# `outcome` and `level` an answer carries for a program keep their own fixed values.
 WORD = {
-    "ok": "passes",
-    "caution": "passes, with cautions",
-    "undecided": "undecided on this data",
-    "fail": "does not pass",
+    "ok": "Passes",
+    "caution": "Passes, with design actions",
+    "undecided": "Undecided on this data",
+    "fail": "Ruled out",
 }
+# What a check is about where it is a note on what the result rests on, not a change asked of
+# the design: it is counted apart, as on the page.
+NOTES = frozenset({"data", "solver", "edges"})
+
+
+def said(level: str, checks=(), more=()) -> str:
+    """A verdict in the page's words: "Passes", "Passes · 2 design actions · 1 note", "Undecided
+    on this data", "Ruled out". `more` are the checks of the motion, counted where they raise
+    what the design point did not."""
+    if level in ("fail", "undecided"):
+        return WORD[level]
+    raised = [c for c in checks if c.get("level") not in ("ok", None)]
+    topics = {c.get("topic") for c in raised}
+    # A motion's caution counts where it asks something of the design the point did not: its
+    # notes are the motion's own, as on the page.
+    raised += [
+        c for c in more if c.get("level") == "caution" and c.get("topic") not in topics and c.get("topic") not in NOTES
+    ]
+    actions = sum(1 for c in raised if c.get("topic") not in NOTES)
+    notes = len(raised) - actions
+    parts = ["Passes"]
+    if actions:
+        parts.append(f"{actions} design action{'' if actions == 1 else 's'}")
+    if notes:
+        parts.append(f"{notes} note{'' if notes == 1 else 's'}")
+    return " · ".join(parts)
+
+
+def motor_said(motor: dict) -> str:
+    """A compared motor's verdict: its checks counted where the answer carries them."""
+    level = motor.get("level")
+    if level not in WORD:
+        return "cannot run"
+    return said(level, motor["checks"]) if motor.get("checks") else WORD[level]
+
+
+def check_said(check: dict) -> str:
+    """What one check that is not passed is, in a word or two."""
+    level = check.get("level")
+    if level == "caution":
+        return "Note" if check.get("topic") in NOTES else "Design action"
+    return {"fail": "Ruled out", "undecided": "Undecided"}.get(str(level), str(level).capitalize())
+
+
+def outcome_said(result: dict) -> str:
+    """A whole design's outcome for a person to read, from the answer's own `outcome`."""
+    outcome = result.get("outcome", "not run")
+    if outcome == "does not pass":
+        return WORD["fail"]
+    if outcome == "undecided":
+        return WORD["undecided"]
+    if outcome not in ("passes", "passes with cautions"):
+        return outcome.capitalize()
+    # The part the outcome is of: the one followed where it passes, or the first that does.
+    passing = [x for x in result.get("verdict", {}).get("candidates", []) if x.get("level") in ("ok", "caution")]
+    part = next((x for x in passing if x.get("id") == result.get("followed")), passing[0] if passing else {})
+    motion = (result.get("motion") or {}).get("checks") or []
+    front = ((result.get("front_end") or {}).get("result") or {}).get("checks") or []
+    own = list(part.get("checks") or []) + [c for c in front if c.get("level") == "caution"]
+    return said("ok", own, motion)
 
 
 def rows(result: dict) -> list[dict]:
@@ -31,7 +94,7 @@ def rows(result: dict) -> list[dict]:
             {
                 "kind": "device",
                 "name": x["name"],
-                "verdict": WORD[x["level"]] if x["result"] else "cannot run",
+                "verdict": said(x["level"], x.get("checks") or []) if x["result"] else "cannot run",
                 "loss_w": r.get("loss"),
                 "conduction_w": r.get("conduction"),
                 "switching_w": r.get("switching"),
@@ -57,7 +120,7 @@ def rows(result: dict) -> list[dict]:
             {
                 "kind": "motor",
                 "name": m["name"],
-                "verdict": WORD.get(m.get("level"), "cannot run"),
+                "verdict": motor_said(m),
                 "loss_w": m.get("loss"),
                 "tj_peak_c": m.get("tj_peak"),
                 "margin_k": m.get("margin"),

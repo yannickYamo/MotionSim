@@ -250,10 +250,11 @@ function totalRows(list: Series[], got: Got[], level: number[]): string[] {
     total("Conduction", (r) => share(r.conduction, r.loss)),
     total("Switching", (r) => share(r.switching, r.loss)),
     about(
-      // What the margin stands on, one hover or focus away.
-      tip("Hottest junction", "The margin is counted from the top of the temperature range where values are assumed."),
-      (c) => `${hot(c.result!.tj_peak, c.result!.tj_max)}${room(c.margin)}`,
-      bestBy((c) => c.margin, true, 0.5),
+      // The margin is of the figure beside it, as everywhere else on the page; the range the
+      // check judges by is said in the check itself.
+      "Hottest junction",
+      (c) => `${hot(c.result!.tj_peak, c.result!.tj_max)}${room(c.result!.tj_max - c.result!.tj_peak)}`,
+      bestBy((c) => (c.result ? c.result.tj_max - c.result.tj_peak : null), true, 0.5),
       "most margin",
     ),
     about(

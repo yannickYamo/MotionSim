@@ -8,12 +8,14 @@ import { streamed } from "./api/stream";
 import type { Advice, Capability, Cycle, DeviceSummary, KeptPart, Largest, LoadPreset, MapGrid } from "./api/types";
 import type { FrontEndAnswer } from "./api/frontend";
 import type { LoadProposal, Probe } from "./api/types";
+import type { LabPlan } from "./api/lab";
 import type { CoolingOffer, Proposal, Reading, ReadOutcome, Recommendation, Setup, Stage, Suggest } from "./api/types";
 import type { SwitchingEvent } from "./api/types";
 import { startWorker } from "./api/worker";
 import type { BoardRead } from "./board/types";
 
 export * from "./api/types";
+export * from "./api/lab";
 export type * from "./api/frontend";
 export {
   answerOf,
@@ -83,8 +85,9 @@ export const api = {
     return answer;
   },
   /** A part typed in from its datasheet figures. The device file it makes is handed back. */
-  addTyped: async (figures: Record<string, string>) => {
-    const answer = await send<Brought & { name: string; text: string }>("/api/typed", { figures });
+  addTyped: async (figures: Record<string, string>, replaces: string | null = null) => {
+    const body = replaces ? { figures, replaces } : { figures };
+    const answer = await send<Brought & { name: string; text: string }>("/api/typed", body);
     keep({ id: answer.device.id, route: "/api/device", body: { name: answer.name, text: answer.text } });
     return answer;
   },
@@ -99,6 +102,7 @@ export const api = {
   loads: (kind: string, rpm: number, torque: number, v_dc: number, motor?: Record<string, string | number>) =>
     send<{ loads: LoadPreset[] }>("/api/loads", { kind, rpm, torque, v_dc, motor }),
   capability: (d: unknown) => send<Capability>("/api/capability", d),
+  labPlan: (d: unknown) => send<LabPlan>("/api/lab-plan", d),
   /** How much heavier the load could be, each probe of the search handed to `onProbe` as it
    *  finishes. `s` stops the search itself, on the local server and in the browser alike,
    *  before its next probe. */

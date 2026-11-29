@@ -152,27 +152,34 @@ def position_sensing(u: Unit) -> None:
         f"ms_real line[{late}];",
         "int line_n, line_head;",
         f"ms_real seen[{window}];",
+        f"unsigned seen_turns[{window}];",
         "int seen_n, seen_head;",
-        "ms_real last, turned;",
+        "ms_real last;",
+        "unsigned turns;",
         "int has_last;",
     ]
-    u.code(u.reset, "b->line_n = b->line_head = b->seen_n = b->seen_head = b->has_last = 0;\nb->turned = MS_C(0.0);")
+    u.code(u.reset, "b->line_n = b->line_head = b->seen_n = b->seen_head = b->has_last = 0;\nb->turns = 0u;")
     u.code(
         u.step,
         """
 /* The delay line of the angle (the latency) and the window the speed is taken over. */
 ms_real read, speed;
-int span;
+int span, at, newest;
 if (b->line_n < $late) { b->line[(b->line_head + b->line_n) % $late] = in_theta / CTX_PP; b->line_n++; }
 else { b->line[b->line_head] = in_theta / CTX_PP; b->line_head = (b->line_head + 1) % $late; }
 read = MS_FLOOR(b->line[b->line_head] / $count) * $count;
-/* theta may come wrapped to one electrical turn: whole turns between two samples are taken back out. */
-if (b->has_last) b->turned -= MS_FLOOR((read - b->last) / $turn + MS_C(0.5)) * $turn;
+/* theta may come wrapped to one electrical turn: whole turns between two samples are taken back
+   out. They are counted whole, apart from the angle (added to it they would grow without end,
+   and single precision would lose the angle's digits); the count may wrap, its differences hold. */
+if (b->has_last) b->turns -= (unsigned)(int)MS_FLOOR((read - b->last) / $turn + MS_C(0.5));
 b->last = read; b->has_last = 1;
-if (b->seen_n < $window) { b->seen[(b->seen_head + b->seen_n) % $window] = read + b->turned; b->seen_n++; }
-else { b->seen[b->seen_head] = read + b->turned; b->seen_head = (b->seen_head + 1) % $window; }
+if (b->seen_n < $window) { at = (b->seen_head + b->seen_n) % $window; b->seen_n++; }
+else { at = b->seen_head; b->seen_head = (b->seen_head + 1) % $window; }
+b->seen[at] = read; b->seen_turns[at] = b->turns;
 span = b->seen_n - 1;
-speed = span ? (b->seen[(b->seen_head + b->seen_n - 1) % $window] - b->seen[b->seen_head]) / ((ms_real)span * CTX_TS)
+newest = (b->seen_head + b->seen_n - 1) % $window;
+speed = span ? ((b->seen[newest] - b->seen[b->seen_head])
+                + (ms_real)(int)(b->seen_turns[newest] - b->seen_turns[b->seen_head]) * $turn) / ((ms_real)span * CTX_TS)
              : in_omega_m;
 out_theta = CTX_PP * read;
 out_omega_m = speed;
@@ -803,7 +810,8 @@ def if_startup(u: Unit) -> None:
     """startup.IfStartup."""
     names = {k: u.param(k) for k in ("current", "align", "ramp", "handover", "blend")}
     u.fields.append("ms_real angle, speed, time, share;")
-    u.code(u.reset, "b->angle = b->speed = b->time = b->share = MS_C(0.0);")
+    u.fields.append("int rising;")
+    u.code(u.reset, "b->angle = b->speed = b->time = b->share = MS_C(0.0); b->rising = 0;")
     u.code(
         u.warm,
         "/* A drive already running above the hand-over speed is on its observer. */\n"
@@ -821,14 +829,24 @@ if (b->share >= MS_C(1.0)) {
     out_mode = MS_C(1.0);
     out_open = MS_C(0.0);
 } else {
-    ms_real way = in_target < MS_C(0.0) ? MS_C(-1.0) : MS_C(1.0), s, speed;
+    ms_real way = in_target < MS_C(0.0) ? MS_C(-1.0) : MS_C(1.0), s, speed, behind;
     b->time += CTX_TS;
     out_current = $align > 0 ? $current * ms_min(b->time / $align, MS_C(1.0)) : $current;
     if (b->time > $align) {
-        b->speed += way * $ramp * CTX_TS;
+        /* Held at the hand-over speed, and taken on from there only while the angle is being
+           turned over. */
+        if (way * b->speed < $handover || b->rising) b->speed += way * $ramp * CTX_TS;
         b->angle = ms_wrapped(b->angle + b->speed * CTX_TS);
     }
-    if (MS_FABS(b->speed) >= $handover) b->share = ms_min(b->share + CTX_TS / $blend, MS_C(1.0));
+    /* The share turned over rises while the observer agrees with the start: turning its way
+       at a quarter of the imposed speed or more, its angle behind the imposed one by -60 to
+       150 degrees. With no hand-over speed there is no open-loop run to agree with. */
+    behind = way * ms_wrapped(b->angle - in_theta);
+    b->rising = way * b->speed >= $handover
+        && ($handover <= MS_C(0.0)
+            || (way * in_omega_e >= MS_C(0.25) * MS_FABS(b->speed)
+                && behind >= MS_C(-1.0471975511965976) && behind <= MS_C(2.617993877991494)));
+    if (b->rising) b->share = ms_min(b->share + CTX_TS / $blend, MS_C(1.0));
     s = b->share;
     speed = b->speed + s * (in_omega_e - b->speed);
     out_theta = ms_wrapped(b->angle + s * ms_wrapped(in_theta - b->angle));

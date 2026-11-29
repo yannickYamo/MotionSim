@@ -129,6 +129,27 @@ async function comparedCycles(run: Run, list: Series[], shownId: string): Promis
   return true;
 }
 
+/** What the part can drive, then the bench tests the verdict asks for, the motion's checks
+ *  counted where it was followed. */
+async function labResults(run: Run, req: ReturnType<typeof request> & { device: string }): Promise<void> {
+  if (res.capable === null) {
+    await run(
+      "capability",
+      () => api.capability(req),
+      (v) => (res.capable = v),
+    );
+  }
+  // Asked once the motion is in, so that its checks are counted: a plan asked while the motion
+  // was on its way would stand without them.
+  if (res.lab !== null || res.cycle === null) return;
+  const moved = !(res.cycle instanceof Refused) ? { checks: res.cycle.checks } : undefined;
+  await run(
+    "labplan",
+    () => api.labPlan({ ...req, motion: moved }),
+    (v) => (res.lab = v),
+  );
+}
+
 /** The results of the open tab for the device on the drawing alone. */
 async function tabResults(
   run: Run,
@@ -155,13 +176,7 @@ async function tabResults(
     const ask = () => api.recommend({ ...req, t_ambient }).then((x) => x.items);
     await run("recommend", ask, (v) => (res.advised = v));
   }
-  if (limits && res.capable === null) {
-    await run(
-      "capability",
-      () => api.capability(req),
-      (v) => (res.capable = v),
-    );
-  }
+  if (limits) await labResults(run, req);
 }
 
 /** The map of each device compared is shown: under the losses, once the map is asked for. */

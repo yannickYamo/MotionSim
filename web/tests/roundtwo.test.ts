@@ -42,22 +42,25 @@ const words = (html: string) => {
 };
 
 describe("the first visit", () => {
-  it("asks one question with two answers, your part first as the next action", () => {
+  it("asks what the drive has to do: an application a tile, and your part as the next action", () => {
     ui.firstRun = true;
     expect(firstRunShown()).toBe(true);
     const d = document.createElement("div");
     d.innerHTML = firstRunPanel();
-    const choices = [...d.querySelectorAll(".choices > .choice")];
-    expect(choices).toHaveLength(2);
-    expect(choices[0].matches("button.is-next[data-your-part]")).toBe(true);
-    // The made-up parts are chosen right here, from their list, with one press to the verdict.
-    expect(choices[1].querySelector("#example-pick[role=combobox]")).not.toBeNull();
-    expect(choices[1].querySelectorAll("#example-pick-list [role=option]").length).toBe(
-      app.setup.devices.filter((x) => x.example).length,
+    // The applications come first, each a tile in view; nothing is chosen from a list.
+    const tiles = [...d.querySelectorAll(".apps [data-first-app]")];
+    expect(tiles).toHaveLength(app.setup.devices.filter((x) => x.example).length);
+    expect(d.querySelector("[role=combobox]")).toBeNull();
+    expect(d.querySelector(".apps")!.compareDocumentPosition(d.querySelector(".choices")!)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
     );
-    expect(choices[1].querySelector("[data-first-try]")).not.toBeNull();
+    const choices = [...d.querySelectorAll(".choices > .choice")];
+    expect(choices).toHaveLength(1);
+    expect(choices[0].matches("button.is-next[data-your-part]")).toBe(true);
     expect(d.querySelector("[data-first-leave]")).toBeNull();
-    expect(words(firstRunPanel())).toBeLessThanOrEqual(60);
+    // The words outside the tiles are a decision screen's; a tile is two short lines.
+    d.querySelectorAll(".app-tile").forEach((t) => t.remove());
+    expect(words(d.innerHTML)).toBeLessThanOrEqual(60);
   });
   it("gives your part as a drop, a paste box and a short table, within a decision screen's budget", () => {
     Object.assign(ui, { firstRun: true, yourPart: true });
@@ -111,7 +114,7 @@ describe("what-if against A", () => {
     app.state.conditions.f_khz = app.state.conditions.f_khz * 2;
     app.state.visited = [...app.state.visited, 2, 3];
     const { lines } = changedSinceA();
-    expect(lines.some((l) => l.startsWith("f_sw"))).toBe(true);
+    expect(lines.some((l) => l.startsWith("switching kHz"))).toBe(true);
     expect(lines.some((l) => l.startsWith("visited"))).toBe(false);
     expect(deltaTag("loss", pin.a!.figures.loss + 1)).toContain("is-worse");
   });

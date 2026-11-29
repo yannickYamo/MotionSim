@@ -178,7 +178,7 @@
       ]
     },
     "start": "sensor",
-    "usage": { "per_year": 220, "unit": "runs", "said": "220 washes a year, what an energy label counts" },
+    "usage": { "per_year": 220, "unit": "runs", "said": "what an energy label counts" },
     "why": [
       "8 kg of dry laundry holds about as much again of water: 16 kg wet, half of it lifted on the wall of a 0.5 m drum and dropped at a time, which asks 9.8 N\u00b7m on average and as much again once a turn",
       "a tumble of 11 s each way at 45 rpm with 3 s pauses, below the 60 rpm at which the laundry is held to the wall",
@@ -1902,7 +1902,7 @@
       "said": "the motion is long beside the heatsink's time constant (5 min, an assumed one): the heatsink is followed from the air's temperature as it warms"
     },
     "taken": [
-      "dead time taken as 1 \u00b5s, usual for an IGBT: the datasheet gives no turn-off times to work one out from. It takes from the voltage the stage can give. Give yours if it differs",
+      "dead time taken as 1 \u00b5s, usual for an IGBT: the datasheet gives no turn-off times to work one out from. It takes a slice of the voltage the stage can give. Give yours if it differs",
       "heatsink heat capacity taken as 375 J/K, the usual for 0.8 K/W: it reaches 63% of its rise in 5 minutes. Give yours to replace it"
     ],
     "thinned": { "from": 6887, "to": 1574 }

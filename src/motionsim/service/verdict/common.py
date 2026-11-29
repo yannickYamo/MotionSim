@@ -50,9 +50,10 @@ def _free_air(device, conditions: dict, packages: int | None = None):
     )
 
 
-def _gate(device, op: OperatingPoint, motor, conditions: dict):
+def _gate(device, op: OperatingPoint, motor, conditions: dict, at_least: float = 0.0):
     """The gate drive this device is run with: the user's, or chosen for the lowest loss the
-    limits allow where they left it open. The current is the design point's peak."""
+    limits allow where they left it open. The current is the design point's peak, or
+    `at_least` where that is more: the most the motion asks of the same board."""
     from motionsim.recommend import choose_gate_drive
 
     try:
@@ -63,6 +64,7 @@ def _gate(device, op: OperatingPoint, motor, conditions: dict):
         packages = -(-positions // device.package.topology.positions) * op.parallel
     except (Unreachable, Refusal, ValueError):
         i_peak, packages = device.ratings.i_nominal, None
+    i_peak = max(i_peak, at_least)
     # Each device of those in parallel switches its own share in its own loop.
     from motionsim.engine.solver import hot_share
 

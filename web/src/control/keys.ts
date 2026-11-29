@@ -197,7 +197,7 @@ const WORDS: Record<string, string> = {
   delay_compensation: "Delay compensation",
   // The test's figures.
   to_rpm: "Target speed",
-  from_rpm: "Speed before the step",
+  from_rpm: "Speed before",
   rpm: "Speed",
   to: "Torque after the step",
   from: "Torque before the step",
@@ -268,7 +268,7 @@ export const TEST_TARGETS: Record<string, string[]> = {
   hold: [],
   torque_step: ["to", "rpm", "t_step"],
   speed_step: ["to_rpm", "from_rpm", "t_step"],
-  start: ["to_rpm", "shape", "current_limit"],
+  start: ["to_rpm", "from_rpm", "shape", "current_limit"],
   load_step: ["torque", "t_step"],
   stall: ["torque", "angle", "rpm"],
   motion: ["pick", "span"],

@@ -19,7 +19,7 @@ import numpy as np
 
 from motionsim import guard
 from motionsim.cycle import Cycle
-from motionsim.text import written
+from motionsim.text import scaled, written
 
 
 @dataclass(frozen=True)
@@ -74,16 +74,18 @@ def check(r: Returned, v_dc: float, v_rated: float, *, supply: str) -> list[guar
     stage that returns it); "one-way" does not."""
     if r.energy <= 0:
         return []
+    whole = written(r.burst_energy, 3) == written(r.energy, 3)
+    burst = "all of it" if whole else f"{scaled(r.burst_energy, 'J')} of it"
     came_back = (
-        f"braking returns {written(r.energy, 3)} J to the DC link, {written(r.burst_energy, 3)} J of it in one "
-        f"stretch of {written(r.burst_time, 2)} s, at up to {written(r.peak_power, 3)} W"
+        f"braking returns {scaled(r.energy, 'J')} to the DC link, {burst} in one "
+        f"stretch of {written(r.burst_time, 2)} s, at up to {scaled(r.peak_power, 'W')}"
     )
     if supply == "front-end":
         return [
             guard.Check(
                 guard.Level.ok,
                 "braking",
-                f"{came_back}; the front end gives it back to the mains, at up to {written(r.peak_power, 3)} W, "
+                f"{came_back}; the front end gives it back to the mains, at up to {scaled(r.peak_power, 'W')}, "
                 "which it has to be sized for",
             )
         ]
@@ -107,8 +109,8 @@ def check(r: Returned, v_dc: float, v_rated: float, *, supply: str) -> list[guar
         else:
             advice = (
                 f"a supply that cannot take it back needs at least "
-                f"{written(r.capacitance_needed * 1e6, 3)} µF on the link to stay under {r.v_limit:.0f} V, "
-                f"or a braking resistor able to take {written(r.peak_power, 3)} W"
+                f"{scaled(r.capacitance_needed, 'F')} on the link to stay under {r.v_limit:.0f} V, "
+                f"or a braking resistor able to take {scaled(r.peak_power, 'W')}"
             )
         return [guard.Check(guard.Level.caution, "braking", f"{came_back}; {advice}")]
     reach = f"{came_back}; with nowhere else to go it lifts the link from {v_dc:g} V to {r.v_peak:.0f} V"

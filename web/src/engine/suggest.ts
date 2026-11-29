@@ -24,7 +24,17 @@ function startFrom(id: string, suggest: Suggest): boolean {
   if (start && !state.loadPicked && ["pmsm", "bldc", "synrm"].includes(state.kind)) state.start.method = start;
   if (!changes.length) return false;
   const device = setup.devices.find((d) => d.id === id)?.name ?? "the device under test";
-  ui.followed = state.reached >= MOTOR ? { device, changes } : null;
+  // An application opened from the first screen asked for these figures: nothing moved under the user.
+  // The load as it stood goes with the note: the usual one for the new part replaces it after this.
+  const load = structuredClone({
+    kind: state.loadKind,
+    figures: state.load,
+    segments: state.segments,
+    phases: state.phases,
+    inertiaOwn: state.inertiaOwn,
+  });
+  ui.followed = state.reached >= MOTOR && ui.firstApp !== id ? { device, changes, load } : null;
+  ui.firstApp = "";
   res.fit = null;
   ui.notes.clear();
   save(state);

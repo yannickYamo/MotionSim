@@ -2,6 +2,7 @@ import { frontEndLine } from "../frontend";
 import { Refused } from "../../api";
 import { deltaTag } from "../../pin";
 import { recommendBlock } from "../choice";
+import { labLead } from "./lab";
 import type { Candidate, Check, GateUsed } from "../../api";
 import { degrees, eng, escape, num, percent, ratio, sentence, watts } from "../../format";
 import { casesSaid, worstJunction } from "../junction";
@@ -11,7 +12,7 @@ import { SUPPLY } from "../../steps";
 import { app, focused, res, underTest, verdictOf } from "../../store";
 import { checkList, findingList, isAction, levelClass, readout, verdict } from "../html";
 import { verdictShort } from "../../verdictwords";
-import { wordsOf } from "../verdictline";
+import { motionCautions, wordsOf } from "../verdictline";
 import { notReady } from "./ready";
 import { limitedBy, resultsLoadLine } from "../proposed";
 
@@ -21,8 +22,9 @@ import { limitedBy, resultsLoadLine } from "../proposed";
 function passedFold(c: Candidate, passed: Check[]): string {
   if (!passed.length) return "";
   const id = `passed-${c.id}`;
-  // Under a verdict the motion made graver, these are the design point's own checks.
-  const where = verdictOf(c).why ? " at the design point" : "";
+  // Beside figures of the motion, these are the design point's own checks, and say so.
+  const v = verdictOf(c);
+  const where = v.why || v.motion === "followed" ? " at the design point" : "";
   const count = `${passed.length} ${passed.length === 1 ? "check passes" : "checks pass"}${where}`;
   const topics = `<span class="quiet">${escape(passed.map((x) => x.topic).join(", "))}</span>`;
   const summary = `<summary>${icon("circle-check")}${count}${topics}</summary>`;
@@ -203,6 +205,9 @@ function marginOf(c: Candidate): string {
         "",
         "How many times the usual load this part carries.",
       );
+    // Undecided on its data, the design has no load found for it: that is not a load that fails.
+    if (now.answer instanceof Refused && /^no load can be proposed/i.test(now.answer.reason))
+      return readout("Load margin", "not decided", "the data leaves this design undecided", "caution");
     if (!p) return readout("Load margin", "under 1×", "no load of this kind passes", "fail");
     const limit = p.open || p.binding.limit === "none" ? "nothing limits it within 16×" : `limit: ${p.binding.words}`;
     const why = `This part carries up to ${ratio(p.scale)}× the usual ${p.label.toLowerCase()} load: ${limitedBy(p)}.`;
@@ -266,8 +271,12 @@ function motionLine(c: Candidate): string {
   // While the motion is followed the line holds its place, so the findings under it do not move
   // when it is done.
   if (v.motion === "pending") return acts ? `<p class="quiet small motion-note">Following the motion…</p>` : "";
+  // What the headline counts is listed here: the motion's own cautions, each in a line.
+  const asked = motionCautions(c)
+    .map((x) => `<p class="fix"><b>Over the motion.</b> ${escape(sentence(x.message))}. ${see}</p>`)
+    .join("");
   if (!v.why && v.motion === "followed")
-    return acts ? `<p class="quiet small motion-note">Holds over the whole motion.</p>` : "";
+    return asked || (acts ? `<p class="quiet small motion-note">Holds over the whole motion.</p>` : "");
   if (v.motion === "unworked")
     return (
       `<p class="quiet small motion-note">The motion was not worked out, as no answer came: ` +
@@ -275,7 +284,7 @@ function motionLine(c: Candidate): string {
     );
   if (!v.why) return "";
   const lead = v.motion === "refused" ? "The motion cannot be followed." : "Over the motion.";
-  return `<p class="fix"><b>${lead}</b> ${escape(sentence(v.why))}. ${see}</p>`;
+  return `<p class="fix"><b>${lead}</b> ${escape(sentence(v.why))}. ${see}</p>${asked}`;
 }
 
 /** The headings over the columns of the table of devices. */
@@ -285,6 +294,14 @@ const CAND_HEAD =
   '<span class="num" title="Standstill: the hottest junction holding the same torque with the motor stopped, ' +
   'where one switch carries the current without rest">Standstill</span>' +
   "<span>Verdict</span></div>";
+
+/** The ranking is of the design point: where the motion rules its first part out, said first. */
+const ruledOut = (first: Candidate): string =>
+  first.level !== "fail" && verdictOf(first).level === "fail"
+    ? `<p><b>${escape(first.name)} is ruled out over the motion.</b> At the design point alone:</p>`
+    : "";
+
+const said = (lines: string[]): string => lines.map((l) => `<p>${escape(l)}</p>`).join("");
 
 export function proposalTab(): string {
   if (!app.state.devices.length) {
@@ -299,9 +316,9 @@ export function proposalTab(): string {
   // The verdict itself is the line above the tabs; what more the engine said of it is here.
   const order = single
     ? ""
-    : '<p class="quiet small">In order of modelled loss among the parts that pass. ' +
+    : '<p class="quiet small">By modelled loss among the parts that pass. ' +
       "A caution does not change the order: read it before choosing.</p>";
-  const more = single ? "" : proposal.explain.map((l) => `<p>${escape(l)}</p>`).join("");
+  const more = single ? "" : ruledOut(proposal.candidates[0]) + said(proposal.explain);
   const lead = more || order ? `<div class="explain">${more}${order}</div>\n` : "";
   // What the Standstill column is, said on its head (a part alone says it on its figure).
   const still = "";
@@ -312,5 +329,5 @@ export function proposalTab(): string {
   const load = single && !own ? "" : resultsLoadLine(cycle);
   const head = single ? "" : CAND_HEAD;
   const loadBlock = load ? `<div class="results-load">${load}</div>` : "";
-  return `${lead}${recommendBlock()}${loadBlock}${head}${rows}${still}${frontEndLine()}${adviceBlock()}`;
+  return `${lead}${recommendBlock()}${loadBlock}${head}${rows}${still}${frontEndLine()}${adviceBlock()}${labLead()}`;
 }

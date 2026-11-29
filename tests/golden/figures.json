@@ -5,11 +5,11 @@
     "lines": [
      "gate drive taken as 10 V, usual for a Si MOSFET",
      "loop inductance taken as 20 nH for the overshoot limit: give your board's to tighten this",
-     "the gate driver's peak current is not considered: give it to include it",
-     "turn-on: at least 3.8 ohm in total, set by voltage slew rate under 5 V/ns",
-     "turn-on: the transistor's own gate resistance is 1.2 ohm of that, leaving 2.6 ohm for the driver and the external resistor",
-     "turn-off: at least 19 ohm in total, set by overshoot within 80% of the 100 V rating",
-     "turn-off: the transistor's own gate resistance is 1.2 ohm of that, leaving 18 ohm for the driver and the external resistor",
+     "the gate driver's peak current is not considered: the edges are as fast as said only with a driver that gives the gate swing over the resistor at its peak",
+     "turn-on: at least 3.8 \u03a9 in total, set by voltage slew rate under 5 V/ns",
+     "turn-on: the transistor's own gate resistance is 1.2 \u03a9 of that, leaving 2.6 \u03a9 for the driver and the external resistor",
+     "turn-off: at least 19 \u03a9 in total, set by overshoot within 80% of the 100 V rating",
+     "turn-off: the transistor's own gate resistance is 1.2 \u03a9 of that, leaving 17.8 \u03a9 for the driver and the external resistor",
      "at these values a switching event at 44.8 A costs about 28.1 \u00b5J turning on and 91.8 \u00b5J turning off; both grow with the resistor",
      "the results use these values, since you gave none"
     ],
@@ -21,9 +21,9 @@
    },
    {
     "lines": [
-     "turning off through 19 ohm takes about 197 ns: 104 ns before anything happens, 58 ns for the voltage to rise, 35 ns for the current to fall (from the gate charges)",
+     "turning off through 19 \u03a9 takes about 197 ns: 104 ns before anything happens, 58 ns for the voltage to rise, 35 ns for the current to fall (from the gate charges)",
      "a tenth longer when hot, plus 50 ns for the two gate-driver channels not answering together (usual for a half-bridge driver; give yours to tighten this), with a margin of 1.2 times: 320 ns",
-     "at least 320 ns",
+     "at least 320 ns, set as 330 ns",
      "open motor-control firmware often runs 300 to 800 ns by default: at 500 ns the stage would lose 22 W, 0.42 W more than at the 330 ns used here"
     ],
     "topic": "dead time",
@@ -67,11 +67,11 @@
      "lines": [
       "gate drive taken as 10 V, usual for a Si MOSFET",
       "loop inductance taken as 20 nH for the overshoot limit: give your board's to tighten this",
-      "the gate driver's peak current is not considered: give it to include it",
-      "turn-on: at least 3.8 ohm in total, set by voltage slew rate under 5 V/ns",
-      "turn-on: the transistor's own gate resistance is 1.2 ohm of that, leaving 2.6 ohm for the driver and the external resistor",
-      "turn-off: at least 19 ohm in total, set by overshoot within 80% of the 100 V rating",
-      "turn-off: the transistor's own gate resistance is 1.2 ohm of that, leaving 18 ohm for the driver and the external resistor",
+      "the gate driver's peak current is not considered: the edges are as fast as said only with a driver that gives the gate swing over the resistor at its peak",
+      "turn-on: at least 3.8 \u03a9 in total, set by voltage slew rate under 5 V/ns",
+      "turn-on: the transistor's own gate resistance is 1.2 \u03a9 of that, leaving 2.6 \u03a9 for the driver and the external resistor",
+      "turn-off: at least 19 \u03a9 in total, set by overshoot within 80% of the 100 V rating",
+      "turn-off: the transistor's own gate resistance is 1.2 \u03a9 of that, leaving 17.8 \u03a9 for the driver and the external resistor",
       "at these values a switching event at 44.8 A costs about 28.1 \u00b5J turning on and 91.8 \u00b5J turning off; both grow with the resistor",
       "the results use these values, since you gave none"
      ],
@@ -83,9 +83,9 @@
     },
     {
      "lines": [
-      "turning off through 19 ohm takes about 197 ns: 104 ns before anything happens, 58 ns for the voltage to rise, 35 ns for the current to fall (from the gate charges)",
+      "turning off through 19 \u03a9 takes about 197 ns: 104 ns before anything happens, 58 ns for the voltage to rise, 35 ns for the current to fall (from the gate charges)",
       "a tenth longer when hot, plus 50 ns for the two gate-driver channels not answering together (usual for a half-bridge driver; give yours to tighten this), with a margin of 1.2 times: 320 ns",
-      "at least 320 ns",
+      "at least 320 ns, set as 330 ns",
       "open motor-control firmware often runs 300 to 800 ns by default: at 500 ns the stage would lose 22 W, 0.42 W more than at the 330 ns used here"
      ],
      "topic": "dead time",
@@ -331,6 +331,198 @@
    "v_supply": 48.0
   },
   "followed": "example-mosfet",
+  "lab_plan": {
+   "device": "made-up 100 V MOSFET",
+   "lead": "8 tests for made-up 100 V MOSFET, in the order a board is brought up. The verdict leans most on the gate held off through the other switch's edge: the verdict asks a design action that this measurement confirms or clears.",
+   "most": "gate",
+   "note": "The order is a bring-up's: no test is reached before the ones that make it safe to run. It does not say that a test left off this list can be skipped: every figure here is an estimate until it is measured.",
+   "tests": [
+    {
+     "hazards": [],
+     "id": "dead_time",
+     "instrument": "two probes on the two gate signals of one leg, the same model, deskewed",
+     "points": [
+      "no link voltage; the gate driver powered, switching at 20 kHz"
+     ],
+     "predicted": null,
+     "rank": "estimated",
+     "removes": [
+      "dead time taken by the tool, not measured on the gate driver"
+     ],
+     "stop": [],
+     "then": "give the dead time measured (Gate drive and layout)",
+     "title": "Dead time as the board makes it",
+     "why": "the verdict rests on a figure estimated here, not measured"
+    },
+    {
+     "hazards": [
+      "the link holds charge at 48 V: discharge it and check before touching",
+      "a failed switch shorts the link: fuse it, and stand clear of the first pulses"
+     ],
+     "id": "switching",
+     "instrument": "current shunt or Rogowski coil of 100 MHz or more, differential voltage probe of 200 MHz or more, the two deskewed",
+     "points": [
+      "link voltage in steps: 24 V, 36 V, 48 V",
+      "current at the second pulse in steps: 22.4 A, 33.6 A, 44.8 A",
+      "case at 25 \u00b0C, then heated to the case temperature predicted"
+     ],
+     "predicted": "switching loss 4.96 W for the stage at 20 kHz",
+     "rank": "estimated",
+     "removes": [
+      "switching loss: estimated from gate and output charge, not from measured energy; gate charge at threshold not tabulated; taken as gate-source charge times threshold voltage over plateau voltage",
+      "output charge: scaled as the square root of voltage from 50 V to 48 V",
+      "recovery charge: away from the 50 A it was measured at it is taken to follow the square root of the current; it is taken as tabulated at 25 \u00b0C and 1.27 times that at 64 \u00b0C, the usual rise of a silicon junction; a datasheet's own hot figure is not read"
+     ],
+     "stop": [
+      "stop if the voltage across a switch reaches 90 V (90% of its rating)",
+      "never above 44.8 A, the design's peak current"
+     ],
+     "then": "give the measured energies as the part's double-pulse data (Device step): the estimate is replaced",
+     "title": "Switching energy, by double pulse",
+     "why": "the verdict rests on a figure estimated here, not measured"
+    },
+    {
+     "hazards": [
+      "the link holds charge at 48 V: discharge it and check before touching",
+      "a failed switch shorts the link: fuse it, and stand clear of the first pulses"
+     ],
+     "id": "overshoot",
+     "instrument": "voltage probe of 200 MHz or more with the shortest ground, at the device's own pins",
+     "points": [
+      "link voltage in steps: 24 V, 36 V, 48 V",
+      "current at the second pulse in steps: 22.4 A, 33.6 A, 44.8 A",
+      "case at 25 \u00b0C, then heated to the case temperature predicted"
+     ],
+     "predicted": null,
+     "rank": "estimated",
+     "removes": [
+      "loop inductance not given: where the overshoot is checked, it is on a usual figure, not your board's"
+     ],
+     "stop": [
+      "stop if the voltage across a switch reaches 90 V (90% of its rating)",
+      "never above 44.8 A, the design's peak current"
+     ],
+     "then": "give your board's loop inductance (Gate drive and layout): the gate resistors are chosen again",
+     "title": "Turn-off overshoot at the peak current",
+     "why": "the verdict rests on a figure estimated here, not measured"
+    },
+    {
+     "hazards": [
+      "the link holds charge at 48 V: discharge it and check before touching",
+      "a failed switch shorts the link: fuse it, and stand clear of the first pulses"
+     ],
+     "id": "gate",
+     "instrument": "probe with a spring ground across the gate and its return pin, on the switch that is off",
+     "points": [
+      "link at 48 V, the other switch turned on into 44.8 A, in the same steps as the double pulse"
+     ],
+     "predicted": null,
+     "rank": "design action",
+     "removes": [
+      "as the other switch of the leg turns on, its edge lifts this gate to about 3 V through the 19 \u03a9 it is held off by, against a threshold of 3 V at 25 \u00b0C that falls as the junction heats: the leg could conduct through both switches. A Miller clamp, a turn-off level below nought or a separate, lower turn-off path holds it off; an estimate from the gate charges"
+     ],
+     "stop": [
+      "stop if the voltage across a switch reaches 90 V (90% of its rating)",
+      "never above 44.8 A, the design's peak current",
+      "stop if the gate of the switch that is off comes within a volt of its threshold"
+     ],
+     "then": "give the gate's level when off, or fit a Miller clamp (Gate drive and layout)",
+     "title": "The gate held off through the other switch's edge",
+     "why": "the verdict asks a design action that this measurement confirms or clears"
+    },
+    {
+     "hazards": [
+      "hot surfaces: the case and the heatsink stay hot after the power is off"
+     ],
+     "id": "conduction",
+     "instrument": "a pulsed current source or curve tracer, a voltmeter with its own sense wires at the pins, a thermocouple on the case",
+     "points": [
+      "current pulses of under a millisecond in steps: 22.4 A, 33.6 A, 44.8 A, no switching, the case heated to the temperature predicted; never held as direct current"
+     ],
+     "predicted": "conduction loss 16.6 W for the stage",
+     "rank": "estimated",
+     "removes": [
+      "reverse conduction: built from table points up to 100 A; reverse voltage taken as constant at its one tabulated point; it rises with current, so dead-time loss is underestimated",
+      "reverse conduction: only characterised at 25 \u00b0C, used at 64 \u00b0C"
+     ],
+     "stop": [
+      "never above 44.8 A, the design's peak current",
+      "stop if the case passes 114 \u00b0C: about half the junction's margin is then used, if the loss is as predicted"
+     ],
+     "then": "give the hot on-state figure in the part's file: the conduction loss is worked out on it",
+     "title": "On-state voltage, hot",
+     "why": "the verdict rests on a figure estimated here, not measured"
+    },
+    {
+     "hazards": [
+      "hot surfaces: the case and the heatsink stay hot after the power is off"
+     ],
+     "id": "thermal_path",
+     "instrument": "DC supply, thermocouples on the case and on the heatsink or board, a meter for the power",
+     "points": [
+      "a steady DC loss near the loss predicted for one switch, held until the case stops rising"
+     ],
+     "predicted": null,
+     "rank": "estimated",
+     "removes": [
+      "case-to-heatsink resistance computed for a TO-220 on grease: 0.40 K/W (0.16 to 0.80)"
+     ],
+     "stop": [
+      "stop if the case passes 114 \u00b0C: about half the junction's margin is then used, if the loss is as predicted"
+     ],
+     "then": "give the measured resistance as the cooling's own figure (Supply and design point)",
+     "title": "The thermal path from case to air",
+     "why": "the verdict rests on a figure estimated here, not measured"
+    },
+    {
+     "hazards": [
+      "the link holds charge at 48 V: discharge it and check before touching",
+      "hot surfaces: the case and the heatsink stay hot after the power is off",
+      "a turning shaft: guard it, and keep the load clear"
+     ],
+     "id": "temperature",
+     "instrument": "thermocouple on the case of the hottest switch, or a thermal camera on a board painted matt",
+     "points": [
+      "the design point (3000 rpm, 4.74 N\u00b7m), the link at 48 V, 20 kHz, first at half the torque, then held until the case stops rising"
+     ],
+     "predicted": "case about 61.4 \u00b0C, loss 21.6 W for the stage; junction 65.5 \u00b0C (63.2 to 70.5 \u00b0C)",
+     "rank": "confirms the rest",
+     "removes": [
+      "no transient thermal data: the temperature swing within the period uses the response computed for a generic TO-220; the top of the range takes the junction to follow the loss at once, which no response can exceed",
+      "every loss and every thermal figure meets here: the one reading that checks them all"
+     ],
+     "stop": [
+      "stop if the voltage across a switch reaches 90 V (90% of its rating)",
+      "stop if the case passes 114 \u00b0C: about half the junction's margin is then used, if the loss is as predicted"
+     ],
+     "then": "a case warmer than predicted means a loss or a thermal path worse than taken: go back to the switching and thermal tests before trusting the margin",
+     "title": "Temperature at the design point",
+     "why": "it confirms the others together"
+    },
+    {
+     "hazards": [
+      "the link holds charge at 48 V: discharge it and check before touching",
+      "a turning shaft: guard it, and keep the load clear"
+     ],
+     "id": "braking",
+     "instrument": "voltage probe on the link, current probe on the supply",
+     "points": [
+      "the motion's hardest braking, first at half its speed"
+     ],
+     "predicted": null,
+     "rank": "design action",
+     "removes": [
+      "braking returns 99.4 J to the DC link, all of it in one stretch of 1 s, at up to 210 W; a supply that cannot take it back needs at least 48.5 mF on the link to stay under 80 V, or a braking resistor able to take 210 W"
+     ],
+     "stop": [
+      "stop if the link passes the voltage the braking check above gives as its ceiling; never past 90 V"
+     ],
+     "then": "give the link capacitance (Load step, under Starting, heatsink and DC link) or the supply's kind (Supply and design point)",
+     "title": "The link voltage when the motor gives energy back",
+     "why": "the verdict asks a design action that this measurement confirms or clears"
+    }
+   ]
+  },
   "marks": {
    "design": "b7b1380bdfbb",
    "devices": {
@@ -347,12 +539,12 @@
     },
     {
      "level": "ok",
-     "message": "junction peaks at 62 \u00b0C (61 to 63 \u00b0C across the thermal assumptions), 112 K below its 175 \u00b0C rating",
+     "message": "junction peaks at 62 \u00b0C (61 to 63 \u00b0C across the thermal assumptions), the top of that range 112 K below its 175 \u00b0C rating",
      "topic": "temperature"
     },
     {
      "level": "ok",
-     "message": "peak current 24.9 A with the switching ripple (23.6 A without) against a 100 A rating",
+     "message": "peak current 24.9 A with the switching ripple (23.6 A without) against the device's 100 A rating",
      "topic": "current"
     },
     {
@@ -362,7 +554,12 @@
     },
     {
      "level": "caution",
-     "message": "braking returns 99.4 J to the DC link, 99.4 J of it in one stretch of 1 s, at up to 210 W; a supply that cannot take it back needs at least 48500 \u00b5F on the link to stay under 80 V, or a braking resistor able to take 210 W",
+     "message": "as the other switch of the leg turns on, its edge lifts this gate to about 3 V through the 19 \u03a9 it is held off by, against a threshold of 3 V at 25 \u00b0C that falls as the junction heats: the leg could conduct through both switches. A Miller clamp, a turn-off level below nought or a separate, lower turn-off path holds it off; an estimate from the gate charges",
+     "topic": "gate"
+    },
+    {
+     "level": "caution",
+     "message": "braking returns 99.4 J to the DC link, all of it in one stretch of 1 s, at up to 210 W; a supply that cannot take it back needs at least 48.5 mF on the link to stay under 80 V, or a braking resistor able to take 210 W",
      "topic": "braking"
     },
     {
@@ -434,12 +631,12 @@
      },
      {
       "level": "ok",
-      "message": "junction peaks at 95 \u00b0C (82 to 123 \u00b0C across the thermal assumptions, the largest part of it from how the chips of the package heat each other, which the datasheet does not give), 27 K below its 150 \u00b0C rating",
+      "message": "junction peaks at 95 \u00b0C (82 to 123 \u00b0C across the thermal assumptions, the largest part of it from how the chips of the package heat each other, which the datasheet does not give), the top of that range 27 K below its 150 \u00b0C rating",
       "topic": "temperature"
      },
      {
       "level": "ok",
-      "message": "peak current 24.9 A with the switching ripple (23.6 A without) against a 30 A rating",
+      "message": "peak current 24.9 A with the switching ripple (23.6 A without) against the device's 30 A rating",
       "topic": "current"
      },
      {
@@ -449,7 +646,7 @@
      },
      {
       "level": "caution",
-      "message": "braking returns 82 J to the DC link, 82 J of it in one stretch of 0.95 s, at up to 179 W; a supply that cannot take it back needs at least 719 \u00b5F on the link to stay under 480 V, or a braking resistor able to take 179 W",
+      "message": "braking returns 82 J to the DC link, all of it in one stretch of 0.95 s, at up to 179 W; a supply that cannot take it back needs at least 719 \u00b5F on the link to stay under 480 V, or a braking resistor able to take 179 W",
       "topic": "braking"
      },
      {
@@ -499,8 +696,8 @@
      "forever": 119.6294835610879,
      "loss_energy": 263.59174311573565,
      "mean_loss": 45.88598357917844,
-     "peak": 94.54983623730206,
-     "peak_top": 122.58044660385059,
+     "peak": 94.54983623730188,
+     "peak_top": 122.5804466038504,
      "returned": 81.95329222777777,
      "returned_peak": 178.84668667951658,
      "ripple_pp_worst": 2.6340276755769705,
@@ -520,12 +717,12 @@
      },
      {
       "level": "ok",
-      "message": "junction peaks at 62 \u00b0C (61 to 63 \u00b0C across the thermal assumptions), 112 K below its 175 \u00b0C rating",
+      "message": "junction peaks at 62 \u00b0C (61 to 63 \u00b0C across the thermal assumptions), the top of that range 112 K below its 175 \u00b0C rating",
       "topic": "temperature"
      },
      {
       "level": "ok",
-      "message": "peak current 24.9 A with the switching ripple (23.6 A without) against a 100 A rating",
+      "message": "peak current 24.9 A with the switching ripple (23.6 A without) against the device's 100 A rating",
       "topic": "current"
      },
      {
@@ -535,7 +732,12 @@
      },
      {
       "level": "caution",
-      "message": "braking returns 99.4 J to the DC link, 99.4 J of it in one stretch of 1 s, at up to 210 W; a supply that cannot take it back needs at least 48500 \u00b5F on the link to stay under 80 V, or a braking resistor able to take 210 W",
+      "message": "as the other switch of the leg turns on, its edge lifts this gate to about 3 V through the 19 \u03a9 it is held off by, against a threshold of 3 V at 25 \u00b0C that falls as the junction heats: the leg could conduct through both switches. A Miller clamp, a turn-off level below nought or a separate, lower turn-off path holds it off; an estimate from the gate charges",
+      "topic": "gate"
+     },
+     {
+      "level": "caution",
+      "message": "braking returns 99.4 J to the DC link, all of it in one stretch of 1 s, at up to 210 W; a supply that cannot take it back needs at least 48.5 mF on the link to stay under 80 V, or a braking resistor able to take 210 W",
       "topic": "braking"
      },
      {
@@ -757,18 +959,23 @@
       },
       {
        "level": "ok",
-       "message": "junction peaks at 66 \u00b0C (63 to 71 \u00b0C across the thermal assumptions, the largest part of it from the swing within one turn of the output, assumed for want of a transient thermal curve), 104 K below its 175 \u00b0C rating",
+       "message": "junction peaks at 66 \u00b0C (63 to 71 \u00b0C across the thermal assumptions, the largest part of it from the swing within one turn of the output, assumed for want of a transient thermal curve), the top of that range 104 K below its 175 \u00b0C rating",
        "topic": "temperature"
       },
       {
        "level": "ok",
-       "message": "peak current 47.3 A with the switching ripple (44.8 A without) against a 100 A rating",
+       "message": "peak current 47.3 A with the switching ripple (44.8 A without) against the device's 100 A rating",
        "topic": "current"
       },
       {
        "level": "ok",
        "message": "inside the data given; part of it is table points or an estimate from charge, with the shape between them assumed: listed under data support",
        "topic": "data"
+      },
+      {
+       "level": "caution",
+       "message": "as the other switch of the leg turns on, its edge lifts this gate to about 3 V through the 19 \u03a9 it is held off by, against a threshold of 3 V at 25 \u00b0C that falls as the junction heats: the leg could conduct through both switches. A Miller clamp, a turn-off level below nought or a separate, lower turn-off path holds it off; an estimate from the gate charges",
+       "topic": "gate"
       },
       {
        "level": "ok",
@@ -794,20 +1001,21 @@
        "gate drive taken as 10 V, usual for a Si MOSFET",
        "loop inductance taken as 20 nH for the overshoot limit: give your board's to tighten this",
        "gate resistors chosen for the lowest loss the limits allow: the smallest that keep the voltage slew rate and the turn-off overshoot in bounds",
-       "turn-on: at least 3.8 ohm in total, set by voltage slew rate under 5 V/ns",
-       "turn-on: the transistor's own gate resistance is 1.2 ohm of that, leaving 2.6 ohm for the driver and the external resistor",
-       "turn-off: at least 19 ohm in total, set by overshoot within 80% of the 100 V rating",
-       "turn-off: the transistor's own gate resistance is 1.2 ohm of that, leaving 18 ohm for the driver and the external resistor",
+       "turn-on: at least 3.8 \u03a9 in total, set by voltage slew rate under 5 V/ns",
+       "turn-on: the transistor's own gate resistance is 1.2 \u03a9 of that, leaving 2.6 \u03a9 for the driver and the external resistor",
+       "turn-off: at least 19 \u03a9 in total, set by overshoot within 80% of the 100 V rating",
+       "turn-off: the transistor's own gate resistance is 1.2 \u03a9 of that, leaving 17.8 \u03a9 for the driver and the external resistor",
        "these are total values: the driver's own resistance and the transistor's internal one count towards them",
-       "dead time taken as 330 ns, the shortest a drive with this gate drive would be set to: its loss is counted. Much firmware runs 300 to 800 ns by default; give yours if it is longer"
+       "dead time taken as 330 ns, the shortest a drive with this gate drive would be set to: its loss is counted. Much firmware runs 300 to 800 ns by default; give yours, and never set one shorter than this"
       ],
       "rg_off": 19.0,
       "rg_on": 3.8,
       "t_dead": 3.3e-07,
       "v_drive": 10.0
      },
+     "i_peak": 44.7753052141334,
      "id": "example-mosfet",
-     "level": "ok",
+     "level": "caution",
      "link": {
       "capacitor_rms": 15.658382468448531,
       "ripple_pp": 4.964311135851809
@@ -983,13 +1191,14 @@
       "lines": [
        "the losses are the datasheet's measured switching energy, at the gate resistor its test conditions give: start with that value",
        "a larger resistor switches slower and loses more than shown here; a smaller one loses less but raises overshoot and interference",
-       "dead time taken as 1 \u00b5s, usual for an IGBT: the datasheet gives no turn-off times to work one out from. It takes from the voltage the stage can give. Give yours if it differs"
+       "dead time taken as 1 \u00b5s, usual for an IGBT: the datasheet gives no turn-off times to work one out from. It takes a slice of the voltage the stage can give. Give yours if it differs"
       ],
       "rg_off": null,
       "rg_on": null,
       "t_dead": 1e-06,
       "v_drive": null
      },
+     "i_peak": 46.34853617137336,
      "id": "example",
      "level": "fail",
      "link": {
@@ -1014,7 +1223,7 @@
      },
      "result": {
       "assumptions": [
-       "heating between chips computed for a generic module, construction not given: 0.21 K/W (0.00 to 0.68) per watt in each other chip"
+       "heating between chips computed for a generic module, construction not given: 0.21 K/W (0.00 to 0.68) from each other chip"
       ],
       "codes": [
        {
@@ -1124,6 +1333,7 @@
    ],
    "explain": [
     "made-up 100 V MOSFET has the lowest power-stage loss among the devices that pass: 21.6 W.",
+    "made-up 100 V MOSFET passes, with findings listed below; read them before relying on it.",
     "made-up 600 V IGBT is ruled out: junction peaks at 181 \u00b0C (133 to 318 \u00b0C across the thermal assumptions, the largest part of it from how the chips of the package heat each other, which the datasheet does not give), above the 150 \u00b0C rating; holding this torque at standstill: junction peaks at 236 \u00b0C (191 to 362 \u00b0C across the thermal assumptions, the largest part of it from how the chips of the package heat each other, which the datasheet does not give), above the 150 \u00b0C rating."
    ],
    "level": 0.05,
@@ -1319,7 +1529,7 @@
     },
     {
      "level": "ok",
-     "message": "peak current 1.29 A with the switching ripple (0.231 A without) against a 30 A rating",
+     "message": "peak current 1.29 A with the switching ripple (0.231 A without) against the device's 30 A rating",
      "topic": "current"
     },
     {
@@ -1397,7 +1607,7 @@
     },
     {
      "level": "ok",
-     "message": "peak current 0.387 A with the switching ripple (0.196 A without) against a 30 A rating",
+     "message": "peak current 0.387 A with the switching ripple (0.196 A without) against the device's 30 A rating",
      "topic": "current"
     },
     {
@@ -1473,12 +1683,12 @@
      },
      {
       "level": "ok",
-      "message": "junction peaks at 78 \u00b0C (74 to 87 \u00b0C across the thermal assumptions, the largest part of it from how the chips of the package heat each other, which the datasheet does not give), 88 K below its 175 \u00b0C rating",
+      "message": "junction peaks at 78 \u00b0C (74 to 87 \u00b0C across the thermal assumptions, the largest part of it from how the chips of the package heat each other, which the datasheet does not give), the top of that range 88 K below its 175 \u00b0C rating",
       "topic": "temperature"
      },
      {
       "level": "ok",
-      "message": "peak current 10.2 A with the switching ripple (10.1 A without) against a 30 A rating",
+      "message": "peak current 10.2 A with the switching ripple (10.1 A without) against the device's 30 A rating",
       "topic": "current"
      },
      {
@@ -1515,6 +1725,7 @@
      "t_dead": 5e-07,
      "v_drive": null
     },
+    "i_peak": 10.053107839240232,
     "id": "sic",
     "level": "ok",
     "link": {
@@ -1539,7 +1750,7 @@
     },
     "result": {
      "assumptions": [
-      "heating between chips computed for a generic module, construction not given: 0.47 K/W (0.01 to 1.40) per watt in each other chip"
+      "heating between chips computed for a generic module, construction not given: 0.47 K/W (0.01 to 1.40) from each other chip"
      ],
      "codes": [
       {
@@ -1649,12 +1860,12 @@
      },
      {
       "level": "ok",
-      "message": "junction peaks at 85 \u00b0C (81 to 95 \u00b0C across the thermal assumptions, the largest part of it from how the chips of the package heat each other, which the datasheet does not give), 80 K below its 175 \u00b0C rating",
+      "message": "junction peaks at 85 \u00b0C (81 to 95 \u00b0C across the thermal assumptions, the largest part of it from how the chips of the package heat each other, which the datasheet does not give), the top of that range 80 K below its 175 \u00b0C rating",
       "topic": "temperature"
      },
      {
       "level": "ok",
-      "message": "peak current 10.2 A with the switching ripple (10.1 A without) against a 30 A rating",
+      "message": "peak current 10.2 A with the switching ripple (10.1 A without) against the device's 30 A rating",
       "topic": "current"
      },
      {
@@ -1691,6 +1902,7 @@
      "t_dead": 5e-07,
      "v_drive": null
     },
+    "i_peak": 10.053107839240232,
     "id": "sic-hot",
     "level": "ok",
     "link": {
@@ -1715,7 +1927,7 @@
     },
     "result": {
      "assumptions": [
-      "heating between chips computed for a generic module, construction not given: 0.47 K/W (0.01 to 1.40) per watt in each other chip"
+      "heating between chips computed for a generic module, construction not given: 0.47 K/W (0.01 to 1.40) from each other chip"
      ],
      "codes": [
       {
@@ -1825,12 +2037,12 @@
      },
      {
       "level": "ok",
-      "message": "junction peaks at 90 \u00b0C (83 to 106 \u00b0C across the thermal assumptions, the largest part of it from how the chips of the package heat each other, which the datasheet does not give), 44 K below its 150 \u00b0C rating",
+      "message": "junction peaks at 90 \u00b0C (83 to 106 \u00b0C across the thermal assumptions, the largest part of it from how the chips of the package heat each other, which the datasheet does not give), the top of that range 44 K below its 150 \u00b0C rating",
       "topic": "temperature"
      },
      {
       "level": "ok",
-      "message": "peak current 10.2 A with the switching ripple (10.1 A without) against a 30 A rating",
+      "message": "peak current 10.2 A with the switching ripple (10.1 A without) against the device's 30 A rating",
       "topic": "current"
      },
      {
@@ -1867,6 +2079,7 @@
      "t_dead": 5e-07,
      "v_drive": null
     },
+    "i_peak": 10.063733093404716,
     "id": "example",
     "level": "ok",
     "link": {
@@ -1891,7 +2104,7 @@
     },
     "result": {
      "assumptions": [
-      "heating between chips computed for a generic module, construction not given: 0.21 K/W (0.00 to 0.68) per watt in each other chip"
+      "heating between chips computed for a generic module, construction not given: 0.21 K/W (0.00 to 0.68) from each other chip"
      ],
      "codes": [
       {
@@ -1979,7 +2192,7 @@
  },
  "solve": {
   "assumptions": [
-   "heating between chips computed for a generic module, construction not given: 0.21 K/W (0.00 to 0.68) per watt in each other chip"
+   "heating between chips computed for a generic module, construction not given: 0.21 K/W (0.00 to 0.68) from each other chip"
   ],
   "codes": [],
   "conduction": 34.083685875824074,

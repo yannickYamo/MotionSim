@@ -5,8 +5,8 @@
 import { NotWorkedOut, Refused } from "./api";
 import type { Advice, Candidate, Capability, Cycle, DeviceSummary, KeptPart, Largest, Level, LoadPreset } from "./api";
 import type { MapGrid, Probe, Proposal, Reading, ReadOutcome, Recommendation, Setup, Stage, Suggest } from "./api";
-import type { CoolingOffer, FrontEndAnswer } from "./api";
-import type { Change } from "./follow";
+import type { CoolingOffer, FrontEndAnswer, LabPlan } from "./api";
+import type { Change, LoadBefore } from "./follow";
 import { fieldsOf } from "./motorentry";
 import type { State } from "./state";
 import { LOAD, MOTOR, SUPPLY } from "./steps";
@@ -55,6 +55,8 @@ export const res = {
   cycle: null as Cycle | Refused | null,
   grid: null as MapGrid | Refused | null,
   advised: null as Recommendation[] | Refused | null,
+  /** The bench tests the verdict on the part on the drawing asks for, in order. */
+  lab: null as LabPlan | Refused | null,
   /** What the device under test can drive. */
   capable: null as Capability | Refused | null,
   /** How far the load could be scaled up. */
@@ -161,7 +163,11 @@ export const ui = {
    *  out); the results say so, and its step is not done. label, unit: the box's own. */
   notes: new Map<string, BoxNote>(),
   /** What moved when the starting point followed the device under test, until it is dismissed. */
-  followed: null as { device: string; changes: Change[] } | null,
+  followed: null as {
+    device: string;
+    changes: Change[];
+    load?: LoadBefore;
+  } | null,
   /** What was kept from an earlier visit could not be drawn, and was cleared. */
   cleared: false,
   /** The browser would not keep what was entered: the page works, and forgets on reload. */
@@ -170,6 +176,9 @@ export const ui = {
   announced: "",
   /** A first visit: step 1 asks one question, your part or a made-up one, until a part is brought. */
   firstRun: false,
+  /** The made-up part of the application just opened from the first screen, until its motor and
+   *  point have landed. */
+  firstApp: "",
   /** On the first visit the user chose their own part: the ways to bring it, and the compact table. */
   yourPart: false,
   /** The part came by the first visit's fast path: the verdict is the next press, the motor,
@@ -196,7 +205,7 @@ export function invalidate(scope: Scope): void {
   if (scope === "all" || scope === "deep") {
     ui.savedMd = ""; // saved for the inputs as they stood: not said of new ones
     res.cycle = res.grid = res.advised = null;
-    res.capable = null;
+    res.capable = res.lab = null;
     stopLargest();
     res.cycles.clear();
     res.grids.clear();
@@ -207,7 +216,7 @@ export function invalidate(scope: Scope): void {
     res.variants.clear();
   }
   if (scope === "motion") {
-    res.cycle = null;
+    res.cycle = res.lab = null;
     res.cycles.clear();
   }
 }

@@ -33,7 +33,7 @@ RULE = [
     ("axis", "foc_servo", "foc_high_speed", "discrete_high_speed"),
     ("vehicle", "foc_torque", "discrete_torque", "discrete_torque"),
     ("tool", "foc_torque", "discrete_torque", "discrete_torque"),
-    ("drum", SENSORLESS, SENSORLESS, SENSORLESS),
+    ("drum", "foc_servo", "foc_high_speed", "discrete_high_speed"),
     ("compressor", SENSORLESS, SENSORLESS, SENSORLESS),
     ("vacuum", SENSORLESS, SENSORLESS, SENSORLESS),
     ("ceiling_fan", SENSORLESS, SENSORLESS, SENSORLESS),
@@ -60,15 +60,15 @@ def test_every_application_the_page_offers_has_a_row_and_its_start_agrees() -> N
     assert set(PRACTICE) == set(APPLICATIONS)
     for key, practice in PRACTICE.items():
         assert practice.scheme in BUILDERS and practice.family in ("speed", "torque", "sensorless")
-        # A product the loss engine starts open loop has no rotor sensor: the lab starts it so too.
-        if APPLICATIONS[key].start == "open_loop":
-            assert practice.family == "sensorless", key
+        # A product the loss engine starts open loop has no rotor sensor, and one it starts on a
+        # sensor has one: the lab says the same of it, both ways.
+        assert (APPLICATIONS[key].start == "open_loop") == (practice.family == "sensorless"), key
 
 
 def test_the_why_says_what_the_low_ratio_changed() -> None:
     first, why = chosen(design(application="joint", rpm=8000.0))
     assert first == "foc_high_speed" and "robot joint" in why and "21" in why and "S-curve" in why
-    first, why = chosen(design(application="drum", rpm=20000.0))
+    first, why = chosen(design(application="fan", rpm=20000.0))
     assert first == SENSORLESS and "already sampled twice a period" in why
     first, why = chosen(design(application="vehicle", rpm=8000.0))
     assert first == "discrete_torque" and "designed at the sampling rate" in why
@@ -89,7 +89,7 @@ def test_a_load_no_open_loop_start_can_lift_is_started_on_a_sensor_where_one_can
 # --- the made-up parts, each on its own application, as the page opens them
 
 EXPECTED = {
-    "example": ("drum", SENSORLESS),  # a washer's direct drive, at 28.6 switching periods a turn
+    "example": ("drum", "foc_high_speed"),  # a washer's direct drive on its sensors, at 28.6 switching periods a turn
     "example-mosfet": ("joint", "servo_joint"),
     "example-mosfet-40v": ("tool", "foc_torque"),
     "example-gan": ("vacuum", SENSORLESS),  # 100 000 rpm: 24 switching periods a turn
@@ -129,7 +129,7 @@ def test_a_made_up_part_starts_on_its_applications_scheme_and_its_default_run_is
     assert any("made-up part is tried on" in line for line in answer["taken"])
 
 
-@pytest.mark.parametrize("key", ["example", "example-sic", "example-gan", "example-mosfet-80v"])
+@pytest.mark.parametrize("key", ["example-sic", "example-gan", "example-mosfet-80v"])
 def test_a_sensorless_choice_starts_its_load_from_rest(ws, key) -> None:
     answer = _run(ws, key, "start")
     assert answer["sensing"] is not None and answer["sensing"]["angle_error_rms"] < 5.0

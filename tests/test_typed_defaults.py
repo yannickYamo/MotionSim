@@ -63,7 +63,8 @@ def test_a_figure_taken_holds_the_verdict_at_a_caution_whatever_else_passes() ->
     a caution, named under the data, one check for each and each with the box it goes in."""
     given = from_figures(FIGURES)
     taken = from_figures({**FIGURES, "v_plateau": None, "q_gs": None, "tj_max": None})
-    calm = replace(POINT, i_rms=10.0, t_dead=2e-7, t_dead_given=True)
+    # 1 Ω turning off: the other switch's edge lifts the gate by a volt, well under its threshold.
+    calm = replace(POINT, i_rms=10.0, t_dead=2e-7, t_dead_given=True, rg_off=1.0)
     plain = guard.check(given, calm, solve(given, calm), 14.1)
     assert guard.verdict(plain) is guard.Level.ok
     checks = guard.check(taken, calm, solve(taken, calm), 14.1)
@@ -128,3 +129,31 @@ def test_the_form_gives_each_figure_the_range_it_is_held_to_so_the_page_says_eve
             assert (igbt[key]["low"], igbt[key]["high"]) == (low, high)
     # A figure with no range of its own carries none.
     assert all(("low" in f) == ("high" in f) for f in form["fields"])
+
+
+@pytest.mark.parametrize("missing", ["q_rr", "q_oss"])
+def test_a_loss_left_out_for_want_of_its_charge_leaves_the_verdict_undecided(missing, tmp_path) -> None:
+    """A silicon MOSFET typed with no recovery charge, or no output charge, loses less in the
+    result than on the bench by an amount the data cannot tell: neither a pass nor a fail,
+    and the check names the box to fill. With the figure given the check is gone."""
+    ws = page.Workspace(tmp_path)
+    start = design.starting_setup("example-mosfet", ws)
+    asked = {"motor": start["motor"], "conditions": start["conditions"]}
+    levels = {}
+    for name, figures in (("whole", FIGURES), ("short", {k: v for k, v in FIGURES.items() if k != missing})):
+        if missing == "q_rr" and name == "short":
+            figures = {k: v for k, v in figures.items() if k != "q_rr_current"}
+        key = page.add_typed({**figures, "part_number": f"{name}-{missing}"}, ws)["device"]["id"]
+        candidate = page.proposal(asked | {"devices": [key]}, ws)["candidates"][0]
+        left_out = [c for c in candidate["checks"] if c["level"] == "undecided" and "left out" in c["message"]]
+        assert all(c["field"] == missing for c in left_out)  # the box to fill
+        levels[name] = (candidate["level"], len(left_out))
+    # With every figure given, what is left is the caution on the gate at the resistor chosen.
+    assert levels["whole"] == ("caution", 0), levels
+    assert levels["short"] == ("undecided", 1), levels
+
+
+def test_a_gallium_nitride_part_has_no_recovery_to_leave_out() -> None:
+    figures = {k: v for k, v in FIGURES.items() if k not in ("q_rr", "q_rr_current")} | {"technology": "GaN HEMT"}
+    result = solve(from_figures(figures), replace(POINT, v_drive=5))
+    assert not [n for n in result.limits if getattr(n, "code", None) is Code.body_recovery_left_out]

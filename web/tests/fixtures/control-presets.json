@@ -1197,7 +1197,7 @@
     },
     {
       "kind": "start",
-      "label": "Start from standstill",
+      "label": "Start",
       "about": "From rest to a speed against the load, at the current limit.",
       "needs": null,
       "fields": [
