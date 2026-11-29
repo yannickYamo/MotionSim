@@ -15,7 +15,7 @@ function designFacts(d: Capability["design"]): string {
     `<div><dt>Torque at ${num(d.rpm)} rpm</dt><dd>${num(d.torque)} N·m</dd></div>` +
     `<div><dt>Shaft power there</dt><dd>${watts(d.power)}</dd></div>` +
     `<div><dt>Motor current there</dt><dd>${current}</dd></div>` +
-    `<div class="wide"><dt>What stops it</dt><dd class="words">${escape(sentence(d.why))}</dd></div>`;
+    `<div class="wide"><dt>Limit</dt><dd class="words">${escape(sentence(d.why))}</dd></div>`;
   return `<dl class="facts">${facts}</dl>`;
 }
 
@@ -126,7 +126,7 @@ function canDrive(c: Candidate, capable: Capability): string {
     roomNote(d),
     speedRange(capable),
     sensitivity(capable),
-    `<h4>How much heavier could the load be?</h4><div data-asked>${largestLoad()}</div>`,
+    `<h4>Largest load</h4><div data-asked>${largestLoad()}</div>`,
   ];
   return parts.join("\n");
 }

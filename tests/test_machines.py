@@ -540,7 +540,7 @@ def test_the_d_axis_current_that_loses_least_is_found_and_said_only_where_it_sav
     assert any("W less" in line for line in found.lines)
     # Nothing to gain: copper alone, least at least current.
     flat = recommend.d_axis_current(lambda x: 100.0 + 2.0 * x**2, 0.0, -20.0)
-    assert flat.value == {"saving": 0.0, "i_d": 0.0} and "least current is the one to run" in flat.lines[-1]
+    assert flat.value == {"saving": 0.0, "i_d": 0.0} and "keep the least current" in flat.lines[-1]
     # Where the motor cannot run with the field weakened, those values are not chosen.
     walled = recommend.d_axis_current(lambda x: loss(x) if x > -0.5 else None, 0.0, -20.0)
     assert walled.value["i_d"] == pytest.approx(-0.5, abs=0.02)  # against the wall, short of -5 / 4.25

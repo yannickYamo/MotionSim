@@ -112,7 +112,8 @@ export const api = {
    *  to `onProbe` as it finishes. The same design asked again is answered from what was kept. */
   loadProposal: (d: unknown, onProbe: (p: Probe) => void, s?: AbortSignal) =>
     streamed<LoadProposal>("/api/load-proposal", d, (p) => onProbe(p as Probe), s),
-  suggest: (device: string) => send<Suggest>("/api/suggest", { device }),
+  suggest: (device: string, application = "") =>
+    send<Suggest>("/api/suggest", application ? { device, application } : { device }),
   /** The heatsink or the board the chosen cooling needs, for a box left empty. */
   cooling: (d: unknown, s?: AbortSignal) => send<CoolingOffer>("/api/cooling", d, s),
   /** The stages that can feed this design from its mains, one recommended, the chosen one in full. */

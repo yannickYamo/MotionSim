@@ -133,6 +133,31 @@
     "name": "made-up 600 V IGBT",
     "needs_gate_drive": false,
     "positions": 6,
+    "practice": {
+     "icon": "wash-machine",
+     "rows": [
+      {
+       "name": "Supply",
+       "what": "230 V mains, one phase, through a rectifier or a boost PFC",
+       "why": "the link sits near 325 V rectified, or 390 V where a PFC stage holds it"
+      },
+      {
+       "name": "Switch",
+       "what": "600 V IGBT, six in one module",
+       "why": "rectified 230 V mains gives a link near 325 V, and the spin's back-EMF rises above it; at 5 to 16 kHz and a few amperes an IGBT module with its driver is the usual choice"
+      },
+      {
+       "name": "Motor",
+       "what": "permanent-magnet, direct drive, many poles",
+       "why": "no belt, high torque to tumble a wet load, and the field weakened for the spin"
+      },
+      {
+       "name": "Control",
+       "what": "field-oriented, speed loop, field weakening",
+       "why": "the drum reverses at a few percent of the spin speed, then spins far above the motor's base speed"
+      }
+     ]
+    },
     "recovery": true,
     "support": "made-up curves",
     "switching": "made-up switching energy",
@@ -152,6 +177,31 @@
     "name": "made-up 100 V MOSFET",
     "needs_gate_drive": true,
     "positions": 1,
+    "practice": {
+     "icon": "robot",
+     "rows": [
+      {
+       "name": "Supply",
+       "what": "48 V battery",
+       "why": "a legged or wheeled robot carries it, and a joint that brakes gives its energy back to it; an arm on a bench takes the same 48 V from a power supply"
+      },
+      {
+       "name": "Switch",
+       "what": "100 V silicon MOSFET, six discretes",
+       "why": "a 48 V bus, with room for the overshoot and for the energy a braking joint gives back"
+      },
+      {
+       "name": "Motor",
+       "what": "permanent-magnet servo through a gear",
+       "why": "high torque for its mass, and a gear of tens to one brings the motor's speed down to the joint's"
+      },
+      {
+       "name": "Control",
+       "what": "field-oriented with an encoder: position, speed and current loops",
+       "why": "the joint holds against gravity at standstill and follows a trajectory"
+      }
+     ]
+    },
     "recovery": false,
     "support": "made-up curves and table points, with shapes assumed between the points",
     "switching": "estimated from made-up gate and output charges",
@@ -333,7 +383,7 @@
   "followed": "example-mosfet",
   "lab_plan": {
    "device": "made-up 100 V MOSFET",
-   "lead": "8 tests for made-up 100 V MOSFET, in the order a board is brought up. The verdict leans most on the gate held off through the other switch's edge: the verdict asks a design action that this measurement confirms or clears.",
+   "lead": "7 tests for made-up 100 V MOSFET, in the order a board is brought up. The verdict leans most on the gate held off through the other switch's edge: the verdict asks a design action that this measurement confirms or clears. With bench time for two only, the verdict gains most from dead time as the board makes it and the gate held off through the other switch's edge; the tests before them in the order are what make them safe to run.",
    "most": "gate",
    "note": "The order is a bring-up's: no test is reached before the ones that make it safe to run. It does not say that a test left off this list can be skipped: every figure here is an estimate until it is measured.",
    "tests": [
@@ -489,7 +539,7 @@
      "rank": "confirms the rest",
      "removes": [
       "no transient thermal data: the temperature swing within the period uses the response computed for a generic TO-220; the top of the range takes the junction to follow the loss at once, which no response can exceed",
-      "every loss and every thermal figure meets here: the one reading that checks them all"
+      "the total loss and the thermal path are checked together in this one reading"
      ],
      "stop": [
       "stop if the voltage across a switch reaches 90 V (90% of its rating)",
@@ -498,33 +548,11 @@
      "then": "a case warmer than predicted means a loss or a thermal path worse than taken: go back to the switching and thermal tests before trusting the margin",
      "title": "Temperature at the design point",
      "why": "it confirms the others together"
-    },
-    {
-     "hazards": [
-      "the link holds charge at 48 V: discharge it and check before touching",
-      "a turning shaft: guard it, and keep the load clear"
-     ],
-     "id": "braking",
-     "instrument": "voltage probe on the link, current probe on the supply",
-     "points": [
-      "the motion's hardest braking, first at half its speed"
-     ],
-     "predicted": null,
-     "rank": "design action",
-     "removes": [
-      "braking returns 99.4 J to the DC link, all of it in one stretch of 1 s, at up to 210 W; a supply that cannot take it back needs at least 48.5 mF on the link to stay under 80 V, or a braking resistor able to take 210 W"
-     ],
-     "stop": [
-      "stop if the link passes the voltage the braking check above gives as its ceiling; never past 90 V"
-     ],
-     "then": "give the link capacitance (Load step, under Starting, heatsink and DC link) or the supply's kind (Supply and design point)",
-     "title": "The link voltage when the motor gives energy back",
-     "why": "the verdict asks a design action that this measurement confirms or clears"
     }
    ]
   },
   "marks": {
-   "design": "b7b1380bdfbb",
+   "design": "c24fd26ea2a5",
    "devices": {
     "example": "f39aa22ea8dd",
     "example-mosfet": "265bd579ac0c"
@@ -558,8 +586,8 @@
      "topic": "gate"
     },
     {
-     "level": "caution",
-     "message": "braking returns 99.4 J to the DC link, all of it in one stretch of 1 s, at up to 210 W; a supply that cannot take it back needs at least 48.5 mF on the link to stay under 80 V, or a braking resistor able to take 210 W",
+     "level": "ok",
+     "message": "braking returns 99.4 J to the DC link, all of it in one stretch of 1 s, at up to 210 W; a battery takes it back, as up to 4.38 A of charging current, which its own limit must allow",
      "topic": "braking"
     },
     {
@@ -645,8 +673,8 @@
       "topic": "data"
      },
      {
-      "level": "caution",
-      "message": "braking returns 82 J to the DC link, all of it in one stretch of 0.95 s, at up to 179 W; a supply that cannot take it back needs at least 719 \u00b5F on the link to stay under 480 V, or a braking resistor able to take 179 W",
+      "level": "ok",
+      "message": "braking returns 82 J to the DC link, all of it in one stretch of 0.95 s, at up to 179 W; a battery takes it back, as up to 3.73 A of charging current, which its own limit must allow",
       "topic": "braking"
      },
      {
@@ -736,8 +764,8 @@
       "topic": "gate"
      },
      {
-      "level": "caution",
-      "message": "braking returns 99.4 J to the DC link, all of it in one stretch of 1 s, at up to 210 W; a supply that cannot take it back needs at least 48.5 mF on the link to stay under 80 V, or a braking resistor able to take 210 W",
+      "level": "ok",
+      "message": "braking returns 99.4 J to the DC link, all of it in one stretch of 1 s, at up to 210 W; a battery takes it back, as up to 4.38 A of charging current, which its own limit must allow",
       "topic": "braking"
      },
      {
@@ -880,7 +908,7 @@
     ],
     "start_angle_deg": 0
    },
-   "supply": "one-way"
+   "supply": "battery"
   },
   "stage": {
    "advice": {
@@ -890,6 +918,7 @@
      "Power stage: a three-phase inverter, 6 switches.",
      "Current: 44.8 A peak at the design point, 44.8 A holding the same torque at standstill. Start with devices rated for 89.6 A or more: the rating on a datasheet's first page assumes a case held at 25 \u00b0C, which no real heatsink does.",
      "Voltage: 60 V parts are the least that keeps a 48 V supply under 80% of the rating. 80 V parts leave room for switching overshoot and for the link voltage rising when the motor brakes.",
+     "Size the voltage for the battery's highest charging voltage, not its nominal one.",
      "Technology: silicon MOSFETs are the usual choice at this voltage. GaN transistors are worth a look when switching above about 100 kHz or when board area decides: they lose less per switching event and take less space.",
      "On-resistance: about 5.2 m\u03a9 or less when hot keeps conduction loss near 1% of the motor's power; that is about 2.89 m\u03a9 on the datasheet's 25 \u00b0C line.",
      "Packaging: discrete MOSFETs with a gate-driver IC (3 half-bridge channels, bootstrap supplies for the high side), or a driver with the MOSFETs built in at a few amps."

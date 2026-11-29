@@ -1,54 +1,75 @@
-// The first visit asks one question: what the drive has to do. Each application is one press
-// from its verdict, on a made-up part with the motor, point and load such a drive has; or the
-// user starts from a part of their own. Your part is dropped as a file
-// or given as the few figures a verdict needs, in a compact symbol, value, unit table that
-// takes a pasted datasheet row; everything else is assumed and said to be.
+// The first visit starts from the application. The user chooses one, is told what such drives
+// are usually built with (the switch, the motor, the control, each with its reason), and then
+// takes the made-up part of that class or brings a part of their own. From there the five steps
+// are walked, filled in for the application. A part of one's own is dropped as a file or given
+// as the few figures a verdict needs, in a compact symbol, value, unit table that takes a pasted
+// datasheet row; everything else is assumed and said to be.
 
 import { api } from "../api";
-import { escape, sentence } from "../format";
+import { escape, ratio, sentence } from "../format";
 import { icon } from "../icons";
 import { app, ui } from "../store";
 import type { TypedField } from "../typedkind";
 import { fieldsOf, kindOf } from "../typedkind";
 import type { DeviceSummary } from "../api";
-import { dropZone, howToRead, lastOutcome, ratingOf, spareExamples } from "./device";
+import { dropZone, howToRead, lastOutcome, madeUpName, spareExamples } from "./device";
 import { kindSwitch } from "./typed";
 import { waiting } from "./html";
 
 /** Whether step 1 shows the first visit's question, or the ways to bring your part. */
 export const firstRunShown = (): boolean => ui.firstRun && !app.state.devices.length;
 
-/** One application to start from: what the drive does, over the made-up part such a drive is
- *  tried on. A press opens its verdict, on its usual motor, point and load. */
+/** An application's name as its made-up part says it. */
+const useOf = (d: DeviceSummary): string => sentence(d.use ?? d.name.replace(/^made-up /, ""));
+
+/** One application to choose: its icon over its name. */
 function appTile(d: DeviceSummary): string {
-  const name = d.use ?? d.name.replace(/^made-up /, "");
   return (
     `<button type="button" class="app-tile" data-first-app="${escape(d.id)}">` +
-    `<span class="app-name">${escape(sentence(name))}${icon("arrow-right")}</span>` +
-    `<span class="app-said">${ratingOf(d)}</span></button>`
+    `<span class="app-mark">${icon(d.practice?.icon ?? "engine")}</span>` +
+    `<span class="app-name">${escape(useOf(d))}</span></button>`
   );
 }
 
-/** The question: what the drive has to do, each application one press from its verdict, and
- *  beside them the other way in, a part of your own. */
+/** The first screen: the applications, and a way in for one that is not among them. */
 function question(): string {
   const made = spareExamples();
-  const apps = made.length
-    ? `<div class="apps" role="group" aria-labelledby="apps-label">` +
-      `<span class="pick-label" id="apps-label">Start from what it drives: a verdict in one press</span>` +
-      `<div class="app-tiles">${made.map(appTile).join("")}</div>` +
-      `<p class="quiet small">Each opens on a made-up part, with the motor, point and load such a drive has. ` +
-      `Change any of them after.</p></div>`
-    : "";
-  const yours =
-    `<button type="button" class="choice is-next" data-your-part>` +
+  const other =
+    `<button type="button" class="app-tile is-other" data-first-own>` +
+    `<span class="app-mark">${icon("category-plus")}</span>` +
+    `<span class="app-name">Something else</span></button>`;
+  return (
+    `<h2 tabindex="-1" class="first-title" id="apps-label">Choose an application</h2>` +
+    `<div class="app-tiles" role="group" aria-labelledby="apps-label">${made.map(appTile).join("")}${other}</div>`
+  );
+}
+
+/** The application chosen: what its drives are usually built with, and the part to go on with. */
+function practice(d: DeviceSummary): string {
+  const rows = (d.practice?.rows ?? [])
+    .map(
+      (r) =>
+        `<div class="practice-row"><dt>${escape(r.name)}</dt>` +
+        `<dd><span class="practice-what">${escape(sentence(r.what))}</span>` +
+        `<span class="practice-why">${escape(sentence(r.why))}.</span></dd></div>`,
+    )
+    .join("");
+  const made =
+    `<button type="button" class="choice is-next" data-first-use>` +
+    `<span class="choice-mark">${icon(d.practice?.icon ?? "engine")}</span>` +
+    `<span class="choice-name">Use the switch we propose${icon("arrow-right")}</span>` +
+    `<span class="choice-said">${madeUpName(d)} · ${ratio(d.i_nominal)} A rated · not a real part</span></button>`;
+  const own =
+    `<button type="button" class="choice" data-first-own>` +
     `<span class="choice-mark">${icon("upload")}</span>` +
-    `<span class="choice-name">Start from your part${icon("arrow-right")}</span>` +
+    `<span class="choice-name">Bring your own part${icon("arrow-right")}</span>` +
     `<span class="choice-said">Datasheet PDF, device file, a pasted row, or nine figures</span></button>`;
   return (
-    `<h2 tabindex="-1" class="first-title">What does your drive have to do?</h2>` +
-    `<p class="lead">Loss, Tj and the limit that sets them, on your motor, point and duty.</p>` +
-    `${apps}<div class="choices">${yours}</div>`
+    `<button type="button" class="ghost first-back" data-first-pick-back>${icon("arrow-left")}Applications</button>` +
+    `<h2 tabindex="-1" class="first-title">${escape(useOf(d))}</h2>` +
+    `<p class="lead">Common practice for this application.</p>` +
+    `<dl class="practice">${rows}</dl>` +
+    `<div class="choices">${made}${own}</div>`
   );
 }
 
@@ -162,5 +183,7 @@ function yourPart(): string {
 
 /** Step 1 on a first visit. */
 export function firstRunPanel(): string {
-  return ui.yourPart ? yourPart() : question();
+  if (ui.yourPart) return yourPart();
+  const picked = app.setup.devices.find((d) => d.id === ui.firstPick && d.practice);
+  return picked ? practice(picked) : question();
 }

@@ -324,8 +324,8 @@ describe("the verdict of the results", () => {
     expect(line.parentElement!.nextElementSibling?.matches(".tabs")).toBe(true);
     expect(line.classList.contains("ok")).toBe(true);
     expect(line.querySelector("svg")).not.toBeNull();
-    // The first in the ranking, in a few words; the ranking's own sentence opens the tab.
-    expect(line.textContent).toBe("made-up 100 V MOSFET: Passes · on an assumed drive");
+    // The first in the ranking, in a few words, said as the example it is; the ranking's own sentence opens the tab.
+    expect(line.textContent).toBe("Example · made-up 100 V MOSFET: Passes · on an assumed drive");
     expect(document.querySelector("#tab-body .explain")!.textContent).toContain(res.proposal!.explain[0]);
     renderPanel(true);
     // Drawn again, it does not come in again.

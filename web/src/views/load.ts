@@ -201,9 +201,18 @@ const firstClause = (about: string): string => about.split(/[:,] /)[0];
 function loadKinds(list: LoadPreset[]): string {
   if (!list.length) return "";
   const { state } = app;
+  const tried = res.suggestion?.data.application?.id;
+  const chosen = list.some((p) => p.id === tried) ? tried : "";
   const kind = (p: LoadPreset, k: number) => {
     const on = p.id === state.loadKind;
-    const tag = k === 0 ? '<span class="tag">usual for this motor</span>' : "";
+    // The drive's application, where it has one, is the load it is tried on: said on that row,
+    // and then no other is called the usual one.
+    const tag =
+      p.id === chosen
+        ? '<span class="tag">this application</span>'
+        : k === 0 && !chosen
+          ? '<span class="tag">usual for this motor</span>'
+          : "";
     const lasts = p.duration
       ? `<span class="kind-time">${lasting(p.duration, endsSteady(p))
           .replace(/^About /, "")
@@ -216,9 +225,11 @@ function loadKinds(list: LoadPreset[]): string {
       `<span class="kind-about">${escape(firstClause(p.about))}</span></label>`
     );
   };
+  // The application's own load comes first: it is the one the steps were filled in for.
+  const ordered = [...list.filter((p) => p.id === chosen), ...list.filter((p) => p.id !== chosen)];
   return (
     `<fieldset class="kinds loads compact"><legend>Kind of load</legend>` +
-    `<div class="family">${list.map(kind).join("")}</div></fieldset>`
+    `<div class="family">${ordered.map(kind).join("")}</div></fieldset>`
   );
 }
 
@@ -366,6 +377,16 @@ function heatsinkFields(): string {
   return toAir + capacity;
 }
 
+/** What step 4 says first: on the load of the application chosen at the start, that it is that
+ *  application's; otherwise whose duty it is. */
+function dutyLead(chosen: LoadPreset | undefined, assumed: boolean): string {
+  const ofApp = !!chosen && chosen.id === res.suggestion?.data.application?.id && !app.state.loadTouched;
+  const said = ofApp
+    ? `The load of your application: ${escape(chosen.label.toLowerCase())}, with its usual motion.`
+    : `${assumed ? "Assumed duty" : "Your duty"}: what the motor drives, with its usual load and motion.`;
+  return `<p class="lead">${said} Change any figure below.</p>`;
+}
+
 /** What surrounds the stage through the motion, all of it optional: the heatsink and the DC link. */
 function sinkFold(): string {
   const { sink, conditions } = app.state;
@@ -413,9 +434,7 @@ export function loadPanel(): string {
     ? `<p class="use-load-line"><button type="button" class="ghost use-load" data-use-load>` +
       `${icon("circle-check")}Use this load</button></p>`
     : "";
-  const lead =
-    `<p class="lead">${assumed ? "Assumed duty" : "Your duty"}: what the motor drives, with its usual load and ` +
-    `motion. Change any figure below.</p>${take}`;
+  const lead = `${dutyLead(chosen, assumed)}${take}`;
   // Your own figures are said in the open; how a kind was sized is part of its story.
   const note = !state.mission && state.loadTouched ? loadNote("") : "";
   const extra = !state.mission && chosen ? storyFold(chosen, state.loadTouched ? "" : loadNote(chosen.link ?? "")) : "";

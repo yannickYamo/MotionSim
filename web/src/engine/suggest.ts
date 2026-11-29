@@ -58,7 +58,7 @@ export async function suggestFor(): Promise<boolean> {
   if (res.suggestion?.id === id) return false;
   let data: Suggest;
   try {
-    data = await once(`suggest:${id}`, () => api.suggest(id));
+    data = await once(`suggest:${id}:${app.state.application}`, () => api.suggest(id, app.state.application));
   } catch {
     return false; // nothing is known of what suits it: the figures stay as they are
   }

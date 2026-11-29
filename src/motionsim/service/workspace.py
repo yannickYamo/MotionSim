@@ -16,6 +16,7 @@ from motionsim.errors import Refusal
 from motionsim.files import MOST_BYTES, parse_yaml, read_text
 from motionsim.fit.typed import TYPED
 from motionsim.service.answers import reason_of
+from motionsim.service.practice import PRACTICE
 
 PACKAGE = Path(__file__).parent.parent
 EXAMPLE = PACKAGE / "example_device.yaml"
@@ -44,18 +45,20 @@ class Use:
     motor: str | None = None
     supply: str = "one-way"  # "battery" where such products run from one, which takes braking energy back
     f_sw: float | None = None  # Hz, where such products switch other than the part's technology usually does
+    mains: bool = False  # the product plugs into the mains: the supply it opens on is its rectified link
 
 
 USES = {
-    "example-mosfet": Use("joint", "robot joint"),
-    "example": Use("drum", "washing machine"),
+    # A legged or wheeled robot carries its battery, and a joint that brakes gives energy back to it.
+    "example-mosfet": Use("joint", "robot joint", supply="battery"),
+    "example": Use("drum", "washing machine", mains=True),
     "example-mosfet-40v": Use("tool", "power tool", supply="battery"),
     "example-gan": Use("vacuum", "vacuum cleaner", supply="battery"),
     # A drone's speed controller switches its low-inductance motor at 48 kHz, not the 20 kHz
     # a silicon MOSFET's drive usually starts at: the current would ripple by more than half
     # its peak at 20 kHz on 35 µH.
     "example-mosfet-80v": Use("drone", "drone propulsion", supply="battery", f_sw=48_000),
-    "example-sic": Use("compressor", "air conditioner"),
+    "example-sic": Use("compressor", "air conditioner", mains=True),
     # Three half-bridges on an 800 V battery drive a car: its rule would give the induction
     # motor of an industrial drive of that voltage, where a car has buried magnets.
     "example-sic-module": Use("vehicle", "electric car", motor="traction", supply="battery"),
@@ -99,6 +102,8 @@ class Workspace:
             "integrated_driver": device.package.integrated_driver,
             "example": key in EXAMPLES,
             "use": USES[key].said if key in USES else None,
+            # What such an application's drives are usually built with, said before a part is chosen.
+            "practice": PRACTICE[key].said() if key in PRACTICE else None,
             "switching": switching,
             "support": support,
             "needs_gate_drive": not measured,

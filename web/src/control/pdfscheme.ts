@@ -321,7 +321,7 @@ async function scopePage(doc: Doc): Promise<void> {
   heading(
     doc,
     "The scope, through the whole run",
-    `${testSaid() ? `Test: ${testSaid()}. ` : ""}What was asked for is dashed in the ink of what answers it.`,
+    `${testSaid() ? `Test: ${testSaid()}. ` : ""}A reference is dashed, in the colour of its response.`,
   );
   const made = compose(drawn.svg, W, H);
   await drawSvg(doc, paperMarkup(made.svg, "pdf"), PAGE.m, 96, W, H);

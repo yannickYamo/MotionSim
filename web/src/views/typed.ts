@@ -97,7 +97,7 @@ function typedMore(wrong: string, kind: TypedKind): string {
   const t = app.state.typed;
   const inUse = extra.some((f) => f.key === wrong || f.key in ui.typedWrong || String(t[f.key] ?? "").trim() !== "");
   const open = inUse ? " open" : "";
-  const about = `<span class="quiet">optional: ${MORE[kind]}. Each one sharpens the result</span>`;
+  const about = `<span class="quiet">optional: ${MORE[kind]}. each takes the place of an assumed value</span>`;
   const summary = `<summary>${icon("adjustments")}More figures${about}</summary>`;
   const fields = typedFields(extra);
   return `<details class="more" data-fold="typed-more"${open}>${summary}<div class="fields">${fields}</div></details>`;

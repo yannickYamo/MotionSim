@@ -207,7 +207,7 @@ function buildSpec(): string {
   const gates = c.gate.kind === "built in" ? "Built in" : `${perChannel}`;
   const all = Math.hypot(rms, frontEndRipple() ?? 0);
   const ripple = all > 0 ? `${num(all, 2)} A rms ripple` : "See below";
-  const about = `<p class="quiet">With ${escape(c.name)} as the switch. A starting point, not a finished design.</p>`;
+  const about = `<p class="quiet">With ${escape(c.name)} as the switch.</p>`;
   const parts = [
     about,
     deviceSection(c),

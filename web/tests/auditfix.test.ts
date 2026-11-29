@@ -83,7 +83,7 @@ describe("the one verdict vocabulary", () => {
     renderPanel();
     renderStage();
     const said = verdictSaid(c);
-    expect(said).toBe("Passes · 1 design action · on an assumed drive");
+    expect(said).toBe("Example: Passes · 1 design action · on an assumed drive");
     const headline = document.querySelector("#panel .verdict-head .verdict-line")!.textContent;
     expect(headline).toBe(said);
     // Drawn in the colour of a pass, its count in the colour of a caution.

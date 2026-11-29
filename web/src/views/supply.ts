@@ -58,16 +58,52 @@ const SUPPLY_KINDS: [string, string][] = [
   ["mains", "AC mains"],
 ];
 
-/** What the stage runs from, as three choices side by side. */
+/** Why the mains is not offered: the part under test is rated under the lowest link the mains
+ *  makes, so no stage in front of the link feeds this drive from it. Empty where it stands it. */
+export function noMains(): string {
+  const part = app.setup.devices.find((d) => d.id === underTest());
+  const mains = Number(app.state.conditions.mains_v) || 230;
+  const crest = Math.SQRT2 * mains;
+  if (!part?.v_max || part.v_max >= crest) return "";
+  return (
+    `AC mains is not offered with this part: a ${num(mains)} V mains makes a link of ${num(Math.round(crest))} V ` +
+    `or more, and the part is rated ${num(part.v_max)} V. A drive of this voltage takes its DC from an ` +
+    `isolated supply or a battery.`
+  );
+}
+
+/** What such an application runs from, said beside the kinds of supply. */
+function usualSupply(): string {
+  const found = res.suggestion;
+  const application = found && found.id === underTest() ? found.data.application : null;
+  if (!application) return "";
+  const usual = application.supply ?? "one-way";
+  // A product that plugs into the wall opens on its rectified link: said, with the way to its front end.
+  if (application.mains && app.state.supply !== "mains")
+    return (
+      ` This application (${application.label.toLowerCase()}) plugs into the mains: the voltage here is its ` +
+      `rectified link. Choose AC mains to work out its front end as well.`
+    );
+  if (application.mains) return " Usual for this application.";
+  if (usual === app.state.supply) return " Usual for this application.";
+  const said = usual === "battery" ? "a battery" : "a DC power supply";
+  return ` This application (${application.label.toLowerCase()}) usually runs from ${said}.`;
+}
+
+/** What the stage runs from, as three choices side by side. The mains is not offered to a part
+ *  that cannot stand its link, and the reason is said under the choices. */
 function supplyKind(): string {
   const { supply } = app.state;
+  const refused = supply === "mains" ? "" : noMains();
   const option = ([value, label]: [string, string]) =>
     `<label><input type="radio" name="supply-kind" value="${value}" data-bind="supply"` +
-    `${value === supply ? " checked" : ""}/><span>${escape(label)}</span></label>`;
+    `${value === supply ? " checked" : ""}${value === "mains" && refused ? " disabled" : ""}/>` +
+    `<span>${escape(label)}</span></label>`;
+  const help = `${SUPPLY_HELP[supply] ?? ""}${usualSupply()}${refused ? ` ${refused}` : ""}`;
   return (
     `<fieldset class="supply-kind" aria-describedby="supply-kind-h"><legend>Supply</legend>` +
     `<div class="segmented radios">${SUPPLY_KINDS.map(option).join("")}</div>` +
-    `<p class="help" id="supply-kind-h">${escape(SUPPLY_HELP[supply] ?? "")}</p></fieldset>`
+    `<p class="help" id="supply-kind-h">${escape(help)}</p></fieldset>`
   );
 }
 
@@ -296,7 +332,7 @@ function sizedField(c: Conditions, key: "rth_sink" | "board_area", html: string)
 /** The figures the chosen cooling needs. */
 function coolingFields(c: Conditions): string {
   if (c.cooling === "held") {
-    const help = "What the heatsink sits at when warm. 60 is a fair start.";
+    const help = "The heatsink's temperature when warm. 60 °C is typical.";
     return field("conditions.t_sink", "Heatsink temperature", c.t_sink, "°C", help);
   }
   if (c.cooling === "heatsink") {

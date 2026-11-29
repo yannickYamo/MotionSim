@@ -78,7 +78,7 @@ export function Player({ id }: { id: string }) {
         id={id}
         aria-pressed={play.on}
         onClick={pressed}
-        title={play.on ? "Pause" : "Play the run: every strip draws itself and the diagram moves with it"}
+        title={play.on ? "Pause" : "Play the run"}
       >
         <Icon name={play.on ? "player-pause" : "player-play"} />
         {play.on ? "Pause" : "Play"}

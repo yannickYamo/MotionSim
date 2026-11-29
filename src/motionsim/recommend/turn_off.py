@@ -131,7 +131,7 @@ def _from_charges(device: Device, op: OperatingPoint, margin: float) -> _Needed:
             "the delay before anything happens is an estimate: the datasheet's total gate charge, which says "
             "how much the gate holds above the plateau, is not in the device model. It is taken at the most "
             f"usual for a {device.technology}, {high / (_charges(device).q_gs / _charges(device).v_plateau):g} "
-            "times the capacitance below the plateau; a part may need less, and the bench decides",
+            "times the capacitance below the plateau; a part may need less: confirm it by measurement",
             took,
         ],
         least,

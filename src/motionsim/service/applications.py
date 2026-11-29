@@ -592,9 +592,8 @@ APPLICATIONS: dict[str, Application] = {
         _joint,
         Usage(4000, "hours", "two shifts a working day"),
         why=(
-            "a weight on the arm that asks most of the design torque held level: gravity is what "
-            "a joint fights while it holds",
-            "a lift of about a second, a hold of 2 s, the same move back down with gravity helping, and a short rest: a pick-and-place joint's rhythm",
+            "a weight on the arm that asks most of the design torque held level against gravity",
+            "a lift of about a second, a hold of 2 s, the same move back down with gravity helping, and a short rest: a pick-and-place cycle",
         ),
     ),
     "axis": Application(
@@ -604,7 +603,7 @@ APPLICATIONS: dict[str, Application] = {
         _axis,
         Usage(4000, "hours", "two shifts a working day"),
         why=(
-            "inertia and friction only: an axis lying flat moves its mass and holds still for nothing",
+            "inertia and friction only: a horizontal axis needs no torque to hold still",
             "short moves there and back, a pause between: a slide indexing parts",
         ),
     ),

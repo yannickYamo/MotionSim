@@ -114,7 +114,7 @@ export function entryWords(): string {
       : `The control lab could not be reached: ${escape(held.fault)}.`;
     return `<p class="quiet">${said}</p>`;
   }
-  const lead = "See the whole control loop of this drive as a block diagram, run it in time and read what it costs.";
+  const lead = "The control loop of this drive as a block diagram, run in time, with the loss and Tj of the run.";
   if (!held.presets) return `<p class="quiet">${lead} Choosing a scheme for this design.</p>`;
   const label = recommended(held.presets);
   const on = schemeOpen();

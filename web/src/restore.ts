@@ -237,6 +237,8 @@ function shaped(raw: unknown, setup: Setup, keepDevices = false): State | null {
   )
     return null;
   const state = drawnFrom(saved, setup, keepDevices);
+  // An application is kept only while its made-up part is still one the engine offers.
+  if (!setup.devices.some((d) => d.id === state.application && d.practice)) state.application = "";
   partsHeld(state);
   return "phases" in saved ? state : asSaved(state);
 }

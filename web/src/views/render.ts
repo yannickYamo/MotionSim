@@ -402,8 +402,8 @@ export function topBar(): string {
     "assumptions and simplified models. They can be wrong. Check them against the manufacturer's data and " +
     "measure on real hardware before you rely on them.";
   const lead =
-    "Every figure on this page comes from these equations and from the values read from your device. " +
-    "Nothing else is fitted or tuned.";
+    "The figures on this page are worked out from these equations and the values read from your device. " +
+    "No parameter is fitted.";
   const open = (cls: string, words: string) =>
     `<label class="${cls}" title="Open a setup file saved from this page">${icon("folder-open")}${words}` +
     `<input type="file" class="sr" data-setup-file accept=".json,application/json"/></label>`;

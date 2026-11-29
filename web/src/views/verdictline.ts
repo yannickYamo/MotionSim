@@ -59,11 +59,19 @@ function assumedSaid(): VerdictPart[] {
   return what ? [{ text: `on an assumed ${what}`, tone: "ink-2" }] : [];
 }
 
+/** Nothing of this verdict is the user's yet: a made-up part on a drive the page assumed. It is
+ *  an example's verdict, and is said to be one until the part or any of the drive is theirs.
+ *  A design ruled out is never softened: it leads in its own word. */
+export function isExample(c: Candidate): boolean {
+  const part = app.setup.devices.find((d) => d.id === c.id);
+  return !!part?.example && assumedPart(app.state) === "drive" && wordsOf(c).state !== "ruled-out";
+}
+
 /** The verdict as it is said everywhere a part's verdict is said in words: the headline, the
  *  screen reader, the strip on a phone. */
 export function verdictSaid(c: Candidate): string {
   const extra = [...whereOf(c), ...assumedSaid()];
-  return verdictText(wordsOf(c), extra);
+  return (isExample(c) ? "Example: " : "") + verdictText(wordsOf(c), extra);
 }
 
 /** The verdict of one part in a few words: "Passes · 1 design action · 2 notes". */
@@ -169,7 +177,11 @@ export function verdictHead(): string {
   const extra = [...whereOf(shown), ...assumedSaid()];
   const enters = verdictShown ? "" : " enters";
   verdictShown = true;
-  const name = single ? "" : `<span class="v-name">${escape(shown.name)}: </span>`;
-  const line = `<p class="verdict-line ${w.tone}${enters}">${verdictMarkup(w, extra, "v-said", name)}</p>`;
+  // An example's verdict says so before its word, and its pass is not drawn in the pass colour.
+  const example = isExample(shown);
+  const whose = [example ? "Example" : "", single ? "" : escape(shown.name)].filter(Boolean).join(" · ");
+  const name = whose ? `<span class="v-name">${whose}: </span>` : "";
+  const cls = `verdict-line ${w.tone}${example ? " is-example" : ""}${enters}`;
+  const line = `<p class="${cls}">${verdictMarkup(w, extra, "v-said", name)}</p>`;
   return head(line, assumedRow(), firstLine(shown));
 }

@@ -438,27 +438,62 @@ describe("the first visit's applications", () => {
     renderPanel();
   });
   afterEach(() => {
-    ui.firstRun = false;
+    Object.assign(ui, { firstRun: false, firstPick: "", yourPart: false });
+    app.state.application = "";
   });
-  it("are tiles on the first screen itself, one for each made-up part's application, none in a list", () => {
+  it("are tiles on the first screen itself, one for each made-up part's application, and one for any other", () => {
     const tiles = [...document.querySelectorAll<HTMLElement>("#panel [data-first-app]")];
     const made = setup.devices.filter((d) => d.example);
     expect(tiles.map((t) => t.dataset.firstApp)).toEqual(made.map((d) => d.id));
-    // Each says what the drive does first, and the part it is tried on under it.
+    // Each is an icon over the application's name; the screen is named for what it asks.
+    expect(tiles[0].querySelector(".app-mark svg")).not.toBeNull();
     expect(tiles[0].querySelector(".app-name")!.textContent).toBeTruthy();
-    expect(tiles[0].querySelector(".app-said")!.textContent).toContain("A rated");
+    expect($("#panel .app-tile.is-other[data-first-own]")!.textContent).toBe("Something else");
     expect($("#panel #example-pick")).toBeNull();
-    expect($("#panel .first-title")!.textContent).toBe("What does your drive have to do?");
+    expect($("#panel .first-title")!.textContent).toBe("Choose an application");
   });
-  it("open the verdict in one press, with every step behind it reached and one press away", () => {
+  it("say what such drives are built with, then take the part to step 1, with no verdict opened", () => {
     const last = [...document.querySelectorAll<HTMLElement>("#panel [data-first-app]")].pop()!.dataset.firstApp!;
+    const rows = ["Switch", "Motor", "Control"].map((name) => ({ name, what: `${name} of it`, why: "the reason" }));
+    app.setup.devices.find((d) => d.id === last)!.practice = { icon: "car", rows };
     press(`[data-first-app="${last}"]`);
+    expect(app.state.devices).toEqual([]);
+    expect([...document.querySelectorAll("#panel .practice-row dt")].map((x) => x.textContent)).toEqual(
+      rows.map((r) => r.name),
+    );
+    expect($("#panel .practice-what")!.textContent).toBe("Switch of it");
+    // Back to the applications, and in again: the made-up part is the next action, your own beside it.
+    press("[data-first-pick-back]");
+    expect($("#panel .first-title")!.textContent).toBe("Choose an application");
+    press(`[data-first-app="${last}"]`);
+    expect($("#panel .choices .choice.is-next")!.matches("[data-first-use]")).toBe(true);
+    expect($("#panel .choices [data-first-own]")).not.toBeNull();
+    press("[data-first-use]");
     expect(app.state.devices).toEqual([last]);
-    expect(app.state.step).toBe(RESULTS);
-    expect(app.state.reached).toBe(RESULTS);
-    expect(app.state.visited).toEqual([0, 1, 2, 3, 4]);
+    expect(app.state.application).toBe(last);
+    expect(app.state.step).toBe(DEVICE);
     expect(ui.firstRun).toBe(false);
-    expect($("#panel .first-title")).toBeNull();
+    expect($("#panel .verdict-line")).toBeNull();
+    // Step 1 says the part as the switch proposed, and offers only a part of one's own beside it.
+    renderPanel();
+    expect($("#panel h3")!.textContent).toBe("The switch we propose");
+    expect($("#panel .devices")!.textContent).not.toContain("made-up");
+    expect($("#panel .devices .tag")!.textContent).toBe("not a real part");
+    expect($("#panel .add-another summary")!.textContent).toContain("Try your own part");
+    expect($("#panel #example-pick")).toBeNull();
+  });
+  it("keep the application for a part of the user's own, and none for something else", () => {
+    const [first] = setup.devices.filter((d) => d.example);
+    app.setup.devices.find((d) => d.id === first.id)!.practice = { icon: "car", rows: [] };
+    press(`[data-first-app="${first.id}"]`);
+    press("[data-first-own]");
+    expect(app.state.application).toBe(first.id);
+    expect(ui.yourPart).toBe(true);
+    Object.assign(ui, { yourPart: false, firstPick: "" });
+    renderPanel();
+    press(".app-tile.is-other");
+    expect(app.state.application).toBe("");
+    expect(ui.yourPart).toBe(true);
   });
 });
 

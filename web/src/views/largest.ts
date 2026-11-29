@@ -43,7 +43,7 @@ export function trail(probes: Probe[]): string {
 function working(): string {
   const asked = res.biggestAsked;
   const cancel = `<button type="button" class="ghost" data-cancel-largest>${icon("x")}Cancel</button>`;
-  const said = waiting("Making the load heavier until something gives.", asked?.at);
+  const said = waiting("Scaling the load up to the first check that fails.", asked?.at);
   return (
     `<div class="largest-working">${said}${cancel}</div>` +
     `<div data-largest-trail>${trail(asked?.probes ?? [])}</div>`
@@ -74,6 +74,6 @@ export function largestLoad(): string {
   const said =
     `The load of step 4 could be <b>${k} times</b> as heavy ` +
     "(its inertia, friction, steady torque and mass together) before a check fails. " +
-    `What gives first: ${escape(sentence(biggest.why))}.`;
+    `First limit: ${escape(sentence(biggest.why))}.`;
   return `<p class="fact">${icon("circle-check")}<span>${said}</span></p>`;
 }

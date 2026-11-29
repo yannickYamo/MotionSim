@@ -44,6 +44,8 @@ export interface DeviceSummary {
   positions: number;
   integrated_driver: boolean;
   example: boolean;
+  /** What such an application's drives are usually built with; null for any other part. */
+  practice?: { icon: string; rows: { name: string; what: string; why: string }[] } | null;
   /** A made-up part's application in a few words; null for any other part. */
   use?: string | null;
   switching: string;
@@ -374,7 +376,10 @@ export interface Suggest {
   v_supply: number;
   /** A made-up part's application: the load it opens on, how such products start their
    *  motor, and what they run from. Null for any other part. */
-  application?: { id: string; label: string; start: string; supply: "one-way" | "battery"; swings?: boolean } | null;
+  // prettier-ignore
+  application?: { id: string; label: string; start: string; supply: "one-way" | "battery"; swings?: boolean;
+    /** Of the user's own part on a chosen application: whether it stands that supply, and the sentence where not. */
+    fits?: boolean; misfit?: string | null; mains?: boolean } | null;
   /** Why the part starts on the kind it does: its rating and the drives of its class. */
   why?: string;
   motors: Record<

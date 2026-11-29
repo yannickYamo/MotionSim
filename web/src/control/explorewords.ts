@@ -14,7 +14,7 @@ export interface Pitch {
 
 const PITCHES: Record<string, Pitch> = {
   observer_choice: {
-    pain: "No encoder: what does it cost?",
+    pain: "Sensorless against an encoder",
     outcome: "Angle error and loss of three observers, set against the encoder.",
   },
   observer_discretisation: {
@@ -127,14 +127,14 @@ const PITCHES: Record<string, Pitch> = {
   },
   update_rate: {
     pain: "Speed dips under a load step",
-    outcome: "What sampling twice a carrier period buys.",
+    outcome: "The dip with sampling once and twice a carrier period.",
   },
   pwm_choice: {
     pain: "Switching loss too high under continuous PWM",
     outcome: "Loss saved by clamped modulation, and the ripple it costs.",
   },
   switching_frequency: {
-    pain: "Loss or ripple: where to set the carrier",
+    pain: "Carrier frequency: loss against ripple",
     outcome: "Switching loss against ripple across carrier frequencies.",
   },
   variable_frequency: {

@@ -186,3 +186,31 @@ def test_a_figure_the_user_gave_keeps_its_test_and_a_design_change_clears_its_ow
 def test_a_request_with_a_part_missing_is_refused_in_words() -> None:
     status, body = page.dispatch("/api/lab-plan", {}, workspace())
     assert status == 422 and body["field"] == "motor"
+
+
+def test_a_subject_checked_at_the_point_and_over_the_motion_is_one_line_the_graver() -> None:
+    at_point = {"level": "caution", "topic": "gate", "message": "the gate is lifted, at 47 Ω"}
+    over = {"level": "caution", "topic": "gate", "message": "the gate is lifted, at 59 Ω"}
+    plan = labplan.plan(candidate("caution", [at_point]), {}, FACTS, {"checks": [over]})
+    gate = next(t for t in plan["tests"] if t["id"] == "gate")
+    assert gate["removes"] == ["the gate is lifted, at 59 Ω"]  # alike in level: the motion's
+    graver = {**at_point, "level": "fail"}
+    plan = labplan.plan(candidate("caution", [graver]), {}, FACTS, {"checks": [over]})
+    assert next(t for t in plan["tests"] if t["id"] == "gate")["removes"] == ["the gate is lifted, at 47 Ω"]
+    # Two subjects of one test keep a line each.
+    other = {"level": "caution", "topic": "braking", "message": "the link rises"}
+    trip = {"level": "caution", "topic": "trip", "message": "a trip charges the link"}
+    braking = labplan.plan(candidate(), {}, FACTS, {"checks": [other, trip]})["tests"][-1]
+    assert braking["removes"] == ["the link rises", "a trip charges the link"]
+
+
+def test_short_bench_time_is_given_the_two_tests_the_verdict_gains_most_from() -> None:
+    gate = {"level": "caution", "topic": "gate", "message": "the gate is lifted"}
+    open_ = {"level": "undecided", "topic": "temperature", "message": "the loss is drawn beyond the data"}
+    lead = labplan.plan(candidate("undecided", [gate, open_]), {}, FACTS)["lead"]
+    # Said in the order they are run, and the order before them still holds.
+    assert "With bench time for two only, the verdict gains most from" in lead
+    assert lead.index("the gate") < lead.rindex("temperature at the design point")
+    assert "the tests before them in the order are what make them safe to run" in lead
+    # Nothing flagged: no two stand above the rest, and none are named.
+    assert "bench time" not in labplan.plan(candidate(), {}, FACTS)["lead"]
