@@ -43,7 +43,7 @@ MAKERS = re.compile(
     r"\bgan systems|navitas|transphorm|mitsubishi|semikron|fuji|littelfuse|\bixys|microchip|renesas|nxp",
     re.IGNORECASE,
 )
-INNER_LOOP_SCHEMES = {"torque_fw_feedback", "compressor_smooth"}
+INNER_LOOP_SCHEMES = {"torque_fw_feedback", "compressor_smooth", "sensorless_emf"}
 needs_compiler = pytest.mark.skipif(replay.compiler() is None, reason="no C compiler on this machine")
 
 
