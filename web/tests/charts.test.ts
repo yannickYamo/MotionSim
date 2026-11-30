@@ -11,7 +11,7 @@ import {
   tableChart,
   ticks,
 } from "../src/charts";
-import { overlayChart, timeChart } from "../src/charts/motion";
+import { overlayChart, temperatureRange, timeChart } from "../src/charts/motion";
 import type { Cycle, Losses, MapGrid, ModelTable, SwitchingPeriod } from "../src/api";
 
 // A map of two speeds by two torques, with the losses given.
@@ -410,9 +410,19 @@ describe("the hot line of a chart", () => {
   it("is drawn in once when it is new, and stands still on a redraw of the same line", () => {
     const a = [{ duration: 2, speed_start: 0, speed_end: 900 }];
     const b = [{ duration: 3, speed_start: 0, speed_end: 1200 }];
-    expect(motionPreview(a)).toContain('class="series hot is-new"');
-    expect(motionPreview(a)).toContain('class="series hot"');
+    // The motion drawn on step 4 is a speed: in the ink of speed, never the junction's orange.
+    expect(motionPreview(a)).toContain('class="series speed lead is-new"');
+    expect(motionPreview(a)).toContain('class="series speed lead"');
     expect(motionPreview(a)).not.toContain("is-new");
     expect(motionPreview(b)).toContain("is-new");
+  });
+});
+
+describe("the scale of a temperature chart", () => {
+  it("fits the swing, so a small one is not a flat line on a wide scale", () => {
+    expect(temperatureRange([60.2, 62.1])).toEqual({ lo: 58, hi: 64 });
+    expect(temperatureRange([41, 49])).toEqual({ lo: 40, hi: 55 });
+    expect(temperatureRange([25, 118])).toEqual({ lo: 20, hi: 130 });
+    expect(temperatureRange([])).toBeNull();
   });
 });

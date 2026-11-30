@@ -117,9 +117,16 @@ describe("a made-up part on an assumed drive", () => {
     expect(line.classList.contains("is-example")).toBe(true);
   });
 
-  it("is an example no longer once the part is the user's own, or any of the drive is", () => {
+  it("is an example no longer once the part is the user's own, or the whole drive is", () => {
     expect(alone(false).textContent).not.toContain("Example");
+    // The load alone confirmed, or the motor alone, leaves the rest assumed: still an example,
+    // and its pass still not drawn in the pass colour.
+    app.state.loadTouched = true;
+    expect(alone(true).classList.contains("is-example")).toBe(true);
+    app.state.loadTouched = false;
     app.state.kindPicked = true;
+    expect(alone(true).textContent).toContain("Example");
+    app.state.loadTouched = true;
     const line = alone(true);
     expect(line.textContent).not.toContain("Example");
     expect(line.classList.contains("is-example")).toBe(false);

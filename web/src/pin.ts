@@ -4,6 +4,8 @@
 
 import type { Candidate } from "./api";
 import { comparing } from "./compare";
+import { Refused } from "./api";
+import { proposalNow } from "./engine/proposed";
 import { sig } from "./format";
 import { app, designNow, focused } from "./store";
 import { worstJunction } from "./views/junction";
@@ -21,6 +23,16 @@ export interface Figures {
   efficiency: number | null;
   conduction: number;
   switching: number;
+  /** How many times the usual load the part carries, where one was found. */
+  load: number | null;
+}
+
+/** The load margin as the third key figure shows it: null while none is found or it is the user's own load. */
+export function loadMarginNow(): number | null {
+  const { state } = app;
+  if (state.loadTouched || state.mission) return null;
+  const answer = proposalNow()?.answer;
+  return answer && !(answer instanceof Refused) ? answer.scale : null;
 }
 
 export interface Pinned {
@@ -46,6 +58,7 @@ export function figuresOf(c: Candidate | null): Figures | null {
     efficiency: c.efficiency,
     conduction: r.conduction,
     switching: r.switching,
+    load: loadMarginNow(),
   };
 }
 
@@ -72,6 +85,7 @@ const KINDS: Record<keyof Figures, { unit: string; higher: boolean; least: numbe
   efficiency: { unit: "pt", higher: true, least: 0.0005 },
   conduction: { unit: "W", higher: false, least: 0.005 },
   switching: { unit: "W", higher: false, least: 0.005 },
+  load: { unit: "×", higher: true, least: 0.005 },
 };
 
 export interface Delta {

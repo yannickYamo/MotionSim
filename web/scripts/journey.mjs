@@ -84,22 +84,22 @@ async function journey(width, height) {
   await page.evaluate(() => localStorage.clear());
   await page.reload({ waitUntil: "load" });
   await page.waitForSelector("#panel h2");
-  // A first visit is offered what a newcomer can do at once, before any file is asked for.
-  await page.waitForSelector("#panel #example-pick", { timeout: 240000 });
-  const first = await page.evaluate(() => ({
-    own: !!document.querySelector("#panel [data-your-part]"),
-    madeUp: !!document.querySelector("#panel [data-first-try]"),
-  }));
-  hold(first.own && first.madeUp, `${at}: a first visit is offered its own part or a made-up one to try`);
+  // A first visit starts from the application, before any file is asked for.
+  await page.waitForSelector('#panel [data-first-app="example-mosfet"]', { timeout: 240000 });
   hold(
-    await text("#readouts").then((t) => /Start here/.test(t) && !/Power-stage loss/.test(t)),
+    await text("#readouts").then((t) => /Choose an application/.test(t) && !/Power-stage loss/.test(t)),
     `${at}: nothing is worked out before a part is chosen`,
   );
   hold(await fits(), `${at}: the first step fits the width`);
 
-  await page.click("#panel #example-pick");
-  await page.click("#example-pick-example-mosfet");
-  await page.click("#panel [data-first-try]");
+  await page.click('#panel [data-first-app="example-mosfet"]');
+  // What such drives are usually built with is said, with the proposed switch or the user's own part.
+  await page.waitForSelector("#panel [data-first-use]");
+  hold(
+    await page.evaluate(() => !!document.querySelector("#panel [data-first-own]")),
+    `${at}: the application's practice offers the switch we propose or the user's own part`,
+  );
+  await page.click("#panel [data-first-use]");
   await page.waitForSelector("#panel .devices .device.is-on", { timeout: 240000 });
   for (const k of [1, 2, 3, 4]) {
     await page.click(`#panel .actions [data-step="${k}"]`);

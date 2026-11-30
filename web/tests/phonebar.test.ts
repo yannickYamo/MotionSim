@@ -48,7 +48,7 @@ describe("the bar at the foot of a step, on a phone", () => {
   });
 
   it("sets what the figures say, or why the way on is held, between the two buttons and not over them", () => {
-    expect(declared(block, WITH_LINE)["grid-template-columns"]).toBe("auto minmax(104px, 1fr) minmax(0, max-content)");
+    expect(declared(block, WITH_LINE)["grid-template-columns"]).toBe("auto minmax(170px, 1fr) minmax(0, max-content)");
     for (const line of ["#panel .actions .bar-status", "#panel .actions .need"]) {
       const d = declared(block, line);
       // After the way back and before the way on, on three lines of 16 px at most: a button's height.
@@ -67,8 +67,10 @@ describe("the bar at the foot of a step, on a phone", () => {
   it("keeps the results' foot to one row too: the way back, Export and the next action", () => {
     const pinned = "#panel .actions.results-actions:has([data-pin-a])";
     expect(declared(block, pinned)["grid-template-columns"]).toBe("auto auto minmax(0, 1fr)");
-    // Outside the phone's block the next action takes a row across the width; here it does not.
-    expect(css).toMatch(/\.results-actions \[data-pin-a\]\s*\{[^}]*grid-column:\s*1\s*\/\s*-1/);
+    // In any narrow pane the foot is one row, so the tab's graph keeps the height: the next
+    // action takes the width that is left, never a row of its own.
+    expect(css).toMatch(/\.results-actions \[data-pin-a\]\s*\{[^}]*flex:\s*1 1 auto/);
+    expect(css).not.toMatch(/\.results-actions \[data-pin-a\]\s*\{[^}]*grid-column:\s*1\s*\/\s*-1/);
     const next = declared(block, "#panel .actions.results-actions [data-pin-a]");
     expect(next["grid-column"]).toBe("auto");
     expect(next["white-space"]).toBe("normal");

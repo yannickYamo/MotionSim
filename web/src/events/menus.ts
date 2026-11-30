@@ -17,12 +17,22 @@ export function shutMenu(el: HTMLElement | null): void {
 }
 
 /** Put a menu of the comparison next to its button, inside the screen: under it, or over it
- *  where there is no room below. */
+ *  where there is more room above. It never covers its own button or the bar at the top: where
+ *  it is taller than the room it has, it takes that room and scrolls inside. */
 export function placeMenu(menu: HTMLElement, button: HTMLElement): void {
+  menu.style.maxHeight = "";
   const b = button.getBoundingClientRect();
   const m = menu.getBoundingClientRect();
-  const below = b.bottom + 4 + m.height <= innerHeight;
-  menu.style.top = `${below ? b.bottom + 4 : Math.max(8, b.top - 4 - m.height)}px`;
+  const bar = button.closest("header.top")
+    ? 0
+    : (document.querySelector("header.top")?.getBoundingClientRect().bottom ?? 0);
+  const under = innerHeight - b.bottom - 12;
+  const over = b.top - 4 - (bar + 8);
+  const below = m.height <= under || under >= over;
+  const room = Math.max(below ? under : over, 120);
+  const height = Math.min(m.height, room);
+  if (m.height > room) menu.style.maxHeight = `${room}px`;
+  menu.style.top = `${below ? b.bottom + 4 : b.top - 4 - height}px`;
   menu.style.left = `${Math.max(8, Math.min(b.right - m.width, innerWidth - m.width - 8))}px`;
 }
 

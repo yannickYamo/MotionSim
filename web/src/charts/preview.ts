@@ -33,6 +33,6 @@ export function motionPreview(segments: Segment[]): string {
   const said = `Load speed against time: ${sig(total)} s, ${between(speeds, "rpm")}`;
   const svg = `<svg class="chart small" viewBox="${view}" role="img" aria-label="${said}">
 ${frame({ box, sx, sy }, ticks(0, span, 4), yt, "time, s", "load speed, rpm")}
-${hotSeries("speed", d)}</svg>`;
+${hotSeries("speed", d, d, "speed")}</svg>`;
   return savable(svg, "Load speed against time", "", true);
 }

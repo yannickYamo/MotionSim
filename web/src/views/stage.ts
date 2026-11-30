@@ -280,6 +280,21 @@ function cellsFor(
   return cellsBeforeParts(chosen) ?? cellsForParts(c, chosen, shown, many);
 }
 
+/** What the stage says on the first visit: to choose an application, or, once one is chosen,
+ *  its name and the choice in hand. */
+function firstRunSaid(): string {
+  const picked = app.setup.devices.find((d) => d.id === ui.firstPick && d.use);
+  if (!picked)
+    return (
+      `<span class="figure words">Choose an application</span>` +
+      `<span class="note">Nothing is worked out until a part is on the page.</span>`
+    );
+  return (
+    `<span class="figure words">${escape(sentence(picked.use ?? ""))}</span>` +
+    `<span class="note">Take the switch we propose, or bring your own part.</span>`
+  );
+}
+
 /** What stands beside the drawing before there is a part on the page, or while its figures
  *  are worked out; null once a part is there and nothing is being worked out. */
 function cellsBeforeParts(chosen: DeviceSummary[]): string | null {
@@ -300,8 +315,7 @@ function cellsBeforeParts(chosen: DeviceSummary[]): string | null {
     return (
       `<div class="readout start-empty"><dt>Step 1</dt><dd>${emptyArt("part")}` +
       (ui.firstRun && !ui.yourPart
-        ? `<span class="figure words">Choose an application</span>` +
-          `<span class="note">Nothing is worked out until a part is on the page.</span>`
+        ? firstRunSaid()
         : `<span class="figure words">Choose the device to test</span>` +
           `<span class="note">Step 1. Nothing is worked out until you have brought a part.</span>`) +
       `</dd></div>`

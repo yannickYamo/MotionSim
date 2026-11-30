@@ -2260,6 +2260,8 @@
   color: var(--ink-2);
   font-size: var(--t-small);
   font-weight: 600;
+  /* A long name takes two even lines, never a line and a stray word. */
+  text-wrap: balance;
 }
 .scope-legend ul {
   display: grid;
@@ -3333,8 +3335,11 @@
 .lab-play {
   height: 44px;
 }
+/* The button holds its place in its row; only its hit area reaches past it. */
 .scope-remove,
-.lab-about button.link,
+.lab-about button.link {
+  position: relative;
+}
 .scope-strip-head .scope-remove::before,
 .lab-about button.link::before,
 .lab .chart-save::before {

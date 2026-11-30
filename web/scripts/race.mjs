@@ -50,8 +50,10 @@ const type = async (page, path, text) => {
 // builds it while it is still busy with what came before, which can take minutes on a slow
 // machine. A refusal ends the wait at once, with its words.
 const bring = async (page, part) => {
-  // A first visit offers the file box behind "Your part".
-  if (!(await page.locator("#part-file, [data-part-file]").count())) await page.click("#panel [data-your-part]");
+  // A first visit offers the file box behind its own part; step 1, with a part on it, in the
+  // fold that brings another.
+  if (!(await page.locator("#part-file, [data-part-file]").count()))
+    await page.click("#panel [data-first-own], #panel details.add-another:not([open]) > summary");
   await page.setInputFiles("#part-file, [data-part-file]", part.path);
   const handle = await page.waitForFunction(
     (id) =>
@@ -196,8 +198,11 @@ async function failThenStale(parts) {
     await slow;
     await route.fulfill({ status: 500, contentType: "application/json", body: '{"error":"the engine fell over"}' });
   });
+  // Away from the frequency the page holds: the server keeps the last session, so a fresh page
+  // may open on what the step before this one typed.
+  const held = Number((await kept(page)).conditions?.f_khz ?? 20);
   await toStep(page, 2);
-  await type(page, "conditions.f_khz", "35");
+  await type(page, "conditions.f_khz", String(held + 15));
   await toStep(page, 4);
   await page.waitForSelector('#readouts[aria-busy="true"]', { state: "attached" });
   hold(true, `${how}: while the answer is on its way the figures are marked as waiting`);
@@ -220,7 +225,7 @@ async function failThenStale(parts) {
   hold(/fell over/.test(await page.textContent("#panel")), `${how}: the failure is said, in the engine's words`);
   await page.unroute("**/api/stage");
   await toStep(page, 2);
-  await type(page, "conditions.f_khz", "36");
+  await type(page, "conditions.f_khz", String(held + 16));
   await toStep(page, 4);
   await settled(page);
   const after = await shown(page);
@@ -438,8 +443,12 @@ async function cancelLargest() {
  *  energies left empty. Typed from the first moment, while the engine may be starting. */
 async function typedIgbt() {
   const page = await fresh(browser, url);
-  // A first visit types a part's figures under "Your part".
-  await page.click("#panel [data-your-part]");
+  // A first visit types a part's figures under its own part; where the server already holds
+  // parts, step 1 is open and the same form is in its fold.
+  if (await page.locator("#panel [data-first-own]").count()) await page.click("#panel [data-first-own]");
+  else
+    for (const fold of ["#panel details.add-another", "#panel details.typed"])
+      if (!(await page.locator(`${fold}[open]`).count())) await page.click(`${fold} > summary`);
   await page.check('[data-typed-kind][value="igbt"]');
   await page.waitForSelector("#t-vce_sat");
   hold(
@@ -452,7 +461,8 @@ async function typedIgbt() {
     tj_max: "150", hot_tj: "150",
   }; // prettier-ignore
   for (const [key, value] of Object.entries(figures)) await page.fill(`#t-${key}`, value);
-  await page.click("[data-quick-add]");
+  // The first visit's own button, or step 1's under its form.
+  await page.click("[data-quick-add], #panel details.typed [data-add-typed]");
   const handle = await page.waitForFunction(
     () =>
       document.querySelector('[data-device^="typed-igbt-"]')
@@ -819,7 +829,11 @@ try {
   await failThenStale([low, high]);
   await swapWhileAsking();
 } catch (e) {
-  hold(false, `the script stopped: ${String(e.message ?? e).split("\n")[0]}`);
+  // What it stopped on, and what it was waiting for: the second says where.
+  const lines = String(e.message ?? e).split("\n");
+  const waited = lines.find((x) => /waiting for/.test(x))?.trim() ?? "";
+  const where = [...String(e.stack ?? "").matchAll(/race\.mjs:(\d+)/g)].map((m) => m[1]).join(" < ");
+  hold(false, `the script stopped: ${lines[0]} ${waited} (line ${where})`.trim());
 } finally {
   await browser.close();
 }

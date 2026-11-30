@@ -215,7 +215,8 @@ function marginOf(c: Candidate): string {
     const limit =
       (p.open || p.binding.limit === "none" ? "nothing limits it within 16×" : `limit: ${p.binding.words}`) + whose;
     const why = `This part carries up to ${ratio(p.scale)}× the usual ${p.label.toLowerCase()} load: ${limitedBy(p)}.`;
-    return readout("Load margin", `${ratio(p.scale)}×`, limit, p.scale < 1.2 ? "caution" : "", why);
+    const delta = deltaTag("load", p.scale);
+    return readout("Load margin", `${ratio(p.scale)}×`, limit, p.scale < 1.2 ? "caution" : "", why, delta);
   }
   return readout(
     "Efficiency",

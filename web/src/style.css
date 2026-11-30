@@ -105,7 +105,7 @@
   --rail: 232px;
   /* One width for the form on every step, the results' own, so the drawing keeps its size
      from step to step. */
-  --panel: clamp(460px, 45vw, 680px);
+  --panel: clamp(460px, 40vw, 680px);
   color-scheme: dark;
 }
 
@@ -1023,6 +1023,15 @@ body[data-stale] .top::after {
 .readout {
   min-width: 0;
 }
+/* The part's name is words, not a figure: it has the row to itself, on one line, and the
+   figures stand in a row under it. */
+.readouts > .readout:first-child:has(.figure.words) {
+  grid-column: 1 / -1;
+}
+/* Under a name the three figures share one row, at every width of the stage. */
+.readouts > .readout:first-child:has(.figure.words) ~ .readout:nth-child(4):last-child {
+  grid-column: auto;
+}
 .readout dt {
   color: var(--ink-3);
   font-size: var(--t-small);
@@ -1587,19 +1596,35 @@ button.link:disabled {
 .results-actions .save-as {
   margin-left: auto;
 }
-/* On a phone: the way back and Export on one row, the one next action across the width under
-   them, so no label is squeezed onto four lines. */
+/* In a narrow pane the foot of the results is one row, so the tab's graph keeps the height: the
+   way back as its arrow alone, Export as its mark and word, and the one next action on the
+   width that is left. */
 @container (max-width: 560px) {
+  .results-actions {
+    align-items: center;
+  }
   .results-actions .save-as {
     display: contents;
   }
-  .results-actions #export-button {
-    margin-left: auto;
+  .results-actions:has([data-pin-a]) > button.link {
+    flex: none;
+    justify-content: center;
+    gap: 0;
+    min-width: 44px;
+    min-height: 44px;
+    font-size: 0;
+  }
+  .results-actions:has([data-pin-a]) > button.link > .icon {
+    width: 20px;
+    height: 20px;
+  }
+  .results-actions:has([data-pin-a]) #export-button > .icon:last-child {
+    display: none;
   }
   .results-actions [data-pin-a] {
-    flex: 1 1 100%;
-    grid-column: 1 / -1;
+    flex: 1 1 auto;
     justify-content: center;
+    white-space: nowrap;
   }
 }
 #panel .ways {
@@ -3593,6 +3618,15 @@ table.data td {
 .chart .series.speed {
   stroke: var(--ink);
 }
+/* A speed that is its chart's one line (the motion drawn on step 4) keeps the ink of speed, at
+   the weight of a lead line, and draws itself in once as the junction's does. */
+.chart .series.speed.lead {
+  stroke-width: 2.2;
+}
+.chart .series.speed.lead.is-new {
+  stroke-dasharray: 2000;
+  animation: draw var(--dur-4) var(--ease-out) both;
+}
 /* A duty's phases, every other one shaded behind the plot, and the marks on a motion. */
 .chart .band {
   fill: var(--line);
@@ -4305,9 +4339,10 @@ table.data td {
     background: var(--ground);
   }
 }
-@media (max-width: 1400px) {
+@media (max-width: 1600px) {
   /* Between a wide desk and a phone the steps fold to their numbers and the results give
-   some room back, so the drawing is seen whole on the common 1280 px laptop. */
+   some room back, so the drawing is seen whole on a laptop, and is never smaller on a wider
+   screen than on a narrower one. */
   #app {
     --panel: clamp(440px, 40vw, 680px);
   }
@@ -4633,9 +4668,10 @@ table.data td {
   }
   /* With a line to say (what the figures say now, the drawing being out of sight; or why the
      way on is held) the bar is still one row: the way back as its arrow alone, the line in the
-     middle on up to three short lines, the way on at the right as wide as its words. */
+     middle, never narrower than a readable column (170 px: two lines for a verdict and its
+     figures), the way on at the right as wide as its words, on two lines where it must. */
   #panel .actions:has(.bar-status:not(:empty), .need) {
-    grid-template-columns: auto minmax(104px, 1fr) minmax(0, max-content);
+    grid-template-columns: auto minmax(170px, 1fr) minmax(0, max-content);
   }
   #panel .actions .bar-status,
   #panel .actions .need {
@@ -4816,6 +4852,11 @@ table.data td {
 }
 .key-figures .figure {
   font-size: var(--t-title);
+}
+/* The line under each key figure takes two lines in every column, so the three end level. */
+.key-figures .readout .note {
+  min-height: calc(2 * 1.35em);
+  text-wrap: balance;
 }
 /* Once, after the headline: the figures come up one after another, all in by 450 ms. */
 .key-figures.enters .readout,
@@ -5424,18 +5465,29 @@ details[open] > summary .f-more {
   align-self: start;
   justify-self: start;
   width: auto;
-  margin: 0 0 var(--s3) calc(-1 * var(--s3));
+  /* A quiet way back, its arrow on the text column's edge. */
+  margin: 0 0 var(--s2);
+  padding-inline: 0;
   border-color: transparent;
 }
 .practice {
-  margin: var(--s5) 0 var(--s6);
+  margin: var(--s3) 0 var(--s4);
   border-top: 1px solid var(--line);
+}
+/* The practice and its two choices are one decision: they fit one screen of a laptop, so the
+   choices are tighter here than on the screen that asks the application. */
+.practice + .choices {
+  margin-top: var(--s4);
+}
+.practice + .choices .choice {
+  min-height: 88px;
+  padding: var(--s4) var(--s5);
 }
 .practice-row {
   display: grid;
   grid-template-columns: 88px minmax(0, 1fr);
   gap: var(--s4);
-  padding: var(--s3) 0;
+  padding: var(--s2) 0;
   border-bottom: 1px solid var(--line);
 }
 .practice-row dt {
@@ -5896,14 +5948,15 @@ table.quick .q-said.said-wrong {
   border: 1px solid var(--edge);
   border-radius: var(--r);
 }
-/* The line to act on: icon, at most two lines of words (the whole finding is one press away),
-   its way to the fix at the end; held at two lines from the first answer, so nothing moves. */
+/* The line to act on: icon, its words (a finding that opens is named by its topic alone, on one
+   line; one with nothing to open is said in its sentence, two lines at most), its way to the fix
+   at the end. */
 .first-line {
   display: grid;
   grid-template-columns: 16px minmax(0, 1fr) auto;
   align-items: start;
   column-gap: var(--s2);
-  min-height: calc(2 * 1.45em);
+  min-height: 1.45em;
   margin: 0;
   color: var(--ink);
   font-size: var(--t-body);
@@ -6014,7 +6067,7 @@ table.quick .q-said.said-wrong {
 
 /* The rail as a slim spine: one line runs down the route, bone as far as it has been
    walked; the step open now is the one station filled, ringed, and named large. */
-@media (min-width: 1401px) {
+@media (min-width: 1601px) {
   #rail li + li::before {
     top: -16px;
     height: 28px;
@@ -6486,10 +6539,46 @@ body[data-at="4"] #readouts {
   font-size: var(--t-small);
   line-height: 1.55;
 }
-/* On a phone the way to the fix goes under the words, which keep the row's width. */
+/* On a phone the way to the fix goes under the words, which keep the row's width: under the
+   headline, and on every finding of the list. */
 @media (max-width: 600px) {
   .first-line > .link {
     grid-column: 2;
     justify-self: start;
   }
+  .f-head {
+    flex-wrap: wrap;
+  }
+  .f-head > .f-line {
+    flex-basis: calc(100% - var(--s5) - 2px);
+  }
+  /* On the indent of the finding's own words when it opens. */
+  .f-head > .f-more {
+    margin-left: calc(var(--s5) + 2px);
+    padding-top: 0;
+  }
+}
+
+/* In a narrow pane the verdict's headline takes the narrow figure size, and holds to one row. */
+@container panel (max-width: 560px) {
+  #panel .verdict-line {
+    font-size: var(--t-figure-sm);
+  }
+}
+
+/* What the verdict rests on (notes, an assumed drive) starts a line of its own under the state
+   and its design actions, in the body size: the headline is one row at any width, and its
+   words are never broken in two. */
+#panel .verdict-head .verdict-line .v-sep:has(+ .tone-ink-2):not(.tone-ink-2 + .v-sep) {
+  display: block;
+  height: 0;
+  overflow: hidden;
+  font-size: 0;
+}
+#panel .verdict-head .verdict-line .v-tail.tone-ink-2 {
+  line-height: 1.45;
+  white-space: nowrap;
+}
+#panel .verdict-head .verdict-line {
+  margin-bottom: var(--s2);
 }

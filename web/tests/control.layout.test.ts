@@ -436,3 +436,13 @@ describe("the lines that come back from the motor", () => {
     }
   });
 });
+
+describe("a trace's way out of the scope", () => {
+  it("holds its place in its row: only its hit area is laid over it", () => {
+    const bare = css.replace(/\/\*[\s\S]*?\*\//g, "");
+    const rules = [...bare.matchAll(/([^{}]+)\{([^}]*)\}/g)].filter(
+      ([, sel, body]) => sel.split(",").some((x) => x.trim() === ".scope-remove") && /position:\s*absolute/.test(body),
+    );
+    expect(rules).toEqual([]);
+  });
+});

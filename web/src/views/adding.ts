@@ -138,10 +138,15 @@ const saveBar = (words: string) =>
   `<p class="dialog-actions"><button type="button" class="link" data-dialog-close>Cancel</button>` +
   `<button type="button" class="primary" data-variant-save>${escape(words)}</button></p>`;
 
-/** The device dialog drawn again where it is open: a part read meanwhile shows in its list. */
+/** The device dialog drawn again where it is open: a part read meanwhile shows in its list.
+ *  Shut, it holds nothing: a part still being added when it was shut does not go on waiting
+ *  in a dialog nobody sees. */
 export function renderDialogs(): void {
   const device = document.querySelector<HTMLDialogElement>("#device-dialog");
-  if (device?.open) put(document.querySelector("#device-dialog-body")!, deviceBody(), "device-dialog");
+  const body = document.querySelector<HTMLElement>("#device-dialog-body");
+  if (!device || !body) return;
+  if (device.open) put(body, deviceBody(), "device-dialog");
+  else body.replaceChildren();
 }
 
 /** The small dialog, filled for what it edits. Drawn when it opens, and when the setting it
