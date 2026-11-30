@@ -33,7 +33,7 @@ export const settled = (page, timeout = 240000) =>
     () =>
       !document.body.dataset.busy &&
       !document.body.hasAttribute("data-stale") &&
-      !document.querySelector(".waiting") &&
+      !document.querySelector(".waiting, .readout[aria-busy='true']") &&
       !document.querySelector("#readouts")?.textContent?.includes("Starting the engine"),
     null,
     { timeout },

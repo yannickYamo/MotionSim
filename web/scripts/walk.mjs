@@ -99,13 +99,28 @@ const shown = (page) =>
       }),
     ),
   );
+/** What a page that has not settled is still waiting on, in a few words. */
+const waitingOn = (page) =>
+  page.evaluate(() =>
+    [
+      document.body.dataset.busy && `busy: ${document.body.dataset.busy}`,
+      document.body.hasAttribute("data-stale") && "marked stale",
+      ...[...document.querySelectorAll(".waiting, .readout[aria-busy='true']")].map(
+        (el) => `"${el.textContent.replace(/\s+/g, " ").trim().slice(0, 60)}"`,
+      ),
+      document.querySelector("#readouts")?.textContent?.includes("Starting the engine") && "the engine starting",
+      [...document.querySelectorAll("#compare-table td")].some((c) => c.textContent === "…") && "a comparison cell",
+    ]
+      .filter(Boolean)
+      .join(", "),
+  );
 const settle = (page) =>
   page
     .waitForFunction(
       () =>
         !document.body.dataset.busy &&
         !document.body.hasAttribute("data-stale") &&
-        !document.querySelector(".waiting") &&
+        !document.querySelector(".waiting, .readout[aria-busy='true']") &&
         !document.querySelector("#readouts")?.textContent?.includes("Starting the engine") &&
         ![...document.querySelectorAll("#compare-table td")].some((c) => c.textContent === "…"),
       null,
@@ -125,7 +140,9 @@ async function sameAfterReload(page, where, trail) {
   await page.reload();
   await page.waitForSelector("#panel h2", { timeout: 120000 });
   if (!(await settle(page))) {
-    failures.push(`${where}: still waiting 150 s after a reload [${trail.slice(-4).join(" > ")}]`);
+    failures.push(
+      `${where}: still waiting 150 s after a reload [${trail.slice(-4).join(" > ")}] on ${await waitingOn(page)}`,
+    );
     return;
   }
   const after = await shown(page);
@@ -226,7 +243,9 @@ for (let walk = 0; walk < walks; walk++) {
     // Nothing may stay waiting: every result the press asked for has to arrive.
     const settled = await settle(page);
     if (!settled) {
-      failures.push(`walk ${walk}: still waiting 150 s after [${trail.slice(-4).join(" > ")}]`);
+      failures.push(
+        `walk ${walk}: still waiting 150 s after [${trail.slice(-4).join(" > ")}] on ${await waitingOn(page)}`,
+      );
       break;
     }
     const before = failures.length;

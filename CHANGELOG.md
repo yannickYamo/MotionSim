@@ -55,6 +55,8 @@ second number may change a figure or a file format, and says so here.
 
 ### Fixed
 
+- **The C export's replay holds on a Mac.** On Apple silicon the double-precision replay of the discrete-time and sensorless schemes parted from the lab's run in the last bits and failed its bar: the engine's complex products and quotients were fused into one rounding there, and the exported C, rightly, is not. They are now worked out one rounding at a time, as the C does, so the two agree on every machine; the figures on Linux and Windows are unchanged to the bit. The whole test suite now runs on macOS in the public checks.
+- **A key figure still being worked out says so.** The load margin, while the load it carries is being found, is marked busy for a screen reader, and what waits for the page to settle waits for it.
 - A made-up part on an assumed drive has its verdict said as an example: the headline opens "Example:", its pass is not drawn in the pass colour, and the load margin says it is on an assumed motor. It ends once the part, the motor or the load is yours.
 - The lab plan says a subject once where the design point and the motion both raise it, and names the two tests the verdict gains most from where bench time is short.
 - The line under the verdict always opens its finding: a long finding with no early colon was drawn as a plain paragraph and "Why, and how to fix it" did nothing.

@@ -481,7 +481,9 @@ for (const [label, width, height] of [
     // The map is on the Losses tab, behind its button.
     if (tab === "map") await page.click('[data-show-map="show"]');
     else await page.click(`[data-tab="${tab}"]`);
-    await page.waitForFunction(() => !document.querySelector(".waiting"), null, { timeout: 90000 });
+    await page.waitForFunction(() => !document.querySelector(".waiting, .readout[aria-busy='true']"), null, {
+      timeout: 90000,
+    });
     await page.waitForTimeout(300);
     await measure(page, `${label}-5-${tab}`);
   }
@@ -539,7 +541,7 @@ for (const [label, width, height] of [
     await page.waitForFunction(
       () =>
         !document.body.dataset.busy &&
-        !document.querySelector(".waiting") &&
+        !document.querySelector(".waiting, .readout[aria-busy='true']") &&
         document.querySelectorAll("#tab-body svg.chart").length >= 4,
       null,
       { timeout: 120000 },
@@ -652,9 +654,13 @@ for (const [label, width, height] of [
   for (const tab of ["losses", "motion", "map"]) {
     await page.click(`[data-tab="${tab === "map" ? "losses" : tab}"]`);
     if (tab === "map" && (await page.$('[data-show-map="show"]'))) await page.click('[data-show-map="show"]');
-    await page.waitForFunction(() => !document.body.dataset.busy && !document.querySelector(".waiting"), null, {
-      timeout: 120000,
-    });
+    await page.waitForFunction(
+      () => !document.body.dataset.busy && !document.querySelector(".waiting, .readout[aria-busy='true']"),
+      null,
+      {
+        timeout: 120000,
+      },
+    );
     await page.waitForTimeout(300);
     await measure(page, `${label}-6-devices-${tab}`);
     // Maps set side by side share one scale and one key.
@@ -681,9 +687,13 @@ for (const [label, width, height] of [
     { timeout: 120000 },
   );
   await page.click('[data-tab="motion"]');
-  await page.waitForFunction(() => !document.body.dataset.busy && !document.querySelector(".waiting"), null, {
-    timeout: 120000,
-  });
+  await page.waitForFunction(
+    () => !document.body.dataset.busy && !document.querySelector(".waiting, .readout[aria-busy='true']"),
+    null,
+    {
+      timeout: 120000,
+    },
+  );
   await measure(page, `${label}-7-loads`);
   if (!(await page.$(".series.s1"))) failures.push(`${label}: the two loads are not drawn on one chart`);
   await takeOutLast(page);

@@ -78,7 +78,7 @@ From there, open the control lab on the scheme chosen for the application, close
 
 ![The Laplace lens: bandwidth, phase margin, gain margin and crossover, the Bode plot of the current loop with its margins marked, and the step it predicts](https://raw.githubusercontent.com/yannickYamo/MotionSim/main/docs/images/laplace.png)
 
-**7. The code.** Export the scheme as C, with a replay that checks it against the run.
+**7. The code.** Export the scheme as C, with a replay on your own machine, Linux or Mac, that checks it against the run.
 
 ## Outcomes
 
