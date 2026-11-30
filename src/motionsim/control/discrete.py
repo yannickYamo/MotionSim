@@ -30,6 +30,7 @@ from __future__ import annotations
 import cmath
 import math
 
+from motionsim.control import cx
 from motionsim.control.blocks import Block, Param, Port, register
 from motionsim.control.plant import held_voltage
 
@@ -115,7 +116,7 @@ class CurrentDiscrete(Block):
             return 0j
         keep, gain = self._winding(c.lq)
         pole = keep * cmath.exp(-1j * w * c.ts)
-        return 1j * w * c.psi * (1.0 - pole) / (gain * complex(c.rs, w * c.lq))
+        return cx.div(1j * w * c.psi * (1.0 - pole), gain * complex(c.rs, w * c.lq))
 
     def step(self, t: float, *inputs: float) -> tuple[float, ...]:
         id_ref, iq_ref, i_d, i_q, w, v_dc = inputs
@@ -125,7 +126,7 @@ class CurrentDiscrete(Block):
         (a_d, b_d), (a_q, b_q) = self._winding(c.ld), self._winding(c.lq)
         # Each axis with its own inductance: the error of the instant before, turned and
         # decayed as the winding would have left it.
-        gone = turn * complex(a_d * self._before.real, a_q * self._before.imag)
+        gone = cx.mul(turn, complex(a_d * self._before.real, a_q * self._before.imag))
         forward = self._emf(w)
         held = self._u
         if self._start is not None:

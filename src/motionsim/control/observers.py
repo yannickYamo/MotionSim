@@ -38,6 +38,7 @@ from __future__ import annotations
 import cmath
 import math
 
+from motionsim.control import cx
 from motionsim.control.blocks import Block, Param, Port, register
 from motionsim.control.plant import held_voltage
 
@@ -100,14 +101,14 @@ class Observer(Block):
         back = cmath.exp(-1j * w * c.ts)
         i_dq, v_dq = complex(settled["i_d"], settled["i_q"]), complex(settled["v_d"], settled["v_q"])
         self._omega = w
-        self._i_last = i_dq * turn * back
+        self._i_last = cx.mul(cx.mul(i_dq, turn), back)
         # The stage holds each voltage through a period: what it held through the period
         # just over, and what the kernel holds through the first of a running drive.
-        held = held_voltage(c.rs, c.lq, c.ts, w, v_dq.real, v_dq.imag) * turn
+        held = cx.mul(held_voltage(c.rs, c.lq, c.ts, w, v_dq.real, v_dq.imag), turn)
         self._v_before = held
-        self._v_first = held * cmath.exp(1j * w * c.ts)
+        self._v_first = cx.mul(held, cmath.exp(1j * w * c.ts))
         # Each observer's state is where the last instant left it: one period back.
-        self._settle(theta, w, i_dq, turn * back)
+        self._settle(theta, w, i_dq, cx.mul(turn, back))
 
     def _settle(self, theta: float, w: float, i_dq: complex, turn: complex) -> None:
         raise NotImplementedError
@@ -131,7 +132,7 @@ class Observer(Block):
         for an input that turns at the estimated speed: what the sample at the start of the
         period is multiplied by. The state itself decays by exp(−pole·Ts)."""
         ts, w = self.ctx.ts, self._omega
-        return pole * (cmath.exp(1j * w * ts) - math.exp(-pole * ts)) / complex(pole, w)
+        return cx.div(pole * (cmath.exp(1j * w * ts) - math.exp(-pole * ts)), complex(pole, w))
 
     def _through_ramp(self, pole: float) -> complex:
         """The same filter for an input that turns at the estimated speed and, seen from the
@@ -139,7 +140,7 @@ class Observer(Block):
         ts = self.ctx.ts
         rate = complex(pole, self._omega)
         grown = cmath.exp(rate * ts)
-        return pole * math.exp(-pole * ts) * (grown * (rate * ts - 1.0) + 1.0) / (rate * rate * ts)
+        return cx.div(pole * math.exp(-pole * ts) * (cx.mul(grown, rate * ts - 1.0) + 1.0), cx.mul(rate, rate) * ts)
 
     def _lock(self, along: complex, lag: float, theta_true: float, size: float) -> tuple[float, ...]:
         """One step of the phase-locked loop toward the direction of `along` (a vector meant
@@ -229,7 +230,7 @@ class EmfObserver(Observer):
     def _settle(self, theta: float, w: float, i_dq: complex, turn: complex) -> None:
         c, g = self.ctx, self._g
         emf = 1j * turn * w * (c.psi + (c.ld - c.lq) * i_dq.real)
-        self._xi = emf * g / complex(g, w) + g * c.ld * i_dq * turn
+        self._xi = cx.div(emf * g, complex(g, w)) + cx.mul(g * c.ld * i_dq, turn)
         self._theta = wrapped(theta - math.atan2(w, g))  # the loop's own angle, for this instant
 
     def step(self, t: float, *inputs: float) -> tuple[float, ...]:
@@ -242,10 +243,10 @@ class EmfObserver(Observer):
             # The voltage is held; the current turns with the rotor and, seen from it, goes
             # in a straight line from its sample at one end of the period to the other's.
             keep = math.exp(-g * c.ts)
-            grown = i * cmath.exp(-1j * self._omega * c.ts) - before
+            grown = cx.mul(i, cmath.exp(-1j * self._omega * c.ts)) - before
             steady, rising = self._through(g), self._through_ramp(g)
             self._xi = keep * self._xi + (1.0 - keep) * applied
-            self._xi += steady * self._felt(before) + rising * self._felt(grown)
+            self._xi += cx.mul(steady, self._felt(before)) + cx.mul(rising, self._felt(grown))
         else:
             drive = used - c.rs * i - self._saliency(i) + g * c.ld * i
             self._xi += c.ts * g * (drive - self._xi)

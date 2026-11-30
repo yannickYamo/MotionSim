@@ -417,7 +417,9 @@ export function readout(label: string, value: string, note = "", tone = "", why 
   const words = /^[^\d–]/.test(value) ? " words" : "";
   const figure = `<span class="figure${words}" data-roll>${escape(tied(value))}</span>${delta}`;
   const under = note ? `<span class="note">${escape(tied(note))}</span>` : "";
-  return `<div class="readout ${tone}"><dt>${tip(label, why)}</dt><dd>${figure}${under}</dd></div>`;
+  // A figure still being worked out says so to a screen reader too: "working" is its tone.
+  const busy = tone === "working" ? ' aria-busy="true"' : "";
+  return `<div class="readout ${tone}"${busy}><dt>${tip(label, why)}</dt><dd>${figure}${under}</dd></div>`;
 }
 
 /** How a part is packaged, in the words a builder would use. */

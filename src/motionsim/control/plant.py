@@ -38,6 +38,7 @@ import math
 from collections.abc import Callable
 from dataclasses import dataclass
 
+from motionsim.control import cx
 from motionsim.control.magnetics import Magnetics
 
 SQRT3 = math.sqrt(3.0)
@@ -77,7 +78,7 @@ def held_voltage(rs: float, lq: float, ts: float, omega_e: float, v_d: float, v_
     under = reach * complex(rs, omega_e * lq)
     if abs(under) < 1e-300:
         return complex(v_d, v_q)
-    return complex(v_d, v_q) * (1.0 - keep * cmath.exp(-1j * omega_e * ts)) / under
+    return cx.div(cx.mul(complex(v_d, v_q), 1.0 - keep * cmath.exp(-1j * omega_e * ts)), under)
 
 
 @dataclass(frozen=True)

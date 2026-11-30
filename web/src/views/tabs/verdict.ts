@@ -203,7 +203,7 @@ function marginOf(c: Candidate): string {
         "Load margin",
         "…",
         "finding the load it carries",
-        "",
+        "working",
         "How many times the usual load this part carries.",
       );
     // Undecided on its data, the design has no load found for it: that is not a load that fails.
