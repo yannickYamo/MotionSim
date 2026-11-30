@@ -326,8 +326,17 @@ def summary(out: dict) -> str:
         parts.append(
             f"{precision}: {verdict}, {found.get('samples', 0)} samples, worst wire {worst.get('wire', '–')} at "
             f"{worst.get('max_rel', float('nan')):.3g} of full scale (tolerance {found.get('tolerance', float('nan')):.0e})"
+            + _first(found)
         )
     return "; ".join(parts)
+
+
+def _first(found: dict) -> str:
+    """Where a failed replay first went past its tolerance: the block to look at."""
+    first = found.get("first") or {}
+    if found.get("passed") or not first.get("wire"):
+        return ""
+    return f", first past it at sample {first['at']} on {first['wire']}"
 
 
 def replay_in(files_at: dict[str, str]) -> dict:

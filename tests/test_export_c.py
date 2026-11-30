@@ -400,3 +400,19 @@ def test_an_encoder_reads_the_speed_as_well_after_minutes_in_single_precision(tm
     early, late = map(float, subprocess.run([str(out)], capture_output=True, text=True, check=True).stdout.split())
     assert early < 0.03, early  # a count of 4096 over the eight samples the speed is taken on
     assert late <= 1.2 * early, (early, late)
+
+
+@needs_compiler
+def test_a_replay_that_parts_from_the_run_says_where_it_first_did() -> None:
+    from motionsim.control.codegen.replay import replay_in
+
+    files = unzipped(made("example-mosfet", "foc_servo")["zip"])
+    lines = files["test/replay_data.txt"].split("\n")
+    first_row = next(n for n, line in enumerate(lines) if line.startswith("samples ")) + 1
+    # One instant's recorded wires made wrong: the replay fails there, and says it was there.
+    row = lines[first_row + 150].split()
+    lines[first_row + 150] = " ".join(row[:-1] + [repr(float(row[-1]) + 1e3)])
+    r = replay_in(files | {"test/replay_data.txt": "\n".join(lines)})
+    assert r["ran"] and not r["passed"]
+    assert "double: FAILED" in r["said"] and ", first past it at sample 150 on " in r["said"], r["said"]
+    assert "float: passed" in r["said"] and "first past it" not in r["said"].split(";")[0]

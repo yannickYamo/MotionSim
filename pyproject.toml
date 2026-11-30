@@ -6,7 +6,7 @@ build-backend = "hatchling.build"
 [project]
 name = "motionsim"
 dynamic = ["version"]
-description = "Compare any power transistor, from any maker, against your own motor and load: what it loses, how hot it runs, and what that rests on"
+description = "Open-source simulator for motor drives: start from what you are building and see what each part loses, how hot it runs and whether it holds"
 readme = "README.md"
 license = "Apache-2.0"
 license-files = ["LICENSE", "DISCLAIMER.md", "THIRD_PARTY.md"]
