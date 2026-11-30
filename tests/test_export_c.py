@@ -43,7 +43,7 @@ MAKERS = re.compile(
     r"\bmaker|maker|maker|maker|maker|maker|maker|\bixys|maker|maker|maker",
     re.IGNORECASE,
 )
-INNER_LOOP_SCHEMES = {"torque_fw_feedback", "compressor_smooth"}
+INNER_LOOP_SCHEMES = {"torque_fw_feedback", "compressor_smooth", "sensorless_emf"}
 needs_compiler = pytest.mark.skipif(replay.compiler() is None, reason="no C compiler on this machine")
 
 

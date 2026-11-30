@@ -2,15 +2,17 @@
 
 [![ci](https://github.com/yannickYamo/MotionSim/actions/workflows/ci.yml/badge.svg)](https://github.com/yannickYamo/MotionSim/actions/workflows/ci.yml)
 
-MotionSim is an open-source simulator for motor drives. Start from what you are building: a robot joint, a drone, an electric car, a washing machine. It proposes the drive such products use (the supply, the switch, the motor and the control), then tells you what the part loses, how hot it runs and whether it holds, with your own part from any semiconductor manufacturer in its place whenever you want. One physical model covers the whole drive: the switching edges, the losses and the junction temperature, the mains front end, the motor, and the control loop down to its C code.
+MotionSim is an open-source simulator for motor drives. Start from what you are building: a robot joint, a drone, an electric car, a washing machine. It proposes the drive such products use (the supply, the switch, the motor and the control), then tells you what the part loses, how hot it runs and whether it holds. You can swap in your own part from any semiconductor manufacturer at any step. One physical model covers the whole drive: the switching edges, the losses and the junction temperature, the mains front end, the motor, and the control loop down to its C code.
 
-[Try it in your browser](https://yannickyamo.github.io/MotionSim/): nothing to install, no account, and nothing you enter leaves the page.
+MotionSim is for engineers who design motor drives, in robots, drones, appliances and electric vehicles, and who need to pick the power transistor, the motor and the control before building hardware. It is the tool to size the whole drive in one model, from the switch's losses and temperature to the control code that runs on the microcontroller. Unlike a manufacturer's loss calculator, it compares parts from every manufacturer on your own duty, and unlike a circuit simulator, it builds each part's model from its datasheet and shows the page behind every figure.
+
+[Try it in your browser](https://yannickyamo.github.io/MotionSim/). It runs entirely in the page, with no install and no account.
 
 ![The MotionSim page for a 1200 V SiC module driving an electric car's motor from an 800 V battery: the inverter drawn with each switch's loss and temperature, the verdict in one word, then loss, hottest junction and load margin](https://raw.githubusercontent.com/yannickYamo/MotionSim/main/docs/images/page.png)
 
 ## Everything in one place
 
-A drive is usually designed in pieces: a loss calculator from each semiconductor manufacturer, a circuit simulator for the stage, a control toolbox for the loop, and a spreadsheet to hold them together. Each has its own model, and none knows what the others assumed.
+A drive is usually designed in pieces: a loss calculator from each semiconductor manufacturer, a circuit simulator for the stage, a control toolbox for the loop, and a spreadsheet to hold them together. Each tool makes its own assumptions, and the spreadsheet has to keep them consistent by hand.
 
 MotionSim is one tool and one simulation, from the circuit to the code:
 
@@ -22,11 +24,11 @@ MotionSim is one tool and one simulation, from the circuit to the code:
 - **Take it to the bench.** A lab plan with every verdict: the tests that matter, in bring-up order.
 - **Export the code.** The control law as C, checked against the simulation, for your microcontroller.
 
-Change one figure and every answer follows, because it is the same model all the way down.
+Change one figure and every result is worked out again from the same model.
 
 ## The infrastructure
 
-One engine carries a design from the datasheet to the microcontroller. Each layer feeds the next, so a change anywhere moves every answer.
+One engine carries a design from the datasheet to the microcontroller, each layer feeding the next.
 
 | Layer | What it does |
 |---|---|
@@ -36,15 +38,15 @@ One engine carries a design from the datasheet to the microcontroller. Each laye
 | **Control lab** | Twenty-four control schemes, tuned for your motor and simulated switch by switch. |
 | **Export** | The control law as C, proved against the simulation, for the microcontroller you pick. |
 
-It runs where you work: in the browser with nothing to install, on your own machine for your own datasheets, from a terminal, or driven by your coding agent.
+It runs in the browser, on your own machine for your own datasheets, from a terminal, or driven by a coding agent.
 
 ![How MotionSim is put together: what you bring goes through a reader and checks into a device model; the engine takes that with your motor and load and gives the results](https://raw.githubusercontent.com/yannickYamo/MotionSim/main/docs/images/architecture.svg)
 
 ## The journey
 
-It starts with the application, not with a part number. Choose a robot joint, a drone, a power tool, a washing machine, a vacuum cleaner, an air conditioner or an electric car, and MotionSim introduces it: what such drives run from, which switch they use, which motor, which control, each with its reason.
+You start by choosing the application. Pick a robot joint, a drone, a power tool, a washing machine, a vacuum cleaner, an air conditioner or an electric car, and MotionSim introduces it: what such drives run from, which switch they use, which motor, which control, each with its reason.
 
-Then it proposes the whole drive and walks you through it, five steps on one page with the power stage drawn on screen the whole time. Every step is filled in for your application and yours to change, and each one follows the others: bring a different part and the motor, the supply and the load are sized to it again.
+It then proposes the whole drive in five steps on one page, with the power stage drawn beside them. Each step is filled in for your application and can be changed. Bring a different part and the motor, the supply and the load are sized to it again.
 
 1. **The part.** The switch we propose for the application, or your own: drop a datasheet or type a few of its figures. A part outside the application's voltage class is flagged where you choose it.
 2. **The motor.** The one such products have, sized to the part.
@@ -84,10 +86,10 @@ From there, open the control lab on the scheme chosen for the application, close
 
 - **A drive that starts right.** The supply, switch, motor and control your application calls for, proposed before you choose a part.
 - **A part chosen on your own duty.** Up to five parts, from any manufacturers, side by side.
-- **An answer you can stand behind.** Every figure opens on its equation and its datasheet page. Where the datasheet cannot settle it, you are told what to measure.
-- **Fewer lab loops.** A lab plan with every verdict: what to measure first and why, at which points, with what instrument, and when to stop.
+- **Traceable figures.** Every figure opens on its equation and its datasheet page. Where the datasheet cannot settle it, you are told what to measure.
+- **Less time in the lab.** A lab plan with every verdict: what to measure first and why, at which points, with what instrument, and when to stop.
 - **Thermal trouble found before the prototype.** The hottest moment of the real duty, and the life that cycling leaves.
-- **A drive, not only a part.** The front end, the tuned control and the C that runs it, from the same design.
+- **The whole drive.** The front end, the tuned control and the C that runs it, from the same design.
 
 ## Built for AI agents
 
@@ -97,9 +99,9 @@ MotionSim runs an MCP server beside the page. Connect Claude Code, or any MCP cl
 claude mcp add --transport http motionsim http://localhost:4310/mcp --header "Authorization: Bearer <code>"
 ```
 
-- **It reads what you see.** The design, the results, the scheme's blocks and gains, the loop margins and the traces of the last run.
-- **It does what you do.** Chooses a part, changes a figure, switches the scheme, retunes a gain, runs a test or a sweep, exports the report and the C.
-- **You stay in control.** Every change shows on your page as it happens, with **Undo**, and is listed in the agent's activity.
+- **Reads the design.** The design, the results, the scheme's blocks and gains, the loop margins and the traces of the last run.
+- **Changes it.** Chooses a part, changes a figure, switches the scheme, retunes a gain, runs a test or a sweep, exports the report and the C.
+- **Shows every change.** Each change appears on your page as it happens, with **Undo**, and is listed in the agent's activity.
 
 Ask it to review the design, to tune the current loop for more phase margin, or to find the lowest-loss scheme. The server runs on your machine only. With no page at all, `motionsim agent` prints the guide for driving MotionSim from a terminal. See [docs/MCP.md](https://github.com/yannickYamo/MotionSim/blob/main/docs/MCP.md).
 
@@ -111,7 +113,7 @@ The live page takes the few figures you type from a datasheet. To have the PDF r
 uvx --from git+https://github.com/yannickYamo/MotionSim motionsim serve
 ```
 
-The datasheet is read by a language model you choose, with your own key, or by one you host. The project runs no server: your files go from your machine to your model and nowhere else.
+The datasheet is read by a language model you choose, with your own key, or by one you host. Your files are sent only to that model.
 
 From a terminal, with no datasheet and no key:
 

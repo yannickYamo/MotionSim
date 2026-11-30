@@ -60,11 +60,12 @@ SECONDS = 120  # the most a compilation or a replay may take
 
 # Kinds that close a loop inside the controller through a wire read at the instant before: the
 # field weakening reads the voltage the current regulator asked, which it then moves; the torque
-# learned over the turn moves that voltage too, which the observer reads into the speed it learns by. With no
+# learned over the turn moves that voltage too, which the observer reads into the speed it learns by; the
+# back-EMF observer reads that voltage into the angle the regulator then turns its voltage by. With no
 # motor in an open-loop replay to pull it back, that loop amplifies a difference in the last
 # bit (a sine from another library) until it shows; the double build is then anchored on the
 # run as the single one is, every block's own state still running free.
-INNER_LOOPS = ("voltage_feedback_fw", "periodic_compensation")
+INNER_LOOPS = ("voltage_feedback_fw", "periodic_compensation", "observer_emf_pll")
 
 
 def closes_inner_loop(scheme: Scheme) -> bool:
