@@ -27,17 +27,38 @@ export function twoParts() {
   };
 }
 
-/** The page has nothing on its way: no answer awaited, no figure marked as waiting for one. */
-export const settled = (page, timeout = 240000) =>
-  page.waitForFunction(
-    () =>
-      !document.body.dataset.busy &&
-      !document.body.hasAttribute("data-stale") &&
-      !document.querySelector(".waiting, .readout[aria-busy='true']") &&
-      !document.querySelector("#readouts")?.textContent?.includes("Starting the engine"),
-    null,
-    { timeout },
+/** What a page that has not settled is still waiting on, in a few words. */
+export const waitingOn = (page) =>
+  page.evaluate(() =>
+    [
+      document.body.dataset.busy && `busy: ${document.body.dataset.busy}`,
+      document.body.hasAttribute("data-stale") && "marked stale",
+      ...[...document.querySelectorAll(".waiting, .readout[aria-busy='true']")].map(
+        (el) => `"${el.textContent.replace(/\s+/g, " ").trim().slice(0, 60)}"`,
+      ),
+      document.querySelector("#readouts")?.textContent?.includes("Starting the engine") && "the engine starting",
+      [...document.querySelectorAll("#compare-table td")].some((c) => c.textContent === "…") && "a comparison cell",
+    ]
+      .filter(Boolean)
+      .join(", "),
   );
+
+/** The page has nothing on its way: no answer awaited, no figure marked as waiting for one.
+ *  A page that does not settle in time fails with what it is still waiting on. */
+export const settled = (page, timeout = 240000) =>
+  page
+    .waitForFunction(
+      () =>
+        !document.body.dataset.busy &&
+        !document.body.hasAttribute("data-stale") &&
+        !document.querySelector(".waiting, .readout[aria-busy='true']") &&
+        !document.querySelector("#readouts")?.textContent?.includes("Starting the engine"),
+      null,
+      { timeout },
+    )
+    .catch(async (e) => {
+      throw new Error(`${e.message.split("\n")[0]} waiting on ${await waitingOn(page).catch(() => "?")}`);
+    });
 
 /** Open the page as on a first visit, and wait for its engine. */
 export async function fresh(browser, url, viewport = { width: 1280, height: 900 }) {
@@ -71,6 +92,14 @@ export async function walkToResults(page) {
 }
 
 /** Everything the results say, as text: the figures, the table and the open tab. */
+/** Where two texts of the page part, as a few words of each, for a failure to name. */
+export function parting(a, b) {
+  let k = 0;
+  while (k < a.length && a[k] === b[k]) k++;
+  const at = Math.max(0, k - 40);
+  return `"${a.slice(at, k + 80)}" became "${b.slice(at, k + 80)}"`;
+}
+
 export const shown = (page) =>
   page.evaluate(() =>
     ["#readouts", "#compare-table", "#tab-body"]

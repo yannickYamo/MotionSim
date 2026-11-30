@@ -265,6 +265,10 @@ def _version(cc: str) -> str:
     return (done.stdout.splitlines() or [cc])[0].strip()
 
 
+# The first four bytes of a Mach-O object, 64- and 32-bit, in either byte order.
+MACH_O = {b"\xcf\xfa\xed\xfe", b"\xfe\xed\xfa\xcf", b"\xce\xfa\xed\xfe", b"\xfe\xed\xfa\xce"}
+
+
 def _defined(nm_tool: str, objects: list[Path], root: Path, left: float) -> list[str]:
     """The law's functions a port object defines, by its symbol table."""
     if not objects or shutil.which(nm_tool) is None or left <= 0:
@@ -274,6 +278,9 @@ def _defined(nm_tool: str, objects: list[Path], root: Path, left: float) -> list
         cwd=root, capture_output=True, text=True, timeout=min(30, left), env=_environment(),
     )  # fmt: skip
     found = {line.split()[-1] for line in done.stdout.splitlines() if len(line.split()) >= 3}
+    # A Mach-O object (Apple's toolchain) names a C function with an underscore before it.
+    if any(o.read_bytes()[:4] in MACH_O for o in objects):
+        found |= {name[1:] for name in found if name.startswith("_")}
     return [name for name in LAW if name in found]
 
 

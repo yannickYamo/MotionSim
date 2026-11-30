@@ -14,6 +14,7 @@ import json
 import os
 import re
 import stat
+import sys
 import threading
 import urllib.error
 import urllib.request
@@ -397,3 +398,16 @@ def test_validation_counts_each_group_of_tests_as_its_functions() -> None:
             for p in (ROOT / "tests").glob(f"test_{group}_*.py")
         )
         assert int(said[1]) == functions, group
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="the stand-in symbol reader is a shell script")
+@pytest.mark.parametrize(("magic", "found"), [(b"\xcf\xfa\xed\xfe", ["motionsim_ctrl_step"]), (b"\x7fELF", [])])
+def test_a_mach_o_object_s_names_are_read_without_their_underscore(tmp_path, magic, found) -> None:
+    # Apple's toolchain names the C function motionsim_ctrl_step _motionsim_ctrl_step; an ELF
+    # object with that name defines another function.
+    obj = tmp_path / "port.o"
+    obj.write_bytes(magic + b"\0" * 60)
+    nm = tmp_path / "nm"
+    nm.write_text("#!/bin/sh\necho '0000000000000000 T _motionsim_ctrl_step'\n")
+    nm.chmod(0o755)
+    assert firmware._defined(str(nm), [obj], tmp_path, 10.0) == found

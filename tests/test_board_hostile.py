@@ -237,7 +237,10 @@ HOSTILE = {
 # and a read of half a second took eight on the clock.
 CHILD = f"""
 import resource, sys, time
-resource.setrlimit(resource.RLIMIT_AS, ({MEMORY}, {MEMORY}))
+# macOS refuses a limit on address space: there the peak resident memory is held to it after.
+held = sys.platform != "darwin"
+if held:
+    resource.setrlimit(resource.RLIMIT_AS, ({MEMORY}, {MEMORY}))
 from motionsim import board
 from motionsim.errors import Refusal
 with open(sys.argv[1], "rb") as f:
@@ -249,6 +252,8 @@ try:
 except Refusal as refusal:
     said = "refused: " + refusal.reason
 except MemoryError:
+    said = "out of memory"
+if not held and resource.getrusage(resource.RUSAGE_SELF).ru_maxrss > {MEMORY}:  # bytes on macOS
     said = "out of memory"
 print(f"{{time.process_time() - start:.3f}}|{{said}}")
 """

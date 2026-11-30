@@ -32,7 +32,7 @@
 // Run against `motionsim serve` or the built page served as files:
 //   node scripts/race.mjs [url]
 import { chromium } from "playwright";
-import { fresh, kept, settled, shown, toStep, twoParts, walkToResults } from "./lib.mjs";
+import { fresh, kept, parting, settled, shown, toStep, twoParts, walkToResults } from "./lib.mjs";
 
 const url = process.argv[2] ?? "http://127.0.0.1:4310/";
 const { low, high } = twoParts();
@@ -238,7 +238,11 @@ async function failThenStale(parts) {
   await page.reload();
   await page.waitForSelector("#panel h2");
   await settled(page);
-  hold((await shown(page)) === after, `${how}: and it is what a reload shows`);
+  const reloaded = await shown(page);
+  hold(
+    reloaded === after,
+    `${how}: and it is what a reload shows${reloaded === after ? "" : `: ${parting(after, reloaded)}`}`,
+  );
   await page.close();
 }
 

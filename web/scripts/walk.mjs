@@ -8,7 +8,7 @@ import { readFileSync, writeFileSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { failures, keepShotsIn, measure, visited } from "./checks.mjs";
-import { KEYS } from "./lib.mjs";
+import { KEYS, waitingOn } from "./lib.mjs";
 if (process.env.SHOTS) keepShotsIn(process.env.SHOTS);
 
 const url = process.argv[2] ?? "http://127.0.0.1:4310/";
@@ -98,21 +98,6 @@ const shown = (page) =>
         return [s, (el?.textContent ?? "").replace(/\s+/g, " ").trim()];
       }),
     ),
-  );
-/** What a page that has not settled is still waiting on, in a few words. */
-const waitingOn = (page) =>
-  page.evaluate(() =>
-    [
-      document.body.dataset.busy && `busy: ${document.body.dataset.busy}`,
-      document.body.hasAttribute("data-stale") && "marked stale",
-      ...[...document.querySelectorAll(".waiting, .readout[aria-busy='true']")].map(
-        (el) => `"${el.textContent.replace(/\s+/g, " ").trim().slice(0, 60)}"`,
-      ),
-      document.querySelector("#readouts")?.textContent?.includes("Starting the engine") && "the engine starting",
-      [...document.querySelectorAll("#compare-table td")].some((c) => c.textContent === "…") && "a comparison cell",
-    ]
-      .filter(Boolean)
-      .join(", "),
   );
 const settle = (page) =>
   page

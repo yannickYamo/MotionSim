@@ -9,6 +9,7 @@ from collections import deque
 
 import numpy as np
 
+from motionsim.control import cx
 from motionsim.control.blocks import Block, Param, Port, register
 from motionsim.engine.modulation import Pwm, _zero_sequence
 
@@ -508,7 +509,7 @@ class Modulator(Block):
         a = alpha / half
         b = (-0.5 * alpha + 0.5 * SQRT3 * beta) / half
         c = (-0.5 * alpha - 0.5 * SQRT3 * beta) / half
-        m = math.hypot(alpha, beta) / half
+        m = cx.size(alpha, beta) / half
         pwm = self._pwm
         clamped = 0.0
         if clamp > 0.0 or (self._min_loss and m >= self.p["threshold"]):
