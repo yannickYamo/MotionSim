@@ -92,6 +92,10 @@ export function clearEverything(): void {
   ui.setupNote = null;
   // The control lab starts again too: its scheme, edits and test are of what was cleared.
   carry.clear();
+  // Cleared is new: the page asks the application again, as a first visit does, with no reload.
+  ui.firstRun = true;
+  ui.firstPick = "";
+  ui.yourPart = false;
   applyState(initial(app.setup));
   say("Everything entered was cleared: step 1 is open.");
   $("#panel").querySelector<HTMLElement>("h2")?.focus();

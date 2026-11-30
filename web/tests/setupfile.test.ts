@@ -198,11 +198,14 @@ describe("a setup file", () => {
 
 describe("Reset", () => {
   it("clears everything entered in place, with step 1 open, and does not reload the page", () => {
+    Object.assign(ui, { firstRun: false, firstPick: "example-mosfet", yourPart: true });
     startOver();
     clearEverything(); // what Clear everything does
     expect(reloads).toBe(0);
     expect(app.state).toEqual(initial(app.setup));
     expect(document.body.dataset.at).toBe("0");
+    // Cleared is new: the application is asked again, as on a first visit, with no reload.
+    expect(ui).toMatchObject({ firstRun: true, firstPick: "", yourPart: false });
   });
   it("asks in the page's own dialog, with Keep on the keyboard, and kept changes nothing", () => {
     const confirm = vi.fn(() => true);

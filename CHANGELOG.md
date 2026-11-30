@@ -31,6 +31,11 @@ second number may change a figure or a file format, and says so here.
 
 ### Changed
 
+- The results give the open tab's graph more height on a laptop: the verdict's state and its design actions are one row, with what it rests on under them, the first finding is said once, and the foot is one row in a narrow pane. The stage is never narrower on a wider screen.
+- A temperature chart's scale fits its swing, in the tab and full screen. Speed is drawn in one ink on every chart. Load margin shows its change from A as loss and Tj max do.
+- A menu never covers its button or the top bar. The scope's remove buttons hold their rows.
+- On a phone, a finding's way to its fix goes under its sentence, and the line in the step's foot keeps a readable width. Closing the dialog that adds a device while a file is still being added no longer leaves its waiting line behind.
+- An example's verdict stays an example until the motor and the load are both yours; confirming the load alone no longer draws it as a pass. Clearing everything asks the application again, with no reload.
 - One vocabulary for a verdict wherever a person reads it: the design report, its table and the design command now say what the page says ("Passes", "Passes · 2 design actions · 1 note", "Undecided on this data", "Ruled out"), with design actions counted apart from notes on the data. The `outcome` and `level` an answer carries for a program, and the exit statuses, are unchanged.
 - Gate drive and layout on the page has a box for the gate's level when off: below nought it holds the gate off against the other switch's edge, which is what the gate's design action asks for.
 - The control lab's start test takes the speed the shaft already turns at as the start begins (`from_rpm`, below nought the other way): a fan in a draught, a wheel rolling, a spindle running down. A shaft turning against the start is given the time to stop, within what a run may last.

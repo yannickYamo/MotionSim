@@ -95,6 +95,11 @@ describe("what-if against A", () => {
     const better = deltaOf("margin", pin.a!.figures.margin + 3)!;
     expect(better.tone).toBe("better");
     expect(deltaOf("tj", pin.a!.figures.tj)!.tone).toBe("same");
+    // The third key figure too: a part that carries more of the usual load is the better one.
+    pin.a!.figures.load = 3;
+    expect(deltaOf("load", 3.5)).toMatchObject({ text: "▲ 0.50 ×", tone: "better" });
+    pin.a!.figures.load = null;
+    expect(deltaOf("load", 3.5)).toBeNull();
   });
   it("shows no delta, and no list of moves, while nothing has changed since A", () => {
     withResult();

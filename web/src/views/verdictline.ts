@@ -59,12 +59,13 @@ function assumedSaid(): VerdictPart[] {
   return what ? [{ text: `on an assumed ${what}`, tone: "ink-2" }] : [];
 }
 
-/** Nothing of this verdict is the user's yet: a made-up part on a drive the page assumed. It is
- *  an example's verdict, and is said to be one until the part or any of the drive is theirs.
- *  A design ruled out is never softened: it leads in its own word. */
+/** This verdict is not yet of the user's design: a made-up part on a drive of which the motor,
+ *  the load or both are still the page's. It is an example's verdict, and is said to be one
+ *  until the part is theirs or the whole drive is: confirming the load alone does not make a
+ *  pass on an assumed motor theirs. A design ruled out is never softened: it leads in its own word. */
 export function isExample(c: Candidate): boolean {
   const part = app.setup.devices.find((d) => d.id === c.id);
-  return !!part?.example && assumedPart(app.state) === "drive" && wordsOf(c).state !== "ruled-out";
+  return !!part?.example && assumedPart(app.state) !== null && wordsOf(c).state !== "ruled-out";
 }
 
 /** The verdict as it is said everywhere a part's verdict is said in words: the headline, the
@@ -116,16 +117,24 @@ function firstLine(c: Candidate): string {
     `</p>`;
   // The way to a finding is offered only where the finding opens: one said whole in its line does not.
   const opens = (x: Check, fold: string) => (splitFinding(sentence(x.message))[1] || x.field ? fold : undefined);
-  const said = (x: Check) => {
+  // A finding that opens is named here and said whole where it opens, so it is said once; one
+  // with nothing more to open is said here in its one sentence.
+  const said = (x: Check, fold?: string) => {
     const [first] = splitFinding(sentence(x.message));
-    return `<b>${escape(sentence(x.topic))}</b> ${escape(first)}`;
+    return `<b>${escape(sentence(x.topic))}</b>${fold ? "" : ` ${escape(first)}`}`;
   };
   if (v.why) return line("fail", "circle-x", `<b>Over the motion</b> ${escape(sentence(v.why))}`);
   const failed = c.checks.findIndex((x) => x.level === "fail");
-  if (failed >= 0) return line("fail", "circle-x", said(c.checks[failed]), opens(c.checks[failed], `fails-${c.id}-0`));
+  if (failed >= 0) {
+    const fold = opens(c.checks[failed], `fails-${c.id}-0`);
+    return line("fail", "circle-x", said(c.checks[failed], fold), fold);
+  }
   if (c.level === "fail" && c.problem) return line("fail", "circle-x", escape(sentence(c.problem)));
   const actions = c.checks.filter((x) => x.level !== "fail" && isAction(x));
-  if (actions.length) return line("caution", "alert-triangle", said(actions[0]), opens(actions[0], `acts-${c.id}-0`));
+  if (actions.length) {
+    const fold = opens(actions[0], `acts-${c.id}-0`);
+    return line("caution", "alert-triangle", said(actions[0], fold), fold);
+  }
   if (v.motion === "unworked")
     return line("quiet", "info-circle", "The motion was not worked out: this verdict is of the design point alone.");
   const [asked] = motionCautions(c);

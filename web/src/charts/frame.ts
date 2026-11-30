@@ -180,8 +180,8 @@ export function ratingLine(box: Box, sy: Scale, limit: number): string {
  *  still on every redraw after. `of` says what the line is of where its path alone does not
  *  (the same line drawn at another width is not a new one). */
 const drawnLast = new Map<string, string>();
-export function hotSeries(chart: string, d: string, of = d): string {
+export function hotSeries(chart: string, d: string, of = d, tone: "hot" | "speed" = "hot"): string {
   const fresh = drawnLast.get(chart) !== of;
   drawnLast.set(chart, of);
-  return `<path class="series hot${fresh ? " is-new" : ""}" d="${d}"/>`;
+  return `<path class="series ${tone} lead${fresh ? " is-new" : ""}" d="${d}"/>`;
 }

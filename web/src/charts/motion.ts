@@ -189,12 +189,18 @@ function temperatureLegend(sink: string): string {
   return `<ul class="legend inline">${items.join("")}</ul>`;
 }
 
-/** The scale of a temperature chart: whole tens that hold every temperature with a little
- *  room, twenty degrees of them at least. None where there is no temperature to hold. */
-function temperatureRange(temps: number[]): { lo: number; hi: number } | null {
+/** The scale of a temperature chart: round values that hold every temperature with a little
+ *  room, in steps the swing asks for (2 K under a swing of 4 K, 5 K under 10 K, else tens), so
+ *  that a small swing is not a flat line on a wide scale. None where there is nothing to hold. */
+export function temperatureRange(temps: number[]): { lo: number; hi: number } | null {
   if (!temps.length) return null;
-  const lo = Math.floor((Math.min(...temps) - 2) / 10) * 10;
-  const hi = Math.max(Math.ceil((Math.max(...temps) + 4) / 10) * 10, lo + 20);
+  const least = Math.min(...temps);
+  const most = Math.max(...temps);
+  const swing = most - least;
+  const step = swing <= 4 ? 2 : swing <= 10 ? 5 : 10;
+  const room = step / 5;
+  const lo = Math.floor((least - room) / step) * step;
+  const hi = Math.max(Math.ceil((most + 2 * room) / step) * step, lo + 2 * step);
   return { lo, hi };
 }
 

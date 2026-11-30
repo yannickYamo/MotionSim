@@ -125,10 +125,16 @@ export async function measure(page, name) {
       const held = cell?.parentElement?.firstElementChild;
       if (strip && held && held !== cell && getComputedStyle(held).position === "sticky")
         from = Math.max(from, held.getBoundingClientRect().right);
+      // A line cut off by a clamp is not on screen: lines below the box that clips them are
+      // not on top of anything.
+      let clip = null;
+      for (let a = el; a && a !== document.body && !clip; a = a.parentElement)
+        if (getComputedStyle(a).overflowY === "hidden") clip = a.getBoundingClientRect();
       for (const r of range.getClientRects())
         if (
           r.width > 1 &&
           r.height > 1 &&
+          !(clip && r.top >= clip.bottom - 1) &&
           !(strip && Math.min(r.right, strip.right) - Math.max(r.left, from) < 0.5 * r.width)
         )
           boxes.push({

@@ -37,6 +37,7 @@ export function firstApp(el: HTMLElement): void {
   if (!made) return;
   ui.firstPick = made;
   draw.panel();
+  draw.stage();
   at<HTMLElement>("#panel h2")?.focus({ preventScroll: true });
 }
 
@@ -44,6 +45,7 @@ export function firstApp(el: HTMLElement): void {
 export function firstPickBack(): void {
   ui.firstPick = "";
   draw.panel();
+  draw.stage();
   at<HTMLElement>("#panel h2")?.focus({ preventScroll: true });
 }
 

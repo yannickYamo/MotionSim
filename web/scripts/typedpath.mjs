@@ -50,7 +50,7 @@ await settled(page);
 
 // Paste across cells: a column copied from a spreadsheet, into the first box, fills the table
 // down from it, one figure a box. Then the page is opened afresh for the typed path.
-await page.locator("[data-your-part]").click();
+await page.locator("[data-first-own]").click();
 await page.locator(".quick [data-typed]").first().focus();
 await page.evaluate(
   (column) => {
@@ -76,7 +76,7 @@ await settled(page);
 let presses = 0;
 let keys = 0;
 const t0 = Date.now();
-await page.locator("[data-your-part]").click();
+await page.locator("[data-first-own]").click();
 presses++;
 // One press into the first box; from there the keyboard alone.
 await page.locator(".quick [data-typed]").first().click();

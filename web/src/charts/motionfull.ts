@@ -13,7 +13,7 @@ import { dense, stretch } from "./dense";
 import { flagMarkup } from "./flag";
 import type { Box } from "./frame";
 import { frame, ratingLine } from "./frame";
-import { currentMark, minutesSaid, phaseBands, temperatureMarks, timeTicks } from "./motion";
+import { currentMark, minutesSaid, phaseBands, temperatureMarks, temperatureRange, timeTicks } from "./motion";
 import { figures, scale, ticks } from "./scale";
 
 export type MotionWhich = "tj" | "rpm" | "torque" | "i_peak";
@@ -66,10 +66,9 @@ export function motionSvg(c: Cycle, which: MotionWhich, v: Span, w: number, h: n
   const box = boxOf(w, h);
   const inside = c.time.map((t, k) => (t >= v.t0 && t <= v.t1 ? k : -1)).filter((k) => k >= 0);
   const seen = chart.series.flatMap(([key]) => figures(inside.map((k) => seriesOf(c, key)[k])));
-  const yt =
-    which === "tj"
-      ? ticks(Math.floor(Math.min(...seen, 20) / 10) * 10, Math.ceil(Math.max(...seen, 30) / 10) * 10, 5)
-      : scale(seen.length ? seen : [0, 1]);
+  // The junction's scale is the one the tab's own chart has: fitted to the swing in view.
+  const heat = temperatureRange(seen) ?? { lo: 20, hi: 30 };
+  const yt = which === "tj" ? ticks(heat.lo, heat.hi, 5) : scale(seen.length ? seen : [0, 1]);
   const lo = yt[0],
     hi = yt[yt.length - 1];
   const sx = (t: number) => box.x + ((t - v.t0) / (v.t1 - v.t0 || 1)) * box.w;
