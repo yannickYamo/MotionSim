@@ -205,6 +205,10 @@ function thePart(): string {
 export function resultsLoadLine(cycle: Cycle | null): string {
   const { state } = app;
   if (state.mission) return "";
+  // On its way, as after a reload: said so, so the line does not appear unannounced.
+  const now = proposalNow();
+  if (now && now.answer === null)
+    return waiting(`Finding how much of this ${labelOf()} load the part carries.`, now.at);
   const p = proposalFor(applicationNow());
   if (!p) return "";
   if (isProposed()) {

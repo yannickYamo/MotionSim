@@ -72,9 +72,9 @@ int main(int argc, char **argv) {
     motionsim_ctrl_out out;
     motionsim_ctrl_settled st;
     double max_abs[N_WIRES], largest[N_WIRES];
-    long worst_at[N_WIRES], samples = 0, k;
+    long worst_at[N_WIRES], samples = 0, k, first_at = -1;
     char line[4096];
-    int warm = -1, w, passed = 1, worst = 0;
+    int warm = -1, w, passed = 1, worst = 0, first = 0;
     double worst_rel = -1.0;
     FILE *f = fopen(path, "r");
     if (!f) return refused("the data file cannot be opened");
@@ -125,6 +125,11 @@ int main(int argc, char **argv) {
             if (isnan(want) && isnan(got[w])) continue;
             gap = WIRE_ANGLE[w] ? turned(got[w] - want) : got[w] - want;
             gap = isnan(gap) ? HUGE_VAL : fabs(gap);
+            /* Where the two first part past the tolerance: what the step after it inherits is no cause. */
+            if (first_at < 0 && gap > tolerance * (WIRE_SCALE[w] > largest[w] ? WIRE_SCALE[w] : largest[w])) {
+                first_at = k;
+                first = w;
+            }
             if (gap > max_abs[w]) {
                 max_abs[w] = gap;
                 worst_at[w] = k;
@@ -149,7 +154,8 @@ int main(int argc, char **argv) {
                "\"passed\": %s}",
                w ? "," : "", WIRE_NAMES[w], max_abs[w], scale, rel, worst_at[w], ok ? "true" : "false");
     }
-    printf("],\n \"worst\": {\"wire\": \"%s\", \"max_rel\": %.6g}, \"passed\": %s}\n", WIRE_NAMES[worst], worst_rel,
-           passed ? "true" : "false");
+    printf("],\n \"worst\": {\"wire\": \"%s\", \"max_rel\": %.6g}, \"first\": {\"wire\": \"%s\", \"at\": %ld}, "
+           "\"passed\": %s}\n",
+           WIRE_NAMES[worst], worst_rel, first_at < 0 ? "" : WIRE_NAMES[first], first_at, passed ? "true" : "false");
     return passed ? 0 : 1;
 }

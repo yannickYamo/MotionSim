@@ -255,6 +255,24 @@ describe("the results", () => {
       );
   });
 
+  it("say the duty is being found while it is on its way, as after a reload, never leaving it out unsaid", async () => {
+    await loadResults();
+    let give!: (p: LoadProposal) => void;
+    mock.loadProposal.mockReturnValue(new Promise<LoadProposal>((ok) => (give = ok)));
+    Object.assign(app.state, { devices: ["example", "example-mosfet"], step: RESULTS, tab: "proposal" });
+    res.cycle = cycle;
+    const asked = propose("joint", applyPreset);
+    renderPanel();
+    const load = () => document.querySelector(".results-load")?.textContent?.replace(/\s+/g, " ") ?? "";
+    expect(document.querySelector(".results-load .waiting")).not.toBeNull();
+    expect(load()).toContain("Finding how much of this robot joint load the part carries");
+    give(proposal);
+    await asked;
+    renderPanel();
+    expect(document.querySelector(".results-load .waiting")).toBeNull();
+    expect(load()).toContain("Assumed duty: the usual robot joint load.");
+  });
+
   it("set a load of the user's own against the proposal", async () => {
     await loadResults();
     await propose("joint", applyPreset);

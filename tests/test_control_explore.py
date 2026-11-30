@@ -13,6 +13,7 @@ import time
 
 import pytest
 from test_control_bench import posted, started, workspace
+from test_control_run import _traced
 
 from motionsim.service import control
 from motionsim.service.control.sweep import _read
@@ -404,7 +405,8 @@ def test_every_exploration_of_the_library_has_its_headline_here() -> None:
 @pytest.mark.parametrize("exploration", list(HEADLINES))
 def test_an_exploration_runs_in_its_budget_and_its_headline_moves_the_way_physics_says(ws, exploration, key) -> None:
     answer, seconds = swept(ws, key, exploration)
-    assert seconds < BUDGET
+    # A coverage run traces every line and is no measure of the time; the answer is held either way.
+    assert _traced() or seconds < BUDGET, f"{seconds:.1f} s"
     assert answer["exploration"] == exploration and len(answer["variants"]) >= 2
     refused = [v["refused"] for v in answer["variants"] if v["refused"] is not None]
     assert not refused, refused
