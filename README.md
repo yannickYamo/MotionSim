@@ -2,9 +2,7 @@
 
 [![ci](https://github.com/yannickYamo/MotionSim/actions/workflows/ci.yml/badge.svg)](https://github.com/yannickYamo/MotionSim/actions/workflows/ci.yml)
 
-MotionSim is an open-source simulator for motor drives. Start from what you are building: a robot joint, a drone, an electric car, a washing machine. It proposes the drive such products use (the supply, the switch, the motor and the control), then tells you what the part loses, how hot it runs and whether it holds. You can swap in your own part from any semiconductor manufacturer at any step. One physical model covers the whole drive: the switching edges, the losses and the junction temperature, the mains front end, the motor, and the control loop down to its C code.
-
-MotionSim is for engineers who design motor drives, in robots, drones, appliances and electric vehicles, and who need to pick the power transistor, the motor and the control before building hardware. It is the tool to size the whole drive in one model, from the switch's losses and temperature to the control code that runs on the microcontroller. Unlike a manufacturer's loss calculator, it compares parts from every manufacturer on your own duty, and unlike a circuit simulator, it builds each part's model from its datasheet and shows the page behind every figure.
+MotionSim is for engineers who design motor drives, from robot joints and drones to appliances and electric cars, and who need to choose the power transistor, the motor and the control before building hardware. It is the open-source tool to design the whole drive in one model, from what the switch loses and how hot it runs to the control code for the microcontroller. Unlike a manufacturer's calculator, it compares parts from every manufacturer on your own application, and unlike a circuit simulator, it builds each model from the datasheet and shows where every figure comes from.
 
 [Try it in your browser](https://yannickyamo.github.io/MotionSim/). It runs entirely in the page, with no install and no account.
 
