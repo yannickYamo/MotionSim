@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import math
 
+from motionsim.control import cx
 from motionsim.control.blocks import Block, Param, Port, register
 from motionsim.control.references import least_loss
 from motionsim.motor import pmsm
@@ -741,10 +742,10 @@ class CurrentReference(Block):
             # solver is only asked where the voltage would not fit.
             i_q = min(max(torque / c.kt, -limit), limit)
             w = c.pole_pairs * omega_m
-            if math.hypot(w * c.lq * i_q, c.rs * i_q + w * c.psi) <= v_max:
+            if cx.size(w * c.lq * i_q, c.rs * i_q + w * c.psi) <= v_max:
                 return 0.0, i_q, float(abs(torque / c.kt) > limit)
         i_d, i_q = self._asked(torque, omega_m, v_max)
-        size = math.hypot(i_d, i_q)
+        size = cx.size(i_d, i_q)
         if size > limit:
             # Shortened to the limit along its own direction.
             return i_d * limit / size, i_q * limit / size, 1.0
@@ -918,7 +919,7 @@ class CurrentPi(Block):
         v_d = p["kp_d"] * e_d + self._sum_d + ff_d
         v_q = p["kp_q"] * e_q + self._sum_q + ff_q
         most = self._reach * v_dc
-        size = math.hypot(v_d, v_q)
+        size = cx.size(v_d, v_q)
         parts = (p["kp_d"] * e_d, p["kp_q"] * e_q, self._sum_d, self._sum_q, ff_d, ff_q)
         last, self._last = self._last, (i_d, i_q)
         if size <= most:

@@ -31,3 +31,9 @@ def test_the_quotient_is_the_complex_quotient(a: complex, b: complex) -> None:
 
 def test_a_quotient_by_nought_is_nought_as_in_the_exported_c() -> None:
     assert cx.div(complex(3.0, -4.0), 0j) == 0j
+
+
+@given(part, part)
+def test_a_length_is_the_system_s_hypot_and_the_true_length(x: float, y: float) -> None:
+    assert cx.size(x, y) == abs(complex(x, y))
+    assert math.isclose(cx.size(x, y), math.hypot(x, y), rel_tol=1e-15, abs_tol=1e-300)

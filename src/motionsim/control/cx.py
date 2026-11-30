@@ -10,6 +10,10 @@ on every machine, as the exported C rounds it: the same arithmetic as `ms_cx_mul
 
 A product by a real number needs nothing of this: its other half is an exact nought, so a fused
 and an unfused multiply-add round it the same.
+
+The length of a vector is the same kind of thing: `math.hypot` is CPython's own algorithm, the C
+calls the system's `hypot`, and the two can part in the last bit (Apple's does); `size` calls the
+system's, as the C does.
 """
 
 from __future__ import annotations
@@ -18,6 +22,11 @@ from __future__ import annotations
 def mul(a: complex, b: complex) -> complex:
     """a·b, as `ms_cx_mul`."""
     return complex(a.real * b.real - a.imag * b.imag, a.real * b.imag + a.imag * b.real)
+
+
+def size(x: float, y: float) -> float:
+    """The length of (x, y) by the system's `hypot`, as `MS_HYPOT` and `ms_cx_abs` take it."""
+    return abs(complex(x, y))
 
 
 def div(a: complex, b: complex) -> complex:
