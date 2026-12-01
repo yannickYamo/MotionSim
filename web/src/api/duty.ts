@@ -28,6 +28,8 @@ export interface PresetDuty {
   start: string;
   /** How much such a product runs in a year, in runs of the duty or in hours. */
   usage: { per_year: number; unit: "runs" | "hours"; said: string };
+  /** F, the link capacitance such a product's drive carries, where the application says it. */
+  c_link?: number;
   /** Each figure of the application and why it is that. */
   why: string[];
   duration: number;

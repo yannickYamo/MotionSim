@@ -6582,3 +6582,20 @@ body[data-at="4"] #readouts {
 #panel .verdict-head .verdict-line {
   margin-bottom: var(--s2);
 }
+
+/* A command to copy: read-only in its box, its press beside it. */
+.copyable {
+  display: flex;
+  gap: var(--s2);
+  margin: var(--s2) 0;
+}
+.copyable input {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0 var(--s3);
+  font: 400 12.5px var(--mono);
+}
+.copyable button {
+  flex: none;
+  gap: var(--s2);
+}

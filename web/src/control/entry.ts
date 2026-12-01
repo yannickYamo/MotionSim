@@ -47,6 +47,8 @@ const held = {
   /** The Resets and setups opened when the scheme was asked for: one since, and it is of
    *  a design that is gone. */
   epoch: carry.epoch(),
+  /** What the copy of the start command came to, said before the way by Docker. */
+  copied: "",
 };
 
 /** What is held of a design cleared or replaced since is let go: no scheme of it is named. */
@@ -96,13 +98,43 @@ const recommended = (p: Presets): string => p.schemes.find((s) => s.id === p.cho
 /** The scheme the lab was left on for this design, where it has been opened on it. */
 const schemeOpen = (): string | null => lab.now()?.openOn(held.key) ?? null;
 
-const HOSTED =
-  "The control lab runs on your own machine: start MotionSim there with <code>motionsim serve</code>, " +
-  "or with <code>docker compose up</code>.";
+/** The one command that starts the same page on the user's computer, as the README gives it. */
+export const START = "uvx --from git+https://github.com/yannickYamo/MotionSim motionsim serve";
+
+/** Where the engine runs in the browser: what the lab does, that it runs on the user's
+ *  computer and why, and the one command that starts it there. */
+function hosted(): string {
+  return (
+    `<p class="quiet">Simulate this drive's control in time: the block diagram, how each loop responds, the ` +
+    `loss and Tj of the run, and C code for your microcontroller.</p>` +
+    `<p class="fact">${icon("cpu")}<span><span class="tag">runs on your computer</span> ` +
+    `It compiles and checks the C it writes, which a browser cannot do. One command starts the same page ` +
+    `there, with the lab:</span></p>` +
+    `<div class="copyable"><input id="lab-start" readonly value="${START}" aria-label="The command that ` +
+    `starts MotionSim on your computer" spellcheck="false"/>` +
+    `<button type="button" class="ghost" data-lab-copy>${icon("copy")}Copy</button></div>` +
+    `<p class="quiet small" id="lab-start-said" role="status">${held.copied}` +
+    `Or, in a clone of the repository, <code>docker compose up</code>.</p>`
+  );
+}
+
+/** The command copied, and said so where it stands; where the browser refuses, the box is
+ *  selected for the user to copy. */
+export async function copyStart(): Promise<void> {
+  try {
+    await navigator.clipboard.writeText(START);
+    held.copied = "Copied: paste it in a terminal. ";
+  } catch {
+    document.querySelector<HTMLInputElement>("#lab-start")?.select();
+    held.copied = "Selected: copy it with your keyboard. ";
+  }
+  const said = document.querySelector("#lab-start-said");
+  if (said) said.innerHTML = `${held.copied}Or, in a clone of the repository, <code>docker compose up</code>.`;
+}
 
 /** What the section says, for the state the engine and the design are in. */
 export function entryWords(): string {
-  if (api.mode() !== "server") return `<p class="quiet">${HOSTED}</p>`;
+  if (api.mode() !== "server") return hosted();
   if (held.refused) {
     const fix = held.refused.fix ? ` ${escape(sentence(held.refused.fix))}.` : "";
     return `<p class="quiet">${icon("info-circle")} ${escape(sentence(held.refused.reason))}.${fix}</p>`;

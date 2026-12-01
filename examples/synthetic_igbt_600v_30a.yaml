@@ -19,17 +19,17 @@ switch:
       - {tj: 25, current: [0, 60], value: [0.90, 2.70]}
       - {tj: 150, current: [0, 60], value: [0.80, 3.50]}
   e_on:
-    v_ref: 300
-    source: {kind: synthetic, note: "20 uJ/A at 25 C, 30 uJ/A at 150 C"}
+    v_ref: 400
+    source: {kind: synthetic, note: "26.7 uJ/A at 25 C, 40 uJ/A at 150 C, at 400 V"}
+    curves:
+      - {tj: 25, current: [0, 60], value: [0, 1.6e-3]}
+      - {tj: 150, current: [0, 60], value: [0, 2.4e-3]}
+  e_off:
+    v_ref: 400
+    source: {kind: synthetic, note: "20 uJ/A at 25 C, 33.3 uJ/A at 150 C, at 400 V"}
     curves:
       - {tj: 25, current: [0, 60], value: [0, 1.2e-3]}
-      - {tj: 150, current: [0, 60], value: [0, 1.8e-3]}
-  e_off:
-    v_ref: 300
-    source: {kind: synthetic, note: "15 uJ/A at 25 C, 25 uJ/A at 150 C"}
-    curves:
-      - {tj: 25, current: [0, 60], value: [0, 0.9e-3]}
-      - {tj: 150, current: [0, 60], value: [0, 1.5e-3]}
+      - {tj: 150, current: [0, 60], value: [0, 2.0e-3]}
   thermal:
     source: {kind: synthetic}
     r: [0.2, 0.5, 0.6]
@@ -42,11 +42,11 @@ diode:
       - {tj: 25, current: [0, 60], value: [1.00, 2.50]}
       - {tj: 150, current: [0, 60], value: [0.85, 2.65]}
   e_rr:
-    v_ref: 300
-    source: {kind: synthetic, note: "5 uJ/A at 25 C, 12 uJ/A at 150 C"}
+    v_ref: 400
+    source: {kind: synthetic, note: "6.7 uJ/A at 25 C, 16 uJ/A at 150 C, at 400 V"}
     curves:
-      - {tj: 25, current: [0, 60], value: [0, 0.30e-3]}
-      - {tj: 150, current: [0, 60], value: [0, 0.72e-3]}
+      - {tj: 25, current: [0, 60], value: [0, 0.40e-3]}
+      - {tj: 150, current: [0, 60], value: [0, 0.96e-3]}
   thermal:
     source: {kind: synthetic}
     r: [0.4, 0.8, 1.0]

@@ -71,7 +71,7 @@ function station(s: (typeof STEPS)[number], k: number): string {
 
 /** What the control lab's panel says of where it stands, and what a press does from there. */
 const LAB_WORDS: Record<LabState, [string, string]> = {
-  local: ["Runs on your own machine", "runs on your own machine: start MotionSim there"],
+  local: ["Runs on your computer", "runs on your computer: pressed, it shows the one command that starts it"],
   "no-part": ["Needs a part first", "needs a part first: pressed, it leads to step 1"],
   waiting: ["Press to open", "pressed, it opens over the results, once the scheme for this design is chosen there"],
   choosing: ["Choosing…", "choosing a scheme for this design; pressed, it opens once one is chosen"],

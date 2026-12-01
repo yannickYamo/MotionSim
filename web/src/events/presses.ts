@@ -26,7 +26,7 @@ import { openLimitFull, openMotionFull, openPwmFull } from "../actions/fullscree
 import { app, draw, invalidate, picked, redrawAll, res, shownMadeUp, ui } from "../store";
 import { at, say } from "../views/html";
 import { toColumn } from "../views/oncolumn";
-import { openControl, fromRail } from "../control/entry";
+import { copyStart, openControl, fromRail } from "../control/entry";
 import { firstRunShown } from "../views/firstrun";
 import { choosePick, pickedId, taking, togglePick } from "./picker";
 import { openFinding, openLabPlan, toggleMoreRows, useThisLoad } from "./verdictpresses";
@@ -444,6 +444,7 @@ const PRESSES: [string, Press][] = [
   ["exampleChoose", choosePick],
   ["controlOpen", openControl],
   ["controlRail", fromRail],
+  ["labCopy", () => void copyStart()],
   ["step", toStep],
   ["tab", openTab],
   ["focus", setFocus],

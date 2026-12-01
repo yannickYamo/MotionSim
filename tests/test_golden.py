@@ -29,7 +29,7 @@ def figures(tmp_path) -> dict:
     ws = page.Workspace(tmp_path)
     sic_files(tmp_path)
     out: dict = {}
-    # The README's own example: one operating point of the made-up IGBT module.
+    # One operating point of the made-up IGBT module, below the voltage its energies were measured at.
     igbt = load_device(ROOT / "examples/synthetic_igbt_600v_30a.yaml")
     point = OperatingPoint(v_dc=300, i_rms=10, modulation_index=0.9, power_factor=0.85, f_sw=8000, t_sink=60)
     out["solve"] = page._result(solve(igbt, point), igbt.ratings.tj_max)

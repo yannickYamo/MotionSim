@@ -151,7 +151,7 @@ def motor_point(data: dict, workspace: Workspace) -> dict:
         ripple_pp=found.ripple_pp,
     )
     checks += guard.ripple_checks(found, op)
-    tripped = guard.trip_check(motor, rpm, op.v_dc, device.ratings.v_max)
+    tripped = guard.trip_check(motor, rpm, op.v_dc, device.ratings.v_max, device.ratings.i_nominal)
     few = guard.pulses_check(op.f_sw, found.stage.period, found.stage.stalled)
     checks += [c for c in (tripped, few) if c is not None]
     said = _checks(checks)

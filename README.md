@@ -116,23 +116,23 @@ The datasheet is read by a language model you choose, with your own key, or by o
 From a terminal, with no datasheet and no key:
 
 ```
-motionsim simulate example --vdc 300 --irms 10 --m 0.9 --pf 0.85 --fsw 8000 --tsink 60
+motionsim simulate example --vdc 400 --irms 10 --m 0.9 --pf 0.85 --fsw 8000 --tsink 60
 ```
 
 ```
 made-up 600 V IGBT (Si IGBT)
-  switch   conduction    4.602 W
-           turn-on       0.888 W
-           turn-off      0.708 W
-  diode    conduction    1.079 W
-           recovery      0.286 W
-  power-stage loss       45.37 W
-  efficiency             98.17 %
-  Tj switch  average      80.9 °C   peak   85.4 °C
-  Tj diode   average      76.9 °C   peak   79.1 °C
-  T case                  64.5 °C
-  margin to Tj max        45.3 °C
-  hottest junction        76.9 to 104.7 °C across the thermal assumptions
+  switch   conduction    4.606 W
+           turn-on       1.192 W
+           turn-off      0.952 W
+  diode    conduction    1.078 W
+           recovery      0.385 W
+  power-stage loss       49.27 W
+  efficiency             98.50 %
+  Tj switch  average      82.8 °C   peak   87.6 °C
+  Tj diode   average      78.3 °C   peak   80.6 °C
+  T case                  64.9 °C
+  margin to Tj max        41.2 °C
+  hottest junction        78.3 to 108.8 °C across the thermal assumptions
     - heating between chips computed for a generic module, construction not given: 0.21 K/W (0.00 to 0.68) from each other chip
   data support        interpolated
 ```
