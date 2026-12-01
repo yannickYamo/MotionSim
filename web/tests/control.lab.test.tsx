@@ -11,7 +11,8 @@ import { api } from "../src/api";
 import { cancelRun } from "../src/control/actions";
 import { KEY_SETTINGS, keysOf } from "../src/control/keysettings";
 import { control, Missing } from "../src/control/client";
-import { entryWords } from "../src/control/entry";
+import { START, copyStart, entryWords } from "../src/control/entry";
+import { readFileSync } from "node:fs";
 import { pitchOf } from "../src/control/explorewords";
 import { learnOff, learnOn, learnShown } from "../src/control/learncard";
 import { mount, unmount } from "../src/control/lab";
@@ -682,17 +683,32 @@ describe("a block's words", () => {
 });
 
 describe("where the engine runs in the browser", () => {
-  it("says in one sentence that the lab runs on your own machine, and how to start it", () => {
+  it("says what the lab does, that it runs on your computer and why, and the one command that starts it", () => {
     vi.spyOn(api, "mode").mockReturnValue("browser");
     const page = document.createElement("div");
     page.innerHTML = entryWords();
-    expect(page.querySelectorAll("p").length).toBe(1);
-    expect(page.querySelector("button")).toBeNull();
-    expect(page.textContent).toContain("The control lab runs on your own machine");
-    expect([...page.querySelectorAll("code")].map((c) => c.textContent)).toEqual([
-      "motionsim serve",
-      "docker compose up",
-    ]);
+    expect(page.querySelector("[data-control-open]")).toBeNull();
+    expect(page.querySelector(".tag")?.textContent).toBe("runs on your computer");
+    expect(page.textContent).toContain("C code for your microcontroller");
+    expect(page.querySelector<HTMLInputElement>("#lab-start")?.value).toBe(START);
+    expect(page.querySelector("[data-lab-copy]")).not.toBeNull();
+    expect([...page.querySelectorAll("p code")].map((c) => c.textContent)).toEqual(["docker compose up"]);
+  });
+  it("copies the command on its press and says so, or selects it where the browser refuses", async () => {
+    vi.spyOn(api, "mode").mockReturnValue("browser");
+    document.body.innerHTML = `<div>${entryWords()}</div>`;
+    const write = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal("navigator", { clipboard: { writeText: write } });
+    await copyStart();
+    expect(write).toHaveBeenCalledWith(START);
+    expect(document.querySelector("#lab-start-said")?.textContent).toContain("Copied");
+    vi.stubGlobal("navigator", { clipboard: { writeText: vi.fn().mockRejectedValue(new Error("no")) } });
+    await copyStart();
+    expect(document.querySelector("#lab-start-said")?.textContent).toContain("Selected");
+    vi.unstubAllGlobals();
+  });
+  it("gives the command the README gives", () => {
+    expect(readFileSync("../README.md", "utf8")).toContain(START);
   });
 });
 

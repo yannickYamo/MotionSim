@@ -148,8 +148,8 @@ def test_a_loss_left_out_for_want_of_its_charge_leaves_the_verdict_undecided(mis
         left_out = [c for c in candidate["checks"] if c["level"] == "undecided" and "left out" in c["message"]]
         assert all(c["field"] == missing for c in left_out)  # the box to fill
         levels[name] = (candidate["level"], len(left_out))
-    # With every figure given, what is left is the caution on the gate at the resistor chosen.
-    assert levels["whole"] == ("caution", 0), levels
+    # With every figure given nothing is left: the gate the tool chose is held off by a clamp.
+    assert levels["whole"] == ("ok", 0), levels
     assert levels["short"] == ("undecided", 1), levels
 
 

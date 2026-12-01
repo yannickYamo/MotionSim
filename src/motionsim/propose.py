@@ -200,7 +200,7 @@ def propose(
                 device, base, design.result, design.stage.i_peak, i_limit=limit, ripple_pp=design.ripple_pp
             )
             checks += guard.ripple_checks(design, base)
-            tripped = guard.trip_check(motor, rpm, base.v_dc, device.ratings.v_max)
+            tripped = guard.trip_check(motor, rpm, base.v_dc, device.ratings.v_max, device.ratings.i_nominal)
             if tripped is not None:
                 checks.append(tripped)
             few = guard.pulses_check(base.f_sw, design.stage.period, design.stage.stalled)

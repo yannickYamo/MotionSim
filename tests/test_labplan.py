@@ -176,8 +176,10 @@ def test_a_motions_braking_caution_asks_for_the_link_through_braking() -> None:
 
 def test_a_figure_the_user_gave_keeps_its_test_and_a_design_change_clears_its_own() -> None:
     ws = workspace()
-    open_ = asked("example-mosfet", ws)
-    given = {t["id"]: t for t in asked("example-mosfet", ws, t_dead=2e-7, v_drive_off=-4)["tests"]}
+    # Resistors typed by the user, the turn-off one large: no clamp is added to a drive of theirs.
+    drive = {"v_drive": 10, "rg_on": 5, "rg_off": 47}
+    open_ = asked("example-mosfet", ws, **drive)
+    given = {t["id"]: t for t in asked("example-mosfet", ws, **drive, t_dead=2e-7, v_drive_off=-4)["tests"]}
     # A dead time typed is still to be read on the board; a gate held off below nought passes its check.
     assert given["dead_time"]["rank"] == "confirms the rest"
     assert open_["most"] == "gate" and "gate" not in given

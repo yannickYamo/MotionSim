@@ -58,13 +58,15 @@ def told_kind(told: dict) -> str:
 
 @pytest.mark.parametrize("key", list(OPENS_ON))
 def test_each_made_up_part_gives_an_answer_on_its_own_application(key, tmp_path, capsys) -> None:
-    """A part that failed on the application it opens on would teach nothing but distrust."""
+    """A part that failed on the application it opens on would teach nothing but distrust, and one
+    with a caution would show a design to put right where the tool chose every figure."""
     file = tmp_path / "design.yaml"
     file.write_text(yaml.safe_dump(starting_setup(key, Workspace(tmp_path / "ws"))), encoding="utf-8")
     capsys.readouterr()
     assert cli.main(["design", "run", str(file), "--json"]) == 0
     out = json.loads(capsys.readouterr().out)
-    assert out["outcome"] in ("passes", "passes with cautions"), out["outcome"]
+    checks = (out["verdict"].get("checks") or []) + (out["motion"].get("checks") or [])
+    assert out["outcome"] == "passes", [c["message"] for c in checks if c["level"] != "ok"]
     checks = (out["verdict"].get("checks") or []) + (out["motion"].get("checks") or [])
     assert out["motion"]["checks"], "the motion of its application was followed"
     failed = [c for c in checks if c["level"] == "fail"]

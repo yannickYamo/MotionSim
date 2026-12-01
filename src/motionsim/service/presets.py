@@ -374,6 +374,7 @@ def load_presets(
             "profile": profile,
             "start": app.start,
             "usage": {"per_year": app.usage.per_year, "unit": app.usage.unit, "said": app.usage.said},
+            **({"c_link": app.c_link} if app.c_link is not None else {}),
             "why": list(app.why),
             "duration": Profile.model_validate(profile).duration,
             "motor": None,

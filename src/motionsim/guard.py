@@ -168,11 +168,30 @@ def pulses_check(f_sw: float, period: float, stalled: bool, where: str = "") -> 
     )
 
 
-def trip_check(motor, rpm: float, v_dc: float, v_rated: float) -> Check | None:
-    """What a magnet motor does to the link if the drive stops switching at this speed.
+def _shorted(motor, rpm: float, i_nominal: float | None) -> str | None:
+    """What is said of a trip that shorts the motor through the lower switches above the speed
+    its back-EMF passes the link, as the drive's control does (control/safestate.py, "hybrid"),
+    where the current the short settles at, ψ/Ld, is within the motor's limit and the part's
+    rating; None where it is not, or the motor's figures do not give it."""
+    psi, ld, most = (getattr(motor, k, None) for k in ("flux_linkage", "ld", "i_max"))
+    if not (psi and ld and most):
+        return None
+    current = psi / ld / math.sqrt(2)  # A rms, the most the short drives at any speed
+    if current > most or (i_nominal is not None and current * math.sqrt(2) > i_nominal):
+        return None
+    return (
+        f"the drive's trip shorts the motor through its lower switches above {abs(rpm):.0f} rpm, so nothing reaches "
+        f"the link, and the short drives at most {written(current, 2)} A, under the motor's {most:g} A limit"
+    )
+
+
+def trip_check(motor, rpm: float, v_dc: float, v_rated: float, i_nominal: float | None = None) -> Check | None:
+    """What a magnet motor does to the link if the drive trips at this speed.
 
     A turning magnet motor is a generator. While the drive runs, it holds the motor's
-    voltage down; if it trips, the diodes rectify the back-EMF straight into the link.
+    voltage down; if it trips with every switch off, the diodes rectify the back-EMF
+    straight into the link. The drive's control shorts the motor instead where the back-EMF
+    passes the link, which holds where the current of the short is within the limits.
     """
     w = abs(rpm) * math.pi / 30
     if getattr(motor, "flux_linkage", None) and getattr(motor, "pole_pairs", None):
@@ -190,6 +209,9 @@ def trip_check(motor, rpm: float, v_dc: float, v_rated: float) -> Check | None:
             "the link past it. This needs protection that shorts the motor or burns the energy, or a lower top speed",
         )
     if volts > v_dc:
+        shorted = _shorted(motor, rpm * v_dc / volts, i_nominal)
+        if shorted is not None:
+            return Check(Level.ok, "trip", text + f", above the {v_dc:g} V supply: {shorted}")
         return Check(
             Level.caution,
             "trip",

@@ -58,6 +58,9 @@ class OperatingPoint:
     v_drive_off: float | None = None
     rg_on: float | None = None  # total turn-on gate resistance, ohm
     rg_off: float | None = None  # total turn-off gate resistance, ohm
+    # The gate held off by a Miller clamp once it has fallen under its threshold: the other
+    # switch's edge then lifts it only through the chip's own gate resistance.
+    miller_clamp: bool = False
     # Commutation-loop inductance, H: of one device's own loop. With devices in parallel
     # each has its loop and switches its share of the current.
     l_loop: float | None = None

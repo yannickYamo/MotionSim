@@ -388,8 +388,12 @@ def _fill_gate(device: Device, op: OperatingPoint, i_peak: float) -> GateDrive:
         "these are total values: the driver's own resistance and the transistor's internal one count towards them"
     )
     held = tuple(key for key in held if getattr(op, key) is None)  # a resistor typed is the user's
+    filled = replace(op, v_drive=v_drive, rg_on=rg_on, rg_off=rg_off)
+    if op.rg_off is None:
+        filled, said = _clamped(device, filled, i_peak)
+        lines += said
     return GateDrive(
-        replace(op, v_drive=v_drive, rg_on=rg_on, rg_off=rg_off),
+        filled,
         "chosen",
         v_drive,
         rg_on,
@@ -453,8 +457,9 @@ def induced_gate_voltage(device: Device, op: OperatingPoint, i_peak: float | Non
     R_off·C_gd·(dv/dt)·(1 − exp(−t_edge/(R_off·C_iss))): the resistor's drop for a slow edge
     or a small resistor, and for a large one the capacitive divider C_gd·V_dc/C_iss, which no
     resistor lowers. C_gd is the gate-drain charge over the supply voltage, C_iss the charge
-    to the threshold over the threshold. An estimate: the loop's inductance and the
-    source's are left out, and each adds to it."""
+    to the threshold over the threshold. With a Miller clamp the gate is held through the
+    chip's own gate resistance alone. An estimate: the loop's inductance and the source's
+    are left out, and each adds to it."""
     from motionsim.recommend.turn_off import _gate
 
     rates = edge_rates(device, op, i_peak)
@@ -466,8 +471,37 @@ def induced_gate_voltage(device: Device, op: OperatingPoint, i_peak: float | Non
         return None
     c_gd = miller_charge(c, op.v_dc) / op.v_dc
     edge = op.v_dc / rates[0]
-    lifted = op.rg_off * c_gd * rates[0] * -math.expm1(-edge / (op.rg_off * c_iss))
+    held = _inside(device) if op.miller_clamp else op.rg_off
+    lifted = held * c_gd * rates[0] * -math.expm1(-edge / (held * c_iss))
     return (op.v_drive_off or 0.0) + lifted, v_th
+
+
+def _inside(device: Device) -> float:
+    """Ω, the chip's own gate resistance: the datasheet's, or the usual one for its kind."""
+    inside = device.switch.rg_internal
+    return inside if inside is not None else RG_INSIDE[family(device.technology)]
+
+
+def _clamped(device: Device, op: OperatingPoint, i_peak: float) -> tuple[OperatingPoint, list[str]]:
+    """The drive the tool chose, with a Miller clamp where the turn-off resistor its limits
+    ask for would let the other switch's edge lift the gate toward its threshold: the
+    resistor slows this switch's own turn-off, and the clamp holds the gate once it is off."""
+    found = induced_gate_voltage(device, op, i_peak)
+    if found is None or found[0] <= HOT_THRESHOLD * found[1]:
+        return op, []
+    clamped = replace(op, miller_clamp=True)
+    held = induced_gate_voltage(device, clamped, i_peak)
+    if held is None or held[0] > HOT_THRESHOLD * held[1]:
+        return op, []
+    return clamped, [
+        Note(
+            Code.gate_resistor,
+            "rg_off",
+            f"turn-off: a gate driver with a Miller clamp; through {written(op.rg_off or 0.0, 3)} Ω alone, the "
+            f"other switch's edge would lift this gate to about {written(found[0], 2)} V against its "
+            f"{written(found[1], 2)} V threshold, and the clamp holds it under {written(held[0], 2)} V",
+        )
+    ]
 
 
 def _choose_gate(device: Device, op: OperatingPoint, i_peak: float) -> GateDrive:

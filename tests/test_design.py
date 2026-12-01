@@ -32,11 +32,10 @@ def test_a_design_started_for_a_part_runs_as_it_is_and_says_what_the_page_says(t
     capsys.readouterr()
     assert cli.main(["design", "run", str(file), "--json"]) == 0
     out = json.loads(capsys.readouterr().out)
-    # The joint lowers what it lifted, and its battery takes that energy back: the one caution
-    # left is the gate's, and the design point itself passes.
-    assert out["outcome"] == "passes with cautions" and out["followed"] == "example-mosfet"
-    # The gate's caution is the 48 V part's own, at the turn-off resistor chosen for it.
-    assert sorted(c["topic"] for c in out["motion"]["checks"] if c["level"] == "caution") == ["gate"]
+    # The joint lowers what it lifted, and its battery takes that energy back; the gate the tool
+    # chose is held off by a Miller clamp: nothing is left to put right.
+    assert out["outcome"] == "passes" and out["followed"] == "example-mosfet"
+    assert not [c for c in out["motion"]["checks"] if c["level"] == "caution"]
     assert set(out) >= {"fit", "stage", "verdict", "motion", "build", "drive", "setup", "devices"}
     # The same figures as the page's own steps, asked one by one.
     ws = page.Workspace(tmp_path / "ws")
@@ -70,9 +69,9 @@ def test_the_report_says_what_was_tested_the_verdict_and_what_it_rests_on(tmp_pa
         "## What this rests on",
     ):
         assert heading in text, heading
-    # The words are the page's own: the gate's caution is the one design action.
-    assert "**Outcome: Passes · 1 design action.**" in text and "3000 rpm, 4.74 N·m" in text and "e+0" not in text
-    assert "| made-up 100 V MOSFET | Passes · 1 design action |" in text and "Verify by measurement" in text
+    # The words are the page's own.
+    assert "**Outcome: Passes.**" in text and "3000 rpm, 4.74 N·m" in text and "e+0" not in text
+    assert "| made-up 100 V MOSFET | Passes |" in text and "Verify by measurement" in text
 
 
 def test_what_cannot_be_run_is_said_in_place_not_thrown(tmp_path, capsys) -> None:
@@ -117,7 +116,7 @@ def test_a_part_with_a_caution_at_the_design_point_passes_with_cautions(tmp_path
     out = json.loads(capsys.readouterr().out)
     (candidate,) = out["verdict"]["candidates"]
     assert candidate["level"] == "caution" and out["outcome"] == "passes with cautions"
-    assert {c["topic"] for c in candidate["checks"] if c["level"] == "caution"} == {"voltage", "gate"}
+    assert {c["topic"] for c in candidate["checks"] if c["level"] == "caution"} == {"voltage"}
 
 
 def test_a_motion_the_data_cannot_decide_does_not_lift_a_part_that_fails(tmp_path, capsys, monkeypatch) -> None:

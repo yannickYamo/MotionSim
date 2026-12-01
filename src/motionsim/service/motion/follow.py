@@ -138,7 +138,13 @@ def motion_checks(m: Motion, run, reached, link, supply: str) -> list[guard.Chec
     weighed = SimpleNamespace(stage=SimpleNamespace(i_peak=peak), ripple_pp=hardest.ripple_pp, capacitor_rms=None)
     checks += [c for c in guard.ripple_checks(weighed, op) if c.topic == "ripple"]
     checks += [c for c in guard.ripple_checks(most, op) if c.topic == "link capacitor"]
-    tripped = guard.trip_check(m.motor, max(abs(s.sample.motor_rpm) for s in run.steps), op.v_dc, device.ratings.v_max)
+    tripped = guard.trip_check(
+        m.motor,
+        max(abs(s.sample.motor_rpm) for s in run.steps),
+        op.v_dc,
+        device.ratings.v_max,
+        device.ratings.i_nominal,
+    )
     if tripped is not None:
         checks.append(tripped)
     few = told.pulses(m, run)

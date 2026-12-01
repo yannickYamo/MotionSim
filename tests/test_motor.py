@@ -190,6 +190,17 @@ def test_a_trip_at_speed_is_checked_against_the_supply_and_the_rating() -> None:
     assert slow.level is guard.Level.ok
     above_supply = next(r for r in range(100, 200000, 100) if volts(r) > 300.0)
     assert guard.trip_check(motor, above_supply, 300.0, 600.0).level is guard.Level.caution
+    # Shorted through the lower switches above the speed its back-EMF passes the link, the motor
+    # drives ψ/Ld = 0.1 / 0.008 = 12.5 A peak, 8.84 A rms: within a 10 A motor and a 20 A part.
+    held = motor.model_copy(update={"i_max": 10.0})
+    shorted = guard.trip_check(held, above_supply, 300.0, 600.0, 20.0)
+    assert shorted.level is guard.Level.ok and "8.8 A" in shorted.message
+    assert f"{above_supply * 300.0 / volts(above_supply):.0f} rpm" in shorted.message
+    assert (
+        guard.trip_check(motor.model_copy(update={"i_max": 8.0}), above_supply, 300.0, 600.0, 20.0).level
+        is guard.Level.caution
+    )
+    assert guard.trip_check(held, above_supply, 300.0, 600.0, 12.0).level is guard.Level.caution
     above_rating = next(r for r in range(100, 400000, 100) if volts(r) > 600.0)
     found = guard.trip_check(motor, above_rating, 300.0, 600.0)
     assert found.level is guard.Level.fail and f"{volts(above_rating):.0f} V" in found.message

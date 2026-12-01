@@ -89,7 +89,7 @@ def starting_setup(device: str, workspace: Workspace, kind: str | None = None) -
         "load": load["load"],
         "profile": {"start_angle_deg": load.get("start_angle_deg", 0)}
         | ({"phases": load["phases"]} if load.get("phases") else {"segments": load["segments"]}),
-    }
+    } | ({"c_link": load["c_link"]} if load.get("c_link") else {})
 
 
 def _stray(given, known, strict: bool, what: str, holds: str, field: str | None = None) -> None:

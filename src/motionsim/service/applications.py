@@ -57,6 +57,7 @@ class Application:
     motor: str | None = None  # the motor such products have (motor_class.APPLICATION_MOTORS)
     start: str = "sensor"  # how such products start their motor
     why: tuple[str, ...] = field(default_factory=tuple)  # where the figures come from
+    c_link: float | None = None  # F, the link capacitance such a product's drive carries, where it is said
 
 
 def seg(duration: float, start: float, end: float, **flags: Any) -> dict:
@@ -114,9 +115,26 @@ def _tumble(top: float) -> list[dict]:
     ]
 
 
+# The drum's own drag: its inertia, kg·m², and the bearings' and the water's, N·m and N·m a rad/s.
+DRUM_INERTIA, DRUM_COULOMB, DRUM_VISCOUS = 0.6, 1.0, 0.012
+
+
+def _coast(top: float) -> list[dict]:
+    """A stop from top rpm no faster than the drum's own drag stops it, in two ramps, each as
+    slow as the drag at its lower end: a drive on a rectified mains supply has nowhere to put
+    braking energy, so a washer lets the drum coast down and none comes back to the link."""
+    knee = rounded(0.3 * top, 2)
+    ramps = []
+    for high, low in ((top, knee), (knee, 0.0)):
+        w_high, w_low = (rpm * math.pi / 30 for rpm in (high, low))
+        slowing = (DRUM_COULOMB + DRUM_VISCOUS * w_low) / DRUM_INERTIA
+        ramps.append(seg(math.ceil((w_high - w_low) / slowing), high, low))
+    return ramps
+
+
 def _drain_spin(top: float) -> list[dict]:
-    """The laundry spread on the wall at the distribution speed, a short spin, and a stop."""
-    return [seg(3, 0, 90), seg(20, 90, 90), seg(30, 90, top), seg(30, top, top), seg(15, top, 0)]
+    """The laundry spread on the wall at the distribution speed, a short spin, and a coast."""
+    return [seg(3, 0, 90), seg(20, 90, 90), seg(30, 90, top), seg(30, top, top), *_coast(top)]
 
 
 def _washer(at: Point) -> tuple[dict, dict]:
@@ -124,9 +142,9 @@ def _washer(at: Point) -> tuple[dict, dict]:
         "gear_ratio": 1,
         "gear_efficiency": 1,
         "motor_inertia": 0.0,
-        "inertia": 0.6,
-        "friction_coulomb": 1.0,
-        "friction_viscous": 0.012,
+        "inertia": DRUM_INERTIA,
+        "friction_coulomb": DRUM_COULOMB,
+        "friction_viscous": DRUM_VISCOUS,
         "tumble": {"mass": 8.0, "radius": 0.25},
         "gravity": {"mass": 0.4, "arm": 0.25},
     }
@@ -146,7 +164,7 @@ def _washer(at: Point) -> tuple[dict, dict]:
                 seg(60, 400, 400),
                 seg(90, 400, final),
                 seg(300, final, final),
-                seg(40, final, 0),
+                *_coast(final),
             ],
         ),
     ]
@@ -461,6 +479,9 @@ APPLICATIONS: dict[str, Application] = {
         _washer,
         Usage(220, "runs", "what an energy label counts"),
         motor="washer",
+        # Electrolytics of this order smooth the rectified mains of a drive of about 1 kW, and
+        # take the few joules the drum's unbalance gives back near standstill as it coasts.
+        c_link=470e-6,
         why=(
             "8 kg of dry laundry holds about as much again of water: 16 kg wet, half of it lifted on the "
             "wall of a 0.5 m drum and cascading down at much the same angle: 9.8 N·m held steady, a "
@@ -469,11 +490,13 @@ APPLICATIONS: dict[str, Application] = {
             "is held to the wall",
             "10 minutes of washing and two rinses of 4, each followed by a drain at 600 or 800 rpm",
             "the spin spreads the load at 90 rpm, holds 400 rpm while most of the water leaves, and "
-            "holds 1400 rpm for 5 minutes",
+            "holds 1400 rpm for 5 minutes; each spin coasts down no faster than the drum's drag stops it, "
+            "about a minute from 1400 rpm, so the rectified mains link takes back only the few joules of its unbalance",
             "0.6 kg·m² for the drum and the wet load, 1 N·m for the bearings and the seal, and air "
             "and water drag of 0.012 N·m a rad/s, about 3 N·m at the top of the spin",
             "an unbalance of 0.4 kg at the drum's radius once a turn, about what such a machine's "
             "control lets it spin with",
+            "470 µF on the DC link, as a drive of about 1 kW on rectified mains carries",
         ),
     ),
     "vacuum": Application(

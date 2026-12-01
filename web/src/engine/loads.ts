@@ -78,8 +78,20 @@ export function applyPreset(p: LoadPreset): void {
   state.segments = segments;
   state.phases = phases;
   state.loadKind = p.id;
+  state.sink.c_link_uf = linkOf(p, state.sink.c_link_uf);
   res.cycle = res.lab = null;
   save(state);
+}
+
+/** µF, as the page writes it. */
+const microfarads = (f: number): string => String(Math.round(f * 1e6 * 1000) / 1000);
+
+/** The link capacitance with a preset in place: the application's where it says one and the
+ *  field is empty or holds another application's; the user's own is never touched. */
+function linkOf(p: LoadPreset, now: string): string {
+  const others = new Set((res.presets?.list ?? []).flatMap((q) => (q.c_link ? [microfarads(q.c_link)] : [])));
+  if (now && !others.has(now)) return now;
+  return p.c_link ? microfarads(p.c_link) : "";
 }
 
 /** The load of step 4 while the user has not put in figures of their own: the kind they

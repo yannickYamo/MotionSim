@@ -47,3 +47,27 @@ def test_a_gate_lifted_past_a_hot_threshold_is_a_caution_and_a_level_below_nough
     lifted, _ = induced_gate_voltage(PART, replace(slow, v_drive_off=-3.0))
     # A lower off level also pulls the gate down harder, so the edge is no slower for it.
     assert lifted == pytest.approx(by_hand(47.0, -3.0), rel=1e-3)
+
+
+def test_a_miller_clamp_holds_the_gate_through_the_chips_own_resistance_alone() -> None:
+    inside = PART.switch.rg_internal or 0.0
+    assert inside > 0
+    clamped = replace(POINT, rg_off=47.0, miller_clamp=True)
+    lifted, _ = induced_gate_voltage(PART, clamped)
+    assert lifted == pytest.approx(by_hand(inside), rel=1e-3)
+    assert guard.induced_checks(PART, clamped) == []
+
+
+def test_the_drive_the_tool_chooses_fits_a_clamp_where_its_turn_off_resistor_would_let_the_gate_lift() -> None:
+    from motionsim.recommend.gate import choose_gate_drive
+
+    # A slow loop's overshoot asks a large turn-off resistor of a part this close to its supply.
+    tight = replace(POINT, v_drive=None, rg_on=None, rg_off=None, l_loop=100e-9)
+    chosen = choose_gate_drive(PART, tight, 60.0)
+    assert chosen.op.rg_off is not None and by_hand(chosen.op.rg_off) > HOT_THRESHOLD * 3.0
+    assert chosen.op.miller_clamp
+    assert any("Miller clamp" in str(line) for line in chosen.lines)
+    assert guard.induced_checks(PART, chosen.op, 60.0) == []
+    # A resistor the user typed is theirs: no clamp is put on it, and the caution stands.
+    typed = choose_gate_drive(PART, replace(tight, v_drive=10.0, rg_on=5.0, rg_off=47.0), 60.0)
+    assert not typed.op.miller_clamp and guard.induced_checks(PART, typed.op, 60.0)

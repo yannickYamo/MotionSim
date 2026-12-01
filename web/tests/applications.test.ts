@@ -77,6 +77,19 @@ describe("the applications offered in step 4", () => {
     expect(names).toEqual(phases.map((p) => p.name));
   });
 
+  it("brings the link capacitor the application's drive carries, never over one the user typed", () => {
+    const washer = { ...duty.preset, c_link: 470e-6 };
+    res.presets = { key: "k", list: [...res.presets!.list.filter((p) => p.id !== washer.id), washer] };
+    const other = res.presets.list.find((p) => p.id !== washer.id)!;
+    applyPreset(washer);
+    expect(app.state.sink.c_link_uf).toBe("470");
+    applyPreset(other);
+    expect(app.state.sink.c_link_uf).toBe("");
+    app.state.sink.c_link_uf = "1000";
+    applyPreset(washer);
+    expect(app.state.sink.c_link_uf).toBe("1000");
+  });
+
   it("offers the motor such products have, and fills in only what the user has not typed", () => {
     app.state.loadKind = "drum";
     app.state.loadPicked = "drum";

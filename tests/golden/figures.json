@@ -383,8 +383,8 @@
   "followed": "example-mosfet",
   "lab_plan": {
    "device": "made-up 100 V MOSFET",
-   "lead": "7 tests for made-up 100 V MOSFET, in the order a board is brought up. The verdict leans most on the gate held off through the other switch's edge: the verdict asks a design action that this measurement confirms or clears. With bench time for two only, the verdict gains most from dead time as the board makes it and the gate held off through the other switch's edge; the tests before them in the order are what make them safe to run.",
-   "most": "gate",
+   "lead": "6 tests for made-up 100 V MOSFET, in the order a board is brought up. The verdict flags none of them above the others: each confirms a figure it estimated.",
+   "most": null,
    "note": "The order is a bring-up's: no test is reached before the ones that make it safe to run. It does not say that a test left off this list can be skipped: every figure here is an estimate until it is measured.",
    "tests": [
     {
@@ -455,30 +455,6 @@
      "then": "give your board's loop inductance (Gate drive and layout): the gate resistors are chosen again",
      "title": "Turn-off overshoot at the peak current",
      "why": "the verdict rests on a figure estimated here, not measured"
-    },
-    {
-     "hazards": [
-      "the link holds charge at 48 V: discharge it and check before touching",
-      "a failed switch shorts the link: fuse it, and stand clear of the first pulses"
-     ],
-     "id": "gate",
-     "instrument": "probe with a spring ground across the gate and its return pin, on the switch that is off",
-     "points": [
-      "link at 48 V, the other switch turned on into 44.8 A, in the same steps as the double pulse"
-     ],
-     "predicted": null,
-     "rank": "design action",
-     "removes": [
-      "as the other switch of the leg turns on, its edge lifts this gate to about 3 V through the 19 \u03a9 it is held off by, against a threshold of 3 V at 25 \u00b0C that falls as the junction heats: the leg could conduct through both switches. A Miller clamp, a turn-off level below nought or a separate, lower turn-off path holds it off; an estimate from the gate charges"
-     ],
-     "stop": [
-      "stop if the voltage across a switch reaches 90 V (90% of its rating)",
-      "never above 44.8 A, the design's peak current",
-      "stop if the gate of the switch that is off comes within a volt of its threshold"
-     ],
-     "then": "give the gate's level when off, or fit a Miller clamp (Gate drive and layout)",
-     "title": "The gate held off through the other switch's edge",
-     "why": "the verdict asks a design action that this measurement confirms or clears"
     },
     {
      "hazards": [
@@ -554,7 +530,7 @@
   "marks": {
    "design": "c24fd26ea2a5",
    "devices": {
-    "example": "f39aa22ea8dd",
+    "example": "74f76cbf8ed9",
     "example-mosfet": "265bd579ac0c"
    }
   },
@@ -579,11 +555,6 @@
      "level": "ok",
      "message": "inside the data given; part of it is table points or an estimate from charge, with the shape between them assumed: listed under data support",
      "topic": "data"
-    },
-    {
-     "level": "caution",
-     "message": "as the other switch of the leg turns on, its edge lifts this gate to about 3 V through the 19 \u03a9 it is held off by, against a threshold of 3 V at 25 \u00b0C that falls as the junction heats: the leg could conduct through both switches. A Miller clamp, a turn-off level below nought or a separate, lower turn-off path holds it off; an estimate from the gate charges",
-     "topic": "gate"
     },
     {
      "level": "ok",
@@ -759,11 +730,6 @@
       "topic": "data"
      },
      {
-      "level": "caution",
-      "message": "as the other switch of the leg turns on, its edge lifts this gate to about 3 V through the 19 \u03a9 it is held off by, against a threshold of 3 V at 25 \u00b0C that falls as the junction heats: the leg could conduct through both switches. A Miller clamp, a turn-off level below nought or a separate, lower turn-off path holds it off; an estimate from the gate charges",
-      "topic": "gate"
-     },
-     {
       "level": "ok",
       "message": "braking returns 99.4 J to the DC link, all of it in one stretch of 1 s, at up to 210 W; a battery takes it back, as up to 4.38 A of charging current, which its own limit must allow",
       "topic": "braking"
@@ -828,7 +794,7 @@
     }
    }
   },
-  "outcome": "passes with cautions",
+  "outcome": "passes",
   "setup": {
    "conditions": {
     "cooling": "held",
@@ -1002,11 +968,6 @@
        "topic": "data"
       },
       {
-       "level": "caution",
-       "message": "as the other switch of the leg turns on, its edge lifts this gate to about 3 V through the 19 \u03a9 it is held off by, against a threshold of 3 V at 25 \u00b0C that falls as the junction heats: the leg could conduct through both switches. A Miller clamp, a turn-off level below nought or a separate, lower turn-off path holds it off; an estimate from the gate charges",
-       "topic": "gate"
-      },
-      {
        "level": "ok",
        "message": "the motor current carries 4.96 A of ripple, peak to peak, at the switching frequency: 11% of its 44.8 A peak",
        "topic": "ripple"
@@ -1035,6 +996,7 @@
        "turn-off: at least 19 \u03a9 in total, set by overshoot within 80% of the 100 V rating",
        "turn-off: the transistor's own gate resistance is 1.2 \u03a9 of that, leaving 17.8 \u03a9 for the driver and the external resistor",
        "these are total values: the driver's own resistance and the transistor's internal one count towards them",
+       "turn-off: a gate driver with a Miller clamp; through 19 \u03a9 alone, the other switch's edge would lift this gate to about 3 V against its 3 V threshold, and the clamp holds it under 1.4 V",
        "dead time taken as 330 ns, the shortest a drive with this gate drive would be set to: its loss is counted. Much firmware runs 300 to 800 ns by default; give yours, and never set one shorter than this"
       ],
       "rg_off": 19.0,
@@ -1044,7 +1006,7 @@
      },
      "i_peak": 44.7753052141334,
      "id": "example-mosfet",
-     "level": "caution",
+     "level": "ok",
      "link": {
       "capacitor_rms": 15.658382468448531,
       "ripple_pp": 4.964311135851809
@@ -1244,7 +1206,7 @@
      "pwm": {
       "current": 45.88305001674828,
       "duty": 0.8881679018112465,
-      "e_off": 0.0001970984134590006,
+      "e_off": 0.00019709841345900056,
       "e_on": 0.0002338048534723992,
       "f_sw": 20000.0,
       "p_on": 136.43054967045376,
@@ -1273,7 +1235,7 @@
        {
         "code": "voltage-scaled",
         "field": "turn-on energy",
-        "text": "turn-on energy: scaled linearly from 300 V test voltage to 48 V"
+        "text": "turn-on energy: scaled linearly from 400 V test voltage to 48 V"
        },
        {
         "code": "temperature-beyond-data",
@@ -1283,12 +1245,12 @@
        {
         "code": "voltage-scaled",
         "field": "turn-off energy",
-        "text": "turn-off energy: scaled linearly from 300 V test voltage to 48 V"
+        "text": "turn-off energy: scaled linearly from 400 V test voltage to 48 V"
        },
        {
         "code": "voltage-scaled",
         "field": "recovery energy",
-        "text": "recovery energy: scaled linearly from 300 V test voltage to 48 V"
+        "text": "recovery energy: scaled linearly from 400 V test voltage to 48 V"
        }
       ],
       "conduction": 217.87522063969843,
@@ -1301,7 +1263,7 @@
        "recovery": 0.0,
        "total": 39.614036751580635,
        "turn_off": 1.3273318936738536,
-       "turn_on": 1.4489252095559655
+       "turn_on": 1.4489252095559648
       },
       "limits": [],
       "loss": 237.6842205094838,
@@ -1309,10 +1271,10 @@
        "the stage gives 86.0% of the ideal output voltage (dead time, shortest pulse and the devices' own drop); the motor's reach is worked out with that",
        "switch conduction: 173 \u00b0C is outside the data (25 to 150 \u00b0C)",
        "turn-on energy: 173 \u00b0C is outside the data (25 to 150 \u00b0C)",
-       "turn-on energy: scaled linearly from 300 V test voltage to 48 V",
+       "turn-on energy: scaled linearly from 400 V test voltage to 48 V",
        "turn-off energy: 173 \u00b0C is outside the data (25 to 150 \u00b0C)",
-       "turn-off energy: scaled linearly from 300 V test voltage to 48 V",
-       "recovery energy: scaled linearly from 300 V test voltage to 48 V"
+       "turn-off energy: scaled linearly from 400 V test voltage to 48 V",
+       "recovery energy: scaled linearly from 400 V test voltage to 48 V"
       ],
       "peak_basis": "transient",
       "positions": [
@@ -1331,11 +1293,11 @@
         "tj_switch_mean": 173.0991710634692,
         "total": 39.614036751580635,
         "turn_off": 1.3273318936738536,
-        "turn_on": 1.4489252095559655
+        "turn_on": 1.4489252095559648
        }
       ],
       "range_lead": "between chips",
-      "switching": 19.808999869785396,
+      "switching": 19.808999869785392,
       "t_case": 83.76842205094837,
       "t_sink": 60.0,
       "tj_diode": 142.47945516156324,
@@ -1355,14 +1317,13 @@
      "stall_tj": 236.28278297284885,
      "switching": {
       "kind": "measured",
-      "text": "measured at 300 V; brought to 48 V in proportion"
+      "text": "measured at 400 V; brought to 48 V in proportion"
      },
      "technology": "Si IGBT"
     }
    ],
    "explain": [
     "made-up 100 V MOSFET has the lowest power-stage loss among the devices that pass: 21.6 W.",
-    "made-up 100 V MOSFET passes, with findings listed below; read them before relying on it.",
     "made-up 600 V IGBT is ruled out: junction peaks at 181 \u00b0C (133 to 318 \u00b0C across the thermal assumptions, the largest part of it from how the chips of the package heat each other, which the datasheet does not give), above the 150 \u00b0C rating; holding this torque at standstill: junction peaks at 236 \u00b0C (191 to 362 \u00b0C across the thermal assumptions, the largest part of it from how the chips of the package heat each other, which the datasheet does not give), above the 150 \u00b0C rating."
    ],
    "level": 0.05,
@@ -2140,6 +2101,21 @@
        "code": "stage-voltage-share",
        "field": "usable_voltage",
        "text": "the stage gives 97.6% of the ideal output voltage (dead time, shortest pulse and the devices' own drop); the motor's reach is worked out with that"
+      },
+      {
+       "code": "voltage-scaled",
+       "field": "turn-on energy",
+       "text": "turn-on energy: scaled linearly from 400 V test voltage to 300 V"
+      },
+      {
+       "code": "voltage-scaled",
+       "field": "turn-off energy",
+       "text": "turn-off energy: scaled linearly from 400 V test voltage to 300 V"
+      },
+      {
+       "code": "voltage-scaled",
+       "field": "recovery energy",
+       "text": "recovery energy: scaled linearly from 400 V test voltage to 300 V"
       }
      ],
      "conduction": 22.084602276989067,
@@ -2151,13 +2127,16 @@
       "diode_recovery": 0.41954267777929655,
       "recovery": 0.0,
       "total": 6.4128370071080205,
-      "turn_off": 1.044219415288102,
+      "turn_off": 1.0442194152881017,
       "turn_on": 1.2683078678757773
      },
      "limits": [],
      "loss": 38.47702204264812,
      "notes": [
-      "the stage gives 97.6% of the ideal output voltage (dead time, shortest pulse and the devices' own drop); the motor's reach is worked out with that"
+      "the stage gives 97.6% of the ideal output voltage (dead time, shortest pulse and the devices' own drop); the motor's reach is worked out with that",
+      "turn-on energy: scaled linearly from 400 V test voltage to 300 V",
+      "turn-off energy: scaled linearly from 400 V test voltage to 300 V",
+      "recovery energy: scaled linearly from 400 V test voltage to 300 V"
      ],
      "peak_basis": "transient",
      "positions": [
@@ -2175,7 +2154,7 @@
        "tj_switch": 89.85091120088866,
        "tj_switch_mean": 88.00300000233437,
        "total": 6.4128370071080205,
-       "turn_off": 1.044219415288102,
+       "turn_off": 1.0442194152881017,
        "turn_on": 1.2683078678757773
       }
      ],
@@ -2200,7 +2179,7 @@
     "stall_tj": 99.32968764049542,
     "switching": {
      "kind": "measured",
-     "text": "measured at 300 V"
+     "text": "measured at 400 V; brought to 300 V in proportion"
     },
     "technology": "Si IGBT"
    }
@@ -2223,7 +2202,23 @@
   "assumptions": [
    "heating between chips computed for a generic module, construction not given: 0.21 K/W (0.00 to 0.68) from each other chip"
   ],
-  "codes": [],
+  "codes": [
+   {
+    "code": "voltage-scaled",
+    "field": "turn-on energy",
+    "text": "turn-on energy: scaled linearly from 400 V test voltage to 300 V"
+   },
+   {
+    "code": "voltage-scaled",
+    "field": "turn-off energy",
+    "text": "turn-off energy: scaled linearly from 400 V test voltage to 300 V"
+   },
+   {
+    "code": "voltage-scaled",
+    "field": "recovery energy",
+    "text": "recovery energy: scaled linearly from 400 V test voltage to 300 V"
+   }
+  ],
   "conduction": 34.083685875824074,
   "efficiency": 0.9817014418463823,
   "hottest": {
@@ -2234,11 +2229,15 @@
    "recovery": 0.0,
    "total": 7.562147471993759,
    "turn_off": 0.7079593702150998,
-   "turn_on": 0.8880226824465807
+   "turn_on": 0.8880226824465804
   },
   "limits": [],
   "loss": 45.37288483196255,
-  "notes": [],
+  "notes": [
+   "turn-on energy: scaled linearly from 400 V test voltage to 300 V",
+   "turn-off energy: scaled linearly from 400 V test voltage to 300 V",
+   "recovery energy: scaled linearly from 400 V test voltage to 300 V"
+  ],
   "peak_basis": "transient",
   "positions": [
    {
@@ -2256,11 +2255,11 @@
     "tj_switch_mean": 80.94636984351062,
     "total": 7.562147471993759,
     "turn_off": 0.7079593702150998,
-    "turn_on": 0.8880226824465807
+    "turn_on": 0.8880226824465804
    }
   ],
   "range_lead": "between chips",
-  "switching": 11.289198956138481,
+  "switching": 11.289198956138478,
   "t_case": 64.53728848319625,
   "t_sink": 60.0,
   "tj_diode": 76.92185889001863,
@@ -2269,7 +2268,7 @@
   "tj_peak": 85.39570172579685,
   "tj_range": [
    76.9312071226081,
-   104.70481428013647
+   104.70481428013646
   ],
   "tj_switch": 80.94636984351062,
   "tj_switch_peak": 85.39570172579685,
