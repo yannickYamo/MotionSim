@@ -78,6 +78,9 @@ export interface State {
     sized: "" | "rth_sink" | "board_area"; // the cooling figure the tool sized, until the user edits it
     sizedFor: string; // what it was sized from: the inputs with its box empty, and the design's part
     edge_limit: EdgeLimit; // how fast an edge the tool may choose the gate resistors for
+    miller_clamp: "" | "1"; // the user's gate driver has a Miller clamp
+    trip_short: "" | "1"; // the drive's trip shorts the motor through its lower switches
+    v_charged: string; // a battery's voltage at full charge; empty for 4.2 V a cell
     // A drive fed from the mains (supply "mains"): the mains, the stage in front of the link
     // ("" is the one the tool recommends), its switching frequency, and whether the link's
     // voltage is the user's own figure or the one that stage holds.
@@ -140,7 +143,7 @@ export interface State {
   /** The device the motor, the supply and the point started from. A device added to compare
    *  never moves the design: it is compared on it. Empty until there is a device. */
   lead: string;
-  kindPicked: boolean; // the user chose the kind of motor: it no longer follows the device
+  kindPicked: boolean; // the motor's kind is the user's: chosen, or a figure of it typed (see kindHeld)
   supplyOwn: boolean; // the user chose what the stage runs from: it no longer follows the device
   motorOwn: Record<string, string[]>; // for each kind of motor, the figures the user typed
   pointOf: Record<string, Partial<Point>>; // for each kind, the supply and design point figures the user typed
@@ -206,6 +209,9 @@ function freshConditions(start: Setup["motors"][string]["start"]): State["condit
     sized: "",
     sizedFor: "",
     edge_limit: "cable",
+    miller_clamp: "",
+    trip_short: "",
+    v_charged: "",
     mains_v: "230",
     mains_f: "50",
     mains_phases: "1",
@@ -363,6 +369,10 @@ export function request(state: State) {
       // As typed, so that 0 or 2.5 devices is refused at its box and not quietly taken as another number.
       parallel: numberOr(c.parallel, 1) ?? 1,
       edge_limit: c.edge_limit,
+      miller_clamp: c.miller_clamp === "1",
+      trip_short: c.trip_short === "1",
+      // A battery is held to its voltage at full charge: the user's figure, or 4.2 V a cell.
+      v_charged: state.supply === "battery" ? number(c.v_charged) : null,
       cooling: c.cooling,
       t_ambient: c.t_ambient,
       rth_sink: number(c.rth_sink),

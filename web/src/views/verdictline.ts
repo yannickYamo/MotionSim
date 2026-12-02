@@ -12,7 +12,7 @@ import { app, focused, pending, res, verdictOf } from "../store";
 import { verdictMarkup, verdictText, verdictWords } from "../verdictwords";
 import type { VerdictPart, VerdictWords } from "../verdictwords";
 import { frontEndActions } from "./frontend";
-import { isAction, splitFinding } from "./html";
+import { isAction, splitFinding, toFigure } from "./html";
 import { thumb } from "./thumb";
 
 /** What the motion asks of the design short of failing it, beyond what the design point already
@@ -109,11 +109,12 @@ function assumedRow(): string {
  *  away; or what the verdict rests on where there is nothing to act on. */
 function firstLine(c: Candidate): string {
   const v = verdictOf(c);
-  const line = (tone: string, mark: string, text: string, fold = "") =>
+  const line = (tone: string, mark: string, text: string, fold = "", end = "") =>
     `<p class="first-line ${tone}">${icon(mark)}<span>${text}</span>` +
-    (fold
-      ? `<button type="button" class="link" data-open-finding="${escape(fold)}">Why, and how to fix it</button>`
-      : "") +
+    (end ||
+      (fold
+        ? `<button type="button" class="link" data-open-finding="${escape(fold)}">Why, and how to fix it</button>`
+        : "")) +
     `</p>`;
   // The way to a finding is offered only where the finding opens: one said whole in its line does not.
   const opens = (x: Check, fold: string) => (splitFinding(sentence(x.message))[1] || x.field ? fold : undefined);
@@ -130,6 +131,24 @@ function firstLine(c: Candidate): string {
     return line("fail", "circle-x", said(c.checks[failed], fold), fold);
   }
   if (c.level === "fail" && c.problem) return line("fail", "circle-x", escape(sentence(c.problem)));
+  // Undecided: the check the data leaves open, why, and the box whose figure would decide it.
+  // A note on the data counts here: the passes beside it are not a verdict.
+  const open = c.checks.find((x) => x.level === "undecided");
+  if (open && wordsOf(c).state === "undecided") {
+    const [why] = splitFinding(sentence(open.message));
+    const group = isAction(open) ? "acts" : "notes";
+    const k = c.checks
+      .filter((x) => x.level !== "fail" && x.level !== "ok" && isAction(x) === isAction(open))
+      .indexOf(open);
+    const box = toFigure(open).trim();
+    return line(
+      "undecided",
+      "help-circle",
+      `<b>${escape(sentence(open.topic))}</b> ${escape(why)}`,
+      `${group}-${c.id}-${k}`,
+      box,
+    );
+  }
   const actions = c.checks.filter((x) => x.level !== "fail" && isAction(x));
   if (actions.length) {
     const fold = opens(actions[0], `acts-${c.id}-0`);

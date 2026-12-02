@@ -22,10 +22,12 @@ ROOT = Path(__file__).parent.parent
 # What stops each made-up part's application on its starting design: the motor sized to the
 # part (its current limit at 0.9 of the part's rating) is reached before the junction, the
 # washer's spin is past the motor's reach on its supply first, and the compressor, sealed and
-# so started open loop, is past what its start lifts from rest first.
+# so started open loop, is past what its start lifts from rest first. The robot joint's battery,
+# 56 V at full charge, leaves its 100 V part the least room: a heavier joint's turn-off overshoot
+# passes four fifths of the rating before its motor reaches its limit.
 LIMITS = {
     "example": "motor voltage",
-    "example-mosfet": "motor current",
+    "example-mosfet": "voltage",
     "example-mosfet-40v": "motor current",
     "example-mosfet-80v": "motor current",
     "example-gan": "motor current",

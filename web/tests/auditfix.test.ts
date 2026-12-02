@@ -6,7 +6,8 @@ import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Candidate, Proposal, Setup } from "../src/api";
 import { goTo } from "../src/actions";
-import { assumedPart, driveAssumed } from "../src/drive";
+import { setPath } from "../src/boxes";
+import { assumedPart, driveAssumed, kindHeld } from "../src/drive";
 import { initial } from "../src/state";
 import { LOAD, MOTOR, RESULTS, SUPPLY } from "../src/steps";
 import { app, res, ui } from "../src/store";
@@ -174,6 +175,43 @@ describe("the one verdict vocabulary", () => {
   });
 });
 
+describe("an undecided verdict", () => {
+  it("says next to the headline which check is open and the box to fill, and counts no pass as done", () => {
+    const c = onePart();
+    // A part typed with its gate charge left out: every other check passes, one rests open.
+    c.level = "undecided";
+    c.checks = [
+      ...c.checks.filter((x) => x.level === "ok"),
+      ...c.checks.filter((x) => x.level !== "ok").map((x) => ({ ...x, level: "ok" as const })),
+      {
+        topic: "data",
+        level: "undecided",
+        // As the engine words it (guard.left_out_checks) for a typed MOSFET with no recovery charge.
+        message:
+          "recovery charge: the body diode's recovery loss is left out: the datasheet gives no recovery charge. " +
+          "In a hard-switched bridge it is often the largest loss of a silicon MOSFET: the loss and the " +
+          "temperature shown are too low by it, so this data cannot say whether the design passes. Give the " +
+          "figure to decide",
+        field: "q_rr",
+        device: c.id,
+      },
+    ];
+    renderPanel();
+    expect(document.querySelector("#panel .verdict-line")!.textContent).toContain("Undecided");
+    const first = document.querySelector("#panel .first-line")!;
+    expect(first.textContent).not.toContain("Every check passes");
+    expect(first.textContent).toContain("Data");
+    expect(first.textContent).toContain("recovery loss is left out");
+    expect(first.querySelector('[data-to-figure="q_rr"]')!.textContent).toBe("Add the datasheet figure");
+    app.state.tab = "proposal";
+    renderPanel();
+    const passed = document.querySelector(`#panel details[data-fold="passed-${c.id}"] summary`)!.textContent;
+    const ok = c.checks.filter((x) => x.level === "ok").length;
+    expect(passed).toContain(`${ok} of ${ok + 1} checks pass`);
+    expect(passed).toContain("1 undecided");
+  });
+});
+
 describe("a verdict on an assumed drive", () => {
   it("says so until a figure is changed, however many steps were opened", () => {
     onePart();
@@ -189,6 +227,19 @@ describe("a verdict on an assumed drive", () => {
     goTo(LOAD);
     expect(document.querySelector("#panel .lead")!.textContent).toMatch(/^Assumed duty/);
     expect(document.querySelector("#panel [data-use-load]")).not.toBeNull();
+  });
+  it("stays assumed when a supply or point figure is typed back into its box", () => {
+    onePart();
+    for (const step of [MOTOR, SUPPLY, LOAD, RESULTS]) goTo(step);
+    res.cycle = answers.cycle as never;
+    // The same figures typed over themselves: the supply's voltage and the design point's speed.
+    setPath("conditions.v_dc", String(app.state.conditions.v_dc));
+    setPath("conditions.rpm", String(app.state.conditions.rpm));
+    expect(assumedPart(app.state)).toBe("drive");
+    renderPanel();
+    expect(document.querySelector("#panel .verdict-line")!.textContent).toContain("on an assumed drive");
+    // The kind is still held where it is: a part that suits another kind does not move it.
+    expect(kindHeld(app.state)).toBe(true);
   });
   it("is the user's drive once both the motor and the load are theirs, and says which is not", () => {
     onePart();
@@ -229,6 +280,23 @@ describe("the junction", () => {
   it("hides the strip under the drawing on the results, where the key figures say the same", () => {
     const css = readFileSync("src/style.css", "utf8");
     expect(css).toMatch(/body\[data-at="4"\] #readouts \{\s*display: none;/);
+  });
+});
+
+describe("the compare table in the results panel", () => {
+  it("fits three parts without sliding in the panel of a 1280 px screen (467 px)", () => {
+    // Measured in a browser at 1280 × 900: the table's frame is 467 px wide.
+    const css = readFileSync("src/style.css", "utf8");
+    const narrow = new RegExp(
+      String.raw`@container \(max-width: (\d+)px\) \{\s*#compare-table table\.data\.wide \{\s*` +
+        String.raw`min-width: calc\((\d+)px \+ var\(--cols, 2\) \* (\d+)px \+ (\d+)px\);`,
+    ).exec(css);
+    expect(narrow).not.toBeNull();
+    const [, below, names, each, add] = narrow!.map(Number);
+    expect(below).toBeGreaterThanOrEqual(467);
+    expect(names + 3 * each + add).toBeLessThanOrEqual(467);
+    // The container is the table's frame, so the rule follows the panel and not the screen.
+    expect(css).toMatch(/#compare-table \{\s*container-type: inline-size;/);
   });
 });
 

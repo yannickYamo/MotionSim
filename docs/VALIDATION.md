@@ -42,7 +42,7 @@ A claim here is held in one of three ways. A **test in CI** runs on every change
 | The control lab: a held point against the settled engine, the loops against linear theory and a calculation by hand, the blocks against closed forms, every exploration's direction | test in CI | `tests/test_control_*.py`, 438 tests |
 | The motor's saturating iron, the twisting shaft and the disturbance-observer speed loop: the iron map gives back its calibration and is reciprocal, the plant keeps the terminal energy, a free shaft swings at √(K(1/Jm+1/Jl)) and decays at c/2Jeq, the speed loop's poles are its control law's and its observer's | A, B; test in CI | `tests/test_control_magnetics.py`, `tests/test_control_shaft.py`, `tests/test_control_adrc.py` |
 | The board reader: partial inductances and meshed loops against closed forms, the half bridge found in made-up boards, files that cannot be read refused | test in CI | `tests/test_board_*.py`, 98 tests |
-| The local app: every address answered as the service's own dispatch answers it, the key never sent back, the store, the streams | test in CI | `tests/test_app_*.py`, 145 tests |
+| The local app: every address answered as the service's own dispatch answers it, the key never sent back, the store, the streams | test in CI | `tests/test_app_*.py`, 146 tests |
 | The control lab or the board reader against a measured drive, a field solver or a measured board | not done | nothing |
 | The tour at four widths, and the long random walk | script, not in CI | `web/scripts/measure.mjs`, `walk.mjs` |
 | Lighthouse scores | one-off measurement | nothing in the repository |

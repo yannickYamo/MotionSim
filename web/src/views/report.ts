@@ -10,6 +10,7 @@ import { fieldsOf } from "../motorentry";
 import { app, res } from "../store";
 import { compareTable } from "./comparison";
 import { coolingWords, packaging } from "./html";
+import { charged } from "./protect";
 import { EDGE_CHOICES } from "./supply";
 import { lifeBlock } from "./tabs/motion";
 import { verdictSaid } from "./verdictline";
@@ -27,6 +28,13 @@ const rows = (pairs: [string, string][]) =>
 const list = (items: string[]) =>
   items.length ? `<ul>${items.map((x) => `<li>${escape(sentence(x))}.</li>`).join("")}</ul>` : "<p>None.</p>";
 
+/** A battery's voltage at full charge, as the voltage checks hold it. */
+function chargedTo(state: typeof app.state): string {
+  if (state.supply !== "battery") return "";
+  const k = state.conditions;
+  return `, ${num(Number(k.v_charged) || charged(Number(k.v_dc) || 0), 3)} V at full charge`;
+}
+
 /** What was tested: the device, the motor, the supply, the point, the switching, the cooling. */
 function tested(c: Candidate): string {
   const { state, setup } = app;
@@ -41,7 +49,8 @@ function tested(c: Candidate): string {
     ["Device", `${escape(c.name)}, ${escape(c.technology)}${rated}`],
     ["Devices in parallel", escape(String(k.parallel || 1))],
     ["Motor", `${escape(m.label)}: ${figures}`],
-    ["Supply", `${num(k.v_dc)} V, ${SUPPLIED[state.supply](k.mains_v)}`],
+    ["Supply", `${num(k.v_dc)} V, ${SUPPLIED[state.supply](k.mains_v)}${chargedTo(state)}`],
+    ["On a trip", k.trip_short === "1" ? "the motor is shorted through the lower switches" : "every switch turns off"],
     ["Design point", `${num(k.rpm)} rpm, ${num(k.torque)} N·m`],
     ["Switching", `${num(k.f_khz)} kHz, ${escape(res.stage?.scheme ?? "")}`],
     ["Edge speed limit", escape(EDGE_CHOICES.find(([v]) => v === k.edge_limit)?.[1] ?? EDGE_CHOICES[0][1])],

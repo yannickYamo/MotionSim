@@ -523,7 +523,7 @@ def design(args: argparse.Namespace) -> int:
     elif not args.md:
         print(report, end="")
     else:
-        print(f"{designs.outcome_said(result)}: report written to {args.md}")
+        print(f"{designs.outcome_headline(result)}: report written to {args.md}")
     # A step that could not be run is a design that cannot be run as written, whatever the rest says.
     if result.get("refusals"):
         return 2

@@ -5,8 +5,10 @@ very numbers the simulation steps with."""
 
 from __future__ import annotations
 
+import json
 import math
 import re
+import unicodedata
 from dataclasses import dataclass, field
 from string import Template
 from typing import Any
@@ -80,14 +82,35 @@ def ident(name: str) -> str:
     return out
 
 
+# Characters that are not words: controls (NUL, newlines, escapes), format characters (the
+# direction overrides among them), lone surrogates, and the line and paragraph separators.
+_NOT_WORDS = frozenset({"Cc", "Cf", "Cs", "Zl", "Zp"})
+
+
+def one_line(text: object) -> str:
+    """Any text as one line of words, for every file the export writes: each control, format or
+    separator character a space, runs of space one. A name typed with a newline in it reads
+    the same on one line, and no file's lines are broken by it."""
+    kept = "".join(" " if unicodedata.category(c) in _NOT_WORDS else c for c in str(text))
+    return " ".join(kept.split())
+
+
+def json_text(value: object) -> str:
+    """A value as a JSON file of the export: readable, with what UTF-8 cannot hold (a lone
+    surrogate, which a request's JSON can carry) kept as JSON's own escape."""
+    text = json.dumps(value, indent=2, ensure_ascii=False)
+    return re.sub("[\ud800-\udfff]", lambda m: f"\\u{ord(m[0]):04x}", text) + "\n"
+
+
 def said(text: str) -> str:
     """Words as a C comment holds them: on one line, with nothing that ends the comment, joins
-    a line or reads as a trigraph."""
+    a line or reads as a trigraph, and neither assembler directive the port's check refuses
+    anywhere in a source (firmware.outside)."""
     # The backslash first: turned to a stroke after, it would close the comment beside a star.
-    words = " ".join(str(text).replace("\\", "/").replace("*/", "* /").replace("/*", "/ *").split())
+    words = one_line(text).replace("\\", "/").replace("*/", "* /").replace("/*", "/ *")
     while "??" in words:
         words = words.replace("??", "? ?")
-    return words
+    return words.replace("incbin", "inc bin").replace(".include", ". include")
 
 
 def literal(value: float) -> str:

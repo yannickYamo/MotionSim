@@ -210,7 +210,8 @@ def test_a_motor_whose_axes_differ_settles_and_loses_what_the_engine_says(key: s
     ws = workspace()
     base = started(key, ws)
     figures = dict(base["motor"])
-    one = figures.pop("l")
+    one = figures.pop("l", None) or figures.pop("ld")
+    figures.pop("lq", None)
     figures.update(ld=one, lq=2.4 * one, magnets="interior")
     base["motor"] = figures
     got = posted("/api/control/run", {**base, "scheme": "foc_torque", "fidelity": fidelity}, ws)
@@ -228,6 +229,9 @@ def test_a_motor_whose_axes_differ_settles_and_loses_what_the_engine_says(key: s
     losses = got["losses"]
     assert losses["loss"] == pytest.approx(engine["loss"], rel=0.01)
     assert losses["conduction"] == pytest.approx(engine["conduction"], rel=0.015)
-    assert losses["switching"] == pytest.approx(engine["switching"], rel=0.02)
+    # The engine switches the ripple the two axes make on top of the current, as the switched
+    # run does; the averaged run has no ripple, which here is about 2 % of the switching loss.
+    switching_off = 0.01 if fidelity == "switched" else 0.03
+    assert losses["switching"] == pytest.approx(engine["switching"], rel=switching_off)
     t_sink = engine["t_sink"]
     assert losses["tj_peak"] - t_sink == pytest.approx(engine["tj_peak"] - t_sink, rel=0.02)

@@ -325,3 +325,36 @@ def test_a_stage_that_loses_none_of_its_voltage_says_nothing_about_it() -> None:
     loaded = at_speed_and_torque(device, motor, 500.0, 1.0, base)
     # 2 A through 1 V plus 0.03 V an amp: 1.06 V of 150 V.
     assert any(f"{1 - 1.06 / 150:.1%} of the ideal output voltage" in note for note in loaded.stage.notes)
+
+
+def test_a_gan_gate_held_below_nought_adds_its_depth_to_the_dead_times_drop() -> None:
+    """A GaN transistor conducts in reverse through its channel, which opens once the gate is a
+    threshold above the drain: a gate held at -3 V drops 3 V more in the dead time. A body diode's
+    drop does not see the gate."""
+    from pathlib import Path
+
+    from motionsim.device import load_device
+
+    gan = load_device(Path(__file__).parent.parent / "src/motionsim/example_gan.yaml")
+    n = 4
+    role = Role("one", 1, np.full(n, 20.0), np.full(n, 0.5), np.full(n, 0.5), np.ones(n), np.ones(n))
+    point = OperatingPoint(
+        v_dc=24,
+        i_rms=10,
+        modulation_index=0.8,
+        power_factor=0.9,
+        f_sw=1e5,
+        t_sink=60,
+        t_dead=20e-9,
+        v_drive=6,
+        rg_on=2,
+        rg_off=2,
+    )
+    at_nought = mosfet_losses(gan.switch, role, point, 60.0, gan.technology)[0].dead_time
+    held = mosfet_losses(gan.switch, role, replace(point, v_drive_off=-3.0), 60.0, gan.technology)[0].dead_time
+    dead = 2 * 20e-9 * 1e5  # of each period: two dead times, each commutation of the reverse path
+    assert held - at_nought == pytest.approx(dead * 20.0 * 3.0, rel=1e-9)
+    silicon = mosfet_losses(fet().switch, role, point, 60.0, "Si MOSFET")[0].dead_time
+    assert (
+        mosfet_losses(fet().switch, role, replace(point, v_drive_off=-3.0), 60.0, "Si MOSFET")[0].dead_time == silicon
+    )

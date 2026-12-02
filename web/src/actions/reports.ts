@@ -4,6 +4,7 @@
 import { api, Refused } from "../api";
 import type { Candidate, Cycle, Result } from "../api";
 import { designFile } from "../designfile";
+import { assumedNames } from "../drive";
 import { startWaiting } from "../elapsed";
 import { latest } from "../guard";
 import { fetchAgain } from "../refetch";
@@ -93,7 +94,8 @@ export async function saveMarkdown(): Promise<void> {
   const first = focused()?.id;
   const devices = [...new Set([...(first ? [first] : []), ...state.devices])];
   const name = `${fileName(focused()?.name ?? "motionsim")}-report.md`;
-  const asked = { ...request(state), ...motionRequest(state), devices, follow: first };
+  // What the page says is assumed, so that the report's outcome says it too.
+  const asked = { ...request(state), ...motionRequest(state), devices, follow: first, assumed: assumedNames(state) };
   const key = JSON.stringify({ asked, partsAt });
   const current = latest("report");
   ui.savingMd = startWaiting();

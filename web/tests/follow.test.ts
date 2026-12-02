@@ -77,6 +77,13 @@ describe("the starting point of the motor and the design point", () => {
     settle(app.state, setup, low);
     expect(app.state.kind).toBe("induction");
   });
+  it("holds the kind where it is once a point figure is typed, without making the motor the user's", () => {
+    settle(app.state, setup, low);
+    setPath("conditions.rpm", "1200");
+    settle(app.state, setup, industrial);
+    expect(app.state.kind).toBe("pmsm");
+    expect(app.state.kindPicked).toBe(false);
+  });
   it("starts on the kind of motor the part's class of drive runs, with that class's figures", () => {
     const changes = settle(app.state, setup, industrial);
     expect(app.state.kind).toBe("induction");

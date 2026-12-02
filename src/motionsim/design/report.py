@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 
-from motionsim.design.table import check_said, motor_said, outcome_said, said
+from motionsim.design.table import check_said, motor_said, outcome_headline, said
 from motionsim.service.catalogue import FIELDS, MOTOR_NAMES
 from motionsim.text import capital, written
 
@@ -86,7 +86,7 @@ def _head(result: dict) -> list[str]:
         f"{result['date']} · MotionSim {result['motionsim']}, an exploratory tool. Results are estimates from datasheet "
         "values, stated assumptions and simplified models. Verify by measurement before building anything.",
         "",
-        f"**Outcome: {outcome_said(result)}.**",
+        f"**Outcome: {outcome_headline(result)}.**",
         "",
     ]
     if result.get("refusals"):

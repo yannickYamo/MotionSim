@@ -6,6 +6,7 @@ Thresholds here are common practice, not laws. Each is a parameter.
 from __future__ import annotations
 
 import math
+from collections.abc import Sequence
 from dataclasses import dataclass
 from enum import IntEnum
 
@@ -168,31 +169,95 @@ def pulses_check(f_sw: float, period: float, stalled: bool, where: str = "") -> 
     )
 
 
-def _shorted(motor, rpm: float, i_nominal: float | None) -> str | None:
-    """What is said of a trip that shorts the motor through the lower switches above the speed
-    its back-EMF passes the link, as the drive's control does (control/safestate.py, "hybrid"),
-    where the current the short settles at, ψ/Ld, is within the motor's limit and the part's
-    rating; None where it is not, or the motor's figures do not give it."""
-    psi, ld, most = (getattr(motor, k, None) for k in ("flux_linkage", "ld", "i_max"))
-    if not (psi and ld and most):
-        return None
-    current = psi / ld / math.sqrt(2)  # A rms, the most the short drives at any speed
-    if current > most or (i_nominal is not None and current * math.sqrt(2) > i_nominal):
-        return None
-    return (
-        f"the drive's trip shorts the motor through its lower switches above {abs(rpm):.0f} rpm, so nothing reaches "
-        f"the link, and the short drives at most {written(current, 2)} A, under the motor's {most:g} A limit"
+def _cold(motor):
+    """The motor with its magnets at the catalogue's temperature, where its figures were moved
+    to a working one: a cold motor spun fast is the one whose back-EMF is highest."""
+    scale = getattr(motor, "magnet_scale", 1.0)
+    if scale == 1.0:
+        return motor
+    return motor.model_copy(
+        update={k: getattr(motor, k) / scale for k in ("flux_linkage", "kt") if getattr(motor, k, None) is not None}
+        | {"magnet_scale": 1.0}
     )
 
 
-def trip_check(motor, rpm: float, v_dc: float, v_rated: float, i_nominal: float | None = None) -> Check | None:
+def _short(motor, rpm: float, v_dc: float, volts: float, carried: Carried, device: Device) -> Check:
+    """The trip that shorts the motor through its lower switches above the speed its back-EMF
+    passes the link (control/safestate.py, "hybrid"): nothing reaches the link, and the check
+    is on the current of the short. It is the swing as the short begins that is largest, from
+    the current the motor carried at that instant, worked out in time (motor/short.py); the
+    current it settles at flows on while the motor turns."""
+    from motionsim.motor.short import from_size, short_peak
+
+    psi, most = getattr(motor, "flux_linkage", None), getattr(motor, "i_max", None)
+    enters = abs(rpm) * v_dc / volts
+    lead = f"the drive's trip shorts the motor through its lower switches above {enters:.0f} rpm, so nothing reaches the link"
+    if not psi or getattr(motor, "ld", None) is None:
+        return Check(
+            Level.caution,
+            "trip",
+            f"{lead}; the motor's figures do not give the current of the short, which the switches and the "
+            "magnets have to stand",
+            "trip_short",
+        )
+    w_e = abs(rpm) * math.pi / 30 * motor.pole_pairs
+    # The current the motor carried as the trip came, at any angle: the most the motion or the
+    # point has it carry at a speed the short is entered at, or the most the motor is allowed
+    # where that is not known.
+    known = [i for r, i in carried if abs(r) >= enters * (1 - 1e-9)]
+    size = max(known) if known else (most or 0.0) * math.sqrt(2)
+    peak, steady = short_peak(motor, w_e, *from_size(size))
+    rated = device.ratings.i_pulsed or device.ratings.i_nominal
+    rating = "pulsed" if device.ratings.i_pulsed else "continuous"
+    limits = [(rated, f"the part's {rated:g} A {rating} rating")]
+    if most:
+        limits.append((most * math.sqrt(2), f"the motor's {written(most * math.sqrt(2), 3)} A peak limit"))
+    if not math.isfinite(peak):
+        return Check(
+            Level.caution,
+            "trip",
+            f"{lead}; with its iron saturating as the motor's figures say, the short's current would run past "
+            "what they hold: check the motor's short-circuit current with its maker",
+            "trip_short",
+        )
+    begun = (
+        f"the short's current swings to {written(peak, 3)} A as it begins, from {written(size, 3)} A before the trip, "
+        f"and settles at {written(steady, 3)} A"
+    )
+    over = [said for limit, said in limits if peak > limit]
+    on = steady / math.sqrt(2) > device.ratings.i_nominal
+    if over or on:
+        what = (
+            f"above {' and '.join(over)}"
+            if over
+            else f"its settled {written(steady / math.sqrt(2), 3)} A rms above the part's {device.ratings.i_nominal:g} A"
+        )
+        return Check(
+            Level.caution,
+            "trip",
+            f"{lead}, but {begun}: {what}, which risks the switches or the magnets. A lower top speed, a "
+            "motor of more inductance or a part rated for more current takes it",
+            "trip_short",
+        )
+    return Check(Level.ok, "trip", f"{lead}; {begun}, under {' and '.join(s for _, s in limits)}")
+
+
+# (rpm, A peak): the speeds a motion or a point turns at, and the current the motor carries at each.
+Carried = Sequence[tuple[float, float]]
+
+
+def trip_check(motor, rpm: float, op: OperatingPoint, device: Device, carried: Carried = ()) -> Check | None:
     """What a magnet motor does to the link if the drive trips at this speed.
 
     A turning magnet motor is a generator. While the drive runs, it holds the motor's
     voltage down; if it trips with every switch off, the diodes rectify the back-EMF
-    straight into the link. The drive's control shorts the motor instead where the back-EMF
-    passes the link, which holds where the current of the short is within the limits.
+    straight into the link. A drive whose trip shorts the motor instead (op.trip_short) keeps
+    it off the link, and the check is then on the current of the short. The magnets are taken
+    at the catalogue's temperature, never a working one: cold, they drive the most.
+    carried: the current the motor carries at each speed it turns at, where it is known.
     """
+    motor = _cold(motor)
+    v_rated, v_dc = device.ratings.v_max, op.v_dc
     w = abs(rpm) * math.pi / 30
     if getattr(motor, "flux_linkage", None) and getattr(motor, "pole_pairs", None):
         volts = math.sqrt(3) * motor.pole_pairs * w * motor.flux_linkage
@@ -206,17 +271,20 @@ def trip_check(motor, rpm: float, v_dc: float, v_rated: float, i_nominal: float 
             Level.fail,
             "trip",
             text + f", above the device's {v_rated:g} V rating: the diodes would charge "
-            "the link past it. This needs protection that shorts the motor or burns the energy, or a lower top speed",
+            "the link past it, whatever the trip does once the gate supply is lost. This needs a lower top speed "
+            "or a part of a higher rating",
         )
     if volts > v_dc:
-        shorted = _shorted(motor, rpm * v_dc / volts, i_nominal)
-        if shorted is not None:
-            return Check(Level.ok, "trip", text + f", above the {v_dc:g} V supply: {shorted}")
+        if op.trip_short:
+            short = _short(motor, rpm, v_dc, volts, carried, device)
+            return Check(short.level, short.topic, f"{text}, above the {v_dc:g} V supply: {short.message}", short.field)
         return Check(
             Level.caution,
             "trip",
             text + f", above the {v_dc:g} V supply: the motor would charge the link "
-            "through the diodes until it slows. The link capacitor and the supply have to stand that",
+            "through the diodes until it slows. The link capacitor and the supply have to stand that, or the "
+            "trip has to short the motor through its lower switches: say so where the drive's trip is set",
+            "trip_short",
         )
     return Check(Level.ok, "trip", text + ", below the supply: a trip there does no harm to the link")
 
@@ -321,20 +389,29 @@ PAST_THE_DATA = (Code.current_beyond_table, Code.temperature_beyond_data)
 def voltage_checks(device: Device, op: OperatingPoint, result: Result, voltage_share: float) -> list[Check]:
     """The supply against the voltage rating, and what the engine warns of at turn-off."""
     v_max = device.ratings.v_max
-    used = op.v_dc / v_max
+    top = op.v_top
+    used = top / v_max
+    # A battery is held to its voltage at full charge, not the nominal one the loss is worked at.
+    supply = f"supply at full charge, {top:g} V," if top > op.v_dc else "supply"
     if used > 1:
-        out = [Check(Level.fail, "voltage", f"supply {op.v_dc:g} V is above the {v_max:g} V rating")]
+        out = [
+            Check(
+                Level.fail,
+                "voltage",
+                f"{supply} {'is' if top > op.v_dc else f'{top:g} V is'} above the {v_max:g} V rating",
+            )
+        ]
     elif used > voltage_share:
         out = [
             Check(
                 Level.caution,
                 "voltage",
-                f"supply is {used:.0%} of the {v_max:g} V rating; {voltage_share:.0%} or less leaves "
-                "room for switching overshoot, and a battery or braking drive needs more room still",
+                f"{supply} is {used:.0%} of the {v_max:g} V rating; {voltage_share:.0%} or less leaves "
+                "room for switching overshoot, and a braking drive needs more room still",
             )
         ]
     else:
-        out = [Check(Level.ok, "voltage", f"supply is {used:.0%} of the {v_max:g} V rating")]
+        out = [Check(Level.ok, "voltage", f"{supply} is {used:.0%} of the {v_max:g} V rating")]
     for warning in coded(result.rating_warnings, *WARNING_LEVEL):
         level = WARNING_LEVEL[warning.code]
         if level is not None:
@@ -627,8 +704,10 @@ def induced_checks(device: Device, op: OperatingPoint, i_peak: float | None = No
             f"as the other switch of the leg turns on, its edge lifts this gate to about {written(lifted, 2)} V "
             f"through the {written(op.rg_off or 0.0, 3)} Ω it is held off by, against a threshold of "
             f"{written(threshold, 2)} V at 25 °C that falls as the junction heats: the leg could conduct through "
-            "both switches. A Miller clamp, a turn-off level below nought or a separate, lower turn-off path "
-            "holds it off; an estimate from the gate charges",
+            "both switches. A Miller clamp (say so where the gate drive is set, if your driver has one), a "
+            "turn-off level below nought or a separate, lower turn-off path holds it off; an estimate from the "
+            "gate charges",
+            "miller_clamp",
         )
     ]
 

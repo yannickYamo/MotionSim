@@ -5,6 +5,7 @@
 // starting point for the device under test now.
 
 import type { MotorKind, Setup, Suggest } from "./api";
+import { kindHeld } from "./drive";
 import { fieldsOf, remagnetised } from "./motorentry";
 import { POINT_KEYS } from "./state";
 import type { Point, State } from "./state";
@@ -141,7 +142,7 @@ const pointKeys = (state: State): (keyof Point)[] =>
  */
 export function settle(state: State, setup: Setup, suggest: Suggest | null): Change[] {
   const changes: Change[] = [];
-  if (!state.kindPicked && suggest) {
+  if (!kindHeld(state) && suggest) {
     const kinds = Object.keys(suggest.motors).filter((k) => setup.motors[k]);
     const recommended = kinds.find((k) => suggest.motors[k].fit === "recommended");
     if (recommended && recommended !== state.kind) {

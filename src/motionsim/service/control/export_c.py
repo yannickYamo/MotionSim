@@ -33,6 +33,7 @@ from motionsim.control.codegen.replay import (
     replay_in,
     scales,
 )
+from motionsim.control.codegen.unit import one_line
 from motionsim.control.codegen.writer import Generated
 from motionsim.control.presets import Design
 from motionsim.errors import Refusal
@@ -117,7 +118,9 @@ def made_for(data: dict, workspace: Workspace, run_replay: bool = True) -> Made:
     trace = ran.trace
     settled = ready.planned.test.settled
     scheme = ready.scheme
-    about_run = f"{scheme.label} ({scheme.id}), the {ready.kind} test, {trace.time.size} sampling instants"
+    # The label as every file of the bundle says it: on one line, whatever was typed.
+    label = one_line(scheme.label) or scheme.id
+    about_run = f"{label} ({scheme.id}), the {ready.kind} test, {trace.time.size} sampling instants"
     as_run = recorded(generated, trace.wires, trace.values, settled)
     said_run = f"{about_run}: the run itself"
     if closes_inner_loop(scheme):
@@ -144,7 +147,7 @@ def made_for(data: dict, workspace: Workspace, run_replay: bool = True) -> Made:
         replay_in(files_at) if run_replay else {"ran": False, "passed": None, "said": "the replay was not asked for"}
     )
     about = {
-        "label": scheme.label,
+        "label": label,
         "id": scheme.id,
         "design": _design_lines(ready.design),
         "ts": ready.ctx.ts0,

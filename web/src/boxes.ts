@@ -44,8 +44,8 @@ function claim(keys: string[]): void {
   if (keys[0] === "motors") claimMotor(keys[1], last);
   if (keys[0] === "conditions" && (POINT_KEYS as readonly string[]).includes(last)) {
     const typed = { [last]: state.conditions[last as keyof Point] };
+    // It holds the kind where it is (pointOf, read by kindHeld) without making the motor theirs.
     state.pointOf = { ...state.pointOf, [state.kind]: { ...state.pointOf[state.kind], ...typed } };
-    state.kindPicked = true;
     // The link of a drive on the mains, typed: it is held there, no longer where the stage puts it.
     if (last === "v_dc" && state.supply === "mains") state.conditions.link_own = "1";
   }

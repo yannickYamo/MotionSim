@@ -47,6 +47,8 @@ class _Machine(BaseModel):
     usable_voltage: float = Field(default=1.0, gt=0, le=1, exclude=True)
     # Said in every result when the motor's figures were moved to a working temperature.
     temperature_note: str = Field(default="", exclude=True)
+    # What the magnets' flux was multiplied by for that temperature: one at the catalogue's.
+    magnet_scale: float = Field(default=1.0, gt=0, exclude=True)
     # Iron loss, as a catalogue or a no-load test gives it: so many watts at such a speed.
     p_iron: float | None = Field(default=None, ge=0, description="iron loss at n_iron, W; optional")
     n_iron: float | None = Field(default=None, gt=0, description="speed that iron loss was measured at, rpm")
@@ -86,6 +88,8 @@ def at_temperature(machine, t_c: float):
     if machine.type in ("pmsm", "bldc", "dc"):
         for key in magnets:
             changed[key] = getattr(machine, key) * (1 + MAGNET * dt)
+        if magnets:
+            changed["magnet_scale"] = machine.magnet_scale * (1 + MAGNET * dt)
     changed["temperature_note"] = (
         f"motor taken at {t_c:g} °C: winding resistance {1 + COPPER * dt:.2f} times its {CATALOGUE:g} °C value"
         + (
@@ -121,6 +125,7 @@ def _sinusoidal_stage(
     notes: list[str],
     leg_voltage: float,
     l_phase: float | None = None,
+    axes: tuple[float, float, float] | None = None,
 ) -> Stage:
     """Stage for sinusoidal currents. leg_voltage is the DC voltage one leg's swing spans:
     half the link for a three-phase inverter, the full link for an H-bridge."""
@@ -139,6 +144,7 @@ def _sinusoidal_stage(
         period=1.0 / abs(f_out) if f_out else float("inf"),
         stalled=f_out == 0,
         l_phase=l_phase,
+        axes=axes,
         p_electrical=phases * (v_peak / np.sqrt(2)) * i_rms * power_factor,
         p_shaft=p_shaft,
         p_motor_loss=p_loss,

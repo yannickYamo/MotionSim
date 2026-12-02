@@ -158,6 +158,11 @@ def mosfet_losses(
         # have dropped, which is all that taking the dead time out of conduction removed.
         # Its drop is the technology's usual one, said in the result (D157).
         v_reverse = np.maximum(body_drop(technology)[0], voltage(chip, mag, tj))
+    if family(technology) == "gan" and op.v_drive_off:
+        # A GaN transistor has no body diode: in reverse its channel opens once the gate is its
+        # threshold above the drain, so a gate held below nought adds its depth to the drop, on
+        # the usual figure and on a datasheet's curve, which is given at a gate of nought.
+        v_reverse = v_reverse + max(0.0, -op.v_drive_off)
     p_dead = dead * mag * v_reverse
 
     mag_on = mag if role.current_on is None else role.current_on

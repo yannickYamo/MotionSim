@@ -135,15 +135,104 @@ static MS_MAYBE_UNUSED ms_cxd ms_cxd_div(ms_cxd a, ms_cxd b) {
 }
 static MS_MAYBE_UNUSED ms_cxd ms_cxd_turn(double y) { return ms_cxd_of(cos(y), sin(y)); }
 
+/* plant.expm_small: e^m of an n×n matrix (n at most 6), row-major: halved until its largest row
+ * sum is under a half, a Taylor series of twelve terms, squared back. */
+static MS_MAYBE_UNUSED void ms_expm_small(int n, const double *m, double *out) {
+    double x[36], term[36], next[36], norm = 0.0;
+    int halvings = 0, i, j, l, k;
+    for (i = 0; i < n; i++) {
+        double row = 0.0;
+        for (j = 0; j < n; j++) row += fabs(m[i * n + j]);
+        if (row > norm) norm = row;
+    }
+    if (norm > 0.5) halvings = (int)ceil(log2(norm / 0.5));
+    if (halvings < 0) halvings = 0;
+    for (i = 0; i < n * n; i++) x[i] = m[i] / ldexp(1.0, halvings);
+    for (i = 0; i < n * n; i++) term[i] = out[i] = (i / n == i % n) ? 1.0 : 0.0;
+    for (k = 1; k <= 12; k++) {
+        for (i = 0; i < n; i++)
+            for (j = 0; j < n; j++) {
+                double sum = 0.0;
+                for (l = 0; l < n; l++) sum += term[i * n + l] * x[l * n + j];
+                next[i * n + j] = sum / k;
+            }
+        for (i = 0; i < n * n; i++) {
+            term[i] = next[i];
+            out[i] += term[i];
+        }
+    }
+    for (k = 0; k < halvings; k++) {
+        for (i = 0; i < n; i++)
+            for (j = 0; j < n; j++) {
+                double sum = 0.0;
+                for (l = 0; l < n; l++) sum += out[i * n + l] * out[l * n + j];
+                next[i * n + j] = sum;
+            }
+        for (i = 0; i < n * n; i++) out[i] = next[i];
+    }
+}
+
+/* A complex number as the 2×2 matrix that multiplies (re, im) by it. */
+static MS_MAYBE_UNUSED void ms_as_matrix(ms_cxd z, double *out) {
+    out[0] = z.re;
+    out[1] = -z.im;
+    out[2] = z.im;
+    out[3] = z.re;
+}
+
+/* plant.winding_period: the winding through one period with the voltage held, seen from the
+ * rotor: Φ (pole), Γ (gain) and E (emf) as 2×2 row-major matrices on (d, q). */
+static MS_MAYBE_UNUSED void ms_winding_period(double rs, double ld, double lq, double ts, double w, double *pole,
+                                              double *gain, double *emf) {
+    if (ld == lq) {
+        double keep = rs > 0 ? exp(-rs * ts / ld) : 1.0;
+        double reach = rs > 0 ? (1.0 - keep) / rs : ts / ld;
+        ms_cxd back = ms_cxd_turn(-(w * ts)), p = ms_cxd_of(keep * back.re, keep * back.im);
+        ms_cxd e = (rs != 0.0 || w != 0.0)
+                       ? ms_cxd_div(ms_cxd_of((1.0 - p.re) * ld, -p.im * ld), ms_cxd_of(rs, w * ld))
+                       : ms_cxd_of(ts, 0.0);
+        ms_as_matrix(p, pole);
+        gain[0] = gain[3] = reach;
+        gain[1] = gain[2] = 0.0;
+        ms_as_matrix(e, emf);
+        return;
+    }
+    {
+        double m[36] = {0}, whole[36], turn[4], mid[4];
+        int i, j;
+        m[0] = -rs / ld;
+        m[1] = w * lq / ld;
+        m[6] = -w * ld / lq;
+        m[7] = -rs / lq;
+        m[2] = 1.0 / ld;
+        m[9] = 1.0 / lq;
+        m[4] = m[11] = 1.0;
+        m[15] = w;
+        m[20] = -w;
+        for (i = 0; i < 36; i++) m[i] *= ts;
+        ms_expm_small(6, m, whole);
+        ms_as_matrix(ms_cxd_turn(w * ts), turn);
+        for (i = 0; i < 2; i++)
+            for (j = 0; j < 2; j++) {
+                pole[i * 2 + j] = whole[i * 6 + j];
+                mid[i * 2 + j] = whole[i * 6 + 2 + j];
+                emf[i * 2 + j] = whole[i * 6 + 4 + j];
+            }
+        for (i = 0; i < 2; i++)
+            for (j = 0; j < 2; j++) gain[i * 2 + j] = mid[i * 2] * turn[j] + mid[i * 2 + 1] * turn[2 + j];
+    }
+}
+
 /* plant.held_voltage: the voltage a stage that holds its output through each period has to
- * hold for the motor to stay at a settled point (v_d, v_q), seen at the end of the period. */
-static MS_MAYBE_UNUSED ms_cxd ms_held_voltage(double rs, double lq, double ts, double omega_e, double v_d,
+ * hold for the motor to stay at a settled point (v_d, v_q), seen at the end of the period:
+ * Γ⁻¹·E·diag(1/Ld, 1/Lq)·v. */
+static MS_MAYBE_UNUSED ms_cxd ms_held_voltage(double rs, double ld, double lq, double ts, double omega_e, double v_d,
                                               double v_q) {
-    double keep = rs > 0 ? exp(-rs * ts / lq) : 1.0;
-    double reach = rs > 0 ? (1.0 - keep) / rs : ts / lq;
-    ms_cxd under = ms_cxd_of(reach * rs, reach * (omega_e * lq));
-    ms_cxd back = ms_cxd_turn(-(omega_e * ts));
-    ms_cxd v = ms_cxd_of(v_d, v_q);
-    if (hypot(under.re, under.im) < 1e-300) return v;
-    return ms_cxd_div(ms_cxd_mul(v, ms_cxd_of(1.0 - keep * back.re, -(keep * back.im))), under);
+    double pole[4], gain[4], emf[4], det, x, y;
+    ms_winding_period(rs, ld, lq, ts, omega_e, pole, gain, emf);
+    det = gain[0] * gain[3] - gain[1] * gain[2];
+    if (fabs(det) < 1e-300) return ms_cxd_of(v_d, v_q);
+    x = emf[0] * (v_d / ld) + emf[1] * (v_q / lq);
+    y = emf[2] * (v_d / ld) + emf[3] * (v_q / lq);
+    return ms_cxd_of((gain[3] * x - gain[1] * y) / det, (gain[0] * y - gain[2] * x) / det);
 }

@@ -79,6 +79,9 @@ export function applyPreset(p: LoadPreset): void {
   state.phases = phases;
   state.loadKind = p.id;
   state.sink.c_link_uf = linkOf(p, state.sink.c_link_uf);
+  // Such a product's drive shorts its motor on a trip: said where the application says so, and
+  // never taken back from a user who said it.
+  if (p.trip_short) state.conditions.trip_short = "1";
   res.cycle = res.lab = null;
   save(state);
 }

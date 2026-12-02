@@ -1,6 +1,7 @@
 // The design on the page as a design file: the file `motionsim design run` takes, so that
 // what was set up here can be run, kept and compared from a terminal or by an agent.
 
+import { assumedNames } from "./drive";
 import { motionRequest, request, tied } from "./state";
 import type { State } from "./state";
 
@@ -88,6 +89,9 @@ export function designFile(state: State, examples: Set<string>, lead: string | u
   const heatsink = given(motion.heatsink);
   if (heatsink.rth !== undefined) design.heatsink = heatsink;
   if (motion.c_link !== null) design.c_link = motion.c_link;
+  // What is still the page's starting motor or load: the run says its outcome is on an assumed drive.
+  const assumed = assumedNames(state);
+  if (assumed.length) design.assumed = assumed;
   const own = devices.filter((d) => d.endsWith(".device.yaml"));
   const head = [
     "# A design saved from the MotionSim page. Run it with `motionsim design run` and this file's name.",

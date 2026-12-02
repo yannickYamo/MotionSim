@@ -53,7 +53,7 @@ def _solved(data: dict, conditions: dict, workspace: Workspace, *, spread: bool)
     from motionsim.drivers import at_speed_and_torque
 
     motor = _motor(data["motor"])
-    op = _conditions(conditions, motor)
+    op = _conditions(conditions, motor, data.get("supply"))
     device = workspace.device(data["device"])
     rpm, torque = point(conditions)
     gate = _gate(device, op, motor, conditions)

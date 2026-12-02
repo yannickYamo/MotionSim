@@ -11,6 +11,8 @@
 
 import { api } from "../api";
 import { Unreachable } from "../api/answers";
+import { appServed } from "../api/transport";
+import { withoutApp } from "../chat/chat";
 import { liveLab, livened } from "../control/carry";
 import type { LabDoc, LabLive } from "../control/carry";
 import { carry, readSaved } from "../control/carry";
@@ -186,12 +188,17 @@ export function adoptDesign(given: State): void {
 }
 
 /** What the session holds, or nothing where it cannot be read. The chat speaks through the
- *  session: where the server keeps none, it is not offered. */
+ *  session: where the server keeps none, Ask says what it needs. */
 async function held() {
+  // A server started without the app extra keeps no session: not asked for, it is said at Ask.
+  if (appServed() === false) {
+    withoutApp();
+    return null;
+  }
   try {
     return await sessionApi.read();
   } catch (e) {
-    if (e instanceof NoSession) document.getElementById("chat-panel")?.remove();
+    if (e instanceof NoSession) withoutApp();
     return null;
   }
 }

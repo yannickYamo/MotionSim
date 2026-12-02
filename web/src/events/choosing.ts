@@ -224,10 +224,21 @@ export function onChange(e: Event): void {
   changedOther(el, file);
 }
 
+/** A yes or no of the drive ticked or unticked: worked out again with it. */
+function pickTick(el: HTMLInputElement): void {
+  const path = el.dataset.tick!;
+  setPath(path, el.checked ? "1" : "", false);
+  save(app.state);
+  draw.panel(true);
+  at(`[data-tick="${path}"]`)?.focus();
+  schedule();
+}
+
 /** A change to what is compared, a setup file chosen, or a choice in a list. */
 function changedOther(el: HTMLInputElement, file: File | undefined): void {
   const data = el.dataset;
   if (el.matches("[data-edge-limit]")) return pickEdgeLimit(el);
+  if (data.tick !== undefined) return pickTick(el);
   if (data.boardChoose !== undefined) return chooseOnBoard(el);
   if (data.variant === "sweep.key") return sweepKeyChosen(el as unknown as HTMLSelectElement);
   if (data.setupFile !== undefined && file) {

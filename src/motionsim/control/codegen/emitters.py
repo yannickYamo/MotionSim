@@ -737,72 +737,94 @@ if (size <= most) {
 
 
 def current_discrete_dq(u: Unit) -> None:
-    """discrete.CurrentDiscrete: the complex-vector regulator designed at the sampling rate."""
+    """discrete.CurrentDiscrete: the regulator designed at the sampling rate, on the winding's
+    matrices through a held period (plant.winding_period, ms_winding_period)."""
     gain, bemf = u.param("gain"), u.param("bemf_feedforward")
     u.param("voltage_share")
     reach = u.derived("reach", u.block._reach, "V/V", "voltage_share · m_max / 2")
-    (a_d, b_d), (a_q, b_q) = u.block._winding(u.ctx.ld), u.block._winding(u.ctx.lq)
-    names = {
-        "a_d": u.derived("a_d", a_d, "", "exp(−Rs·Ts/Ld): the d-axis winding's decay in a period"),
-        "b_d": u.derived("b_d", b_d, "A/V", "(1 − a_d)/Rs: the d-axis winding's answer to a held volt"),
-        "a_q": u.derived("a_q", a_q, "", "exp(−Rs·Ts/Lq)"),
-        "b_q": u.derived("b_q", b_q, "A/V", "(1 − a_q)/Rs"),
-    }
-    u.fields += ["ms_cx u, before;", "double start_d, start_q;", "int has_start;"]
-    u.code(u.reset, "b->u = b->before = ms_cx_of(MS_C(0.0), MS_C(0.0));\nb->has_start = 0;")
+    u.fields += [
+        "ms_real u[2], before[2];",
+        "double start_d, start_q, w_at, pole[4], gain[4], emf[4], inverse[4];",
+        "int has_start, has_period;",
+    ]
+    u.code(
+        u.reset, "b->u[0] = b->u[1] = b->before[0] = b->before[1] = MS_C(0.0);\nb->has_start = 0;\nb->has_period = 0;"
+    )
     u.code(u.warm, "b->has_start = 1;\nb->start_d = st->v_d;\nb->start_q = st->v_q;")
     u.code(
         u.step,
         """
-ms_real k = $gain, w = in_omega_e, most, size;
-ms_cx error = ms_cx_of(in_id_ref - in_i_d, in_iq_ref - in_i_q);
-ms_cx turn = ms_cx_turn(-(w * CTX_TS));
-/* The error of the instant before, turned and decayed as the winding would have left it. */
-ms_cx gone = ms_cx_mul(turn, ms_cx_of($a_d * b->before.re, $a_q * b->before.im));
-ms_cx forward = ms_cx_of(MS_C(0.0), MS_C(0.0)), held, v;
+ms_real k = $gain, w = in_omega_e, most, size, gone[2], error[2], forward[2] = {MS_C(0.0), MS_C(0.0)}, held[2], v[2];
+if (!b->has_period || b->w_at != (double)w) {
+    /* The winding's matrices at this speed: worked out again only when the speed moves. */
+    double det;
+    ms_winding_period(CTX_RS, CTX_LD, CTX_LQ, CTX_TS, (double)w, b->pole, b->gain, b->emf);
+    det = b->gain[0] * b->gain[3] - b->gain[1] * b->gain[2];
+    b->inverse[0] = b->gain[3] / det;
+    b->inverse[1] = -b->gain[1] / det;
+    b->inverse[2] = -b->gain[2] / det;
+    b->inverse[3] = b->gain[0] / det;
+    b->w_at = (double)w;
+    b->has_period = 1;
+}
+error[0] = in_id_ref - in_i_d;
+error[1] = in_iq_ref - in_i_q;
+/* The error of the instant before, as the winding would have left it. */
+gone[0] = (ms_real)(b->pole[0] * b->before[0] + b->pole[1] * b->before[1]);
+gone[1] = (ms_real)(b->pole[2] * b->before[0] + b->pole[3] * b->before[1]);
 if ($bemf && w != MS_C(0.0)) {
     /* The voltage that holds the back-EMF off, through the same model. */
-    ms_cx pole = ms_cx_scale($a_q, turn);
-    ms_cx top = ms_cx_mul(ms_cx_of(MS_C(0.0), w * CTX_PSI), ms_cx_of(MS_C(1.0) - pole.re, -pole.im));
-    forward = ms_cx_div(top, ms_cx_of($b_q * CTX_RS, $b_q * (w * CTX_LQ)));
+    double e0 = b->emf[1] * ((double)w * CTX_PSI / CTX_LQ), e1 = b->emf[3] * ((double)w * CTX_PSI / CTX_LQ);
+    forward[0] = (ms_real)(b->inverse[0] * e0 + b->inverse[1] * e1);
+    forward[1] = (ms_real)(b->inverse[2] * e0 + b->inverse[3] * e1);
 }
-held = b->u;
+held[0] = b->u[0];
+held[1] = b->u[1];
 if (b->has_start) {
     /* A drive already running: the integrator holds what the settled voltage needs. */
-    ms_cxd start = ms_held_voltage(CTX_RS, CTX_LQ, CTX_TS, (double)w, b->start_d, b->start_q);
-    b->u = ms_cx_sub(ms_cx_of((ms_real)start.re, (ms_real)start.im), forward);
+    ms_cxd start = ms_held_voltage(CTX_RS, CTX_LD, CTX_LQ, CTX_TS, (double)w, b->start_d, b->start_q);
+    b->u[0] = (ms_real)start.re - forward[0];
+    b->u[1] = (ms_real)start.im - forward[1];
     b->has_start = 0;
-    held = b->u;
+    held[0] = b->u[0];
+    held[1] = b->u[1];
 } else {
-    b->u = ms_cx_add(b->u, ms_cx_scale(k, ms_cx_of((error.re - gone.re) / $b_d, (error.im - gone.im) / $b_q)));
+    ms_real x = error[0] - gone[0], y = error[1] - gone[1];
+    b->u[0] += k * (ms_real)(b->inverse[0] * x + b->inverse[1] * y);
+    b->u[1] += k * (ms_real)(b->inverse[2] * x + b->inverse[3] * y);
 }
-b->before = error;
-v = ms_cx_add(b->u, forward);
+b->before[0] = error[0];
+b->before[1] = error[1];
+v[0] = b->u[0] + forward[0];
+v[1] = b->u[1] + forward[1];
 most = $reach * in_v_dc;
-size = ms_cx_abs(v);
+size = MS_HYPOT(v[0], v[1]);
 out_limited = MS_C(0.0);
 if (size > most) {
     /* Held to the circle, and the regulator's memory with it. */
-    ms_cx made;
-    v = ms_cx_scale(most / size, v);
-    b->u = ms_cx_sub(v, forward);
-    made = ms_cx_sub(b->u, held);
-    b->before = ms_cx_of(made.re * $b_d / k + gone.re, made.im * $b_q / k + gone.im);
+    ms_real m0, m1;
+    v[0] *= most / size;
+    v[1] *= most / size;
+    b->u[0] = v[0] - forward[0];
+    b->u[1] = v[1] - forward[1];
+    m0 = b->u[0] - held[0];
+    m1 = b->u[1] - held[1];
+    b->before[0] = (ms_real)(b->gain[0] * m0 + b->gain[1] * m1) / k + gone[0];
+    b->before[1] = (ms_real)(b->gain[2] * m0 + b->gain[3] * m1) / k + gone[1];
     out_limited = MS_C(1.0);
 }
-out_v_d = v.re;
-out_v_q = v.im;
-out_err_d = error.re;
-out_err_q = error.im;
-out_int_d = b->u.re;
-out_int_q = b->u.im;
-out_ff_d = forward.re;
-out_ff_q = forward.im;
+out_v_d = v[0];
+out_v_q = v[1];
+out_err_d = error[0];
+out_err_q = error[1];
+out_int_d = b->u[0];
+out_int_q = b->u[1];
+out_ff_d = forward[0];
+out_ff_q = forward[1];
 """,
         gain=gain,
         bemf=bemf,
         reach=reach,
-        **names,
     )
 
 
@@ -924,7 +946,7 @@ OBSERVER_WARM = """
     double w = CTX_PP * st->omega_m, g = (double)$g;
     ms_cxd turn = ms_cxd_turn(st->theta), back = ms_cxd_turn(-(w * CTX_TS)), turned = ms_cxd_mul(turn, back);
     ms_cxd i_dq = ms_cxd_of(st->i_d, st->i_q), last = ms_cxd_mul(ms_cxd_mul(i_dq, turn), back);
-    ms_cxd held = ms_cxd_mul(ms_held_voltage(CTX_RS, CTX_LQ, CTX_TS, w, st->v_d, st->v_q), turn);
+    ms_cxd held = ms_cxd_mul(ms_held_voltage(CTX_RS, CTX_LD, CTX_LQ, CTX_TS, w, st->v_d, st->v_q), turn);
     ms_cxd first = ms_cxd_mul(held, ms_cxd_turn(w * CTX_TS));
     double reach = (double)CTX_PSI + ((double)CTX_LD - (double)CTX_LQ) * st->i_d;
     ms_cxd emf = ms_cxd_of(-turned.im * w * reach, turned.re * w * reach);

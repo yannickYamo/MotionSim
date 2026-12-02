@@ -9,10 +9,14 @@ import io
 import json
 import re
 import zipfile
+from dataclasses import replace
 from functools import cache
 
+import numpy as np
 import pytest
 import yaml
+from hypothesis import given, settings
+from hypothesis import strategies as st
 from test_control_bench import posted, started, workspace
 
 from motionsim import cli
@@ -35,7 +39,7 @@ PARTS = (
 )
 # The least-loss scheme is exported where the motor has no iron loss to weigh: it is then the
 # plain current reference, and so is its C.
-# Injection is not offered on these parts (alike axes); its refusal is in test_control_injection.py.
+# Injection is not exported; its refusal is in test_control_injection.py.
 REFUSED = sorted(set(BUILDERS) - set(SCHEMES) - {"least_loss_torque", "sensorless_hfi"})
 # Words a maker's name or a real part number would show as.
 MAKERS = re.compile(
@@ -163,11 +167,9 @@ def test_the_bundle_holds_the_law_its_replay_and_a_readme_that_says_what_was_sho
 @needs_compiler
 def test_a_salient_motor_takes_the_solver_and_still_steps_as_the_simulation() -> None:
     ws = workspace()
-    data = started("example-sic-module", ws)
-    motor = dict(data["motor"])
-    inductance = motor.pop("l")
-    motor |= {"magnets": "interior", "ld": inductance, "lq": 2.5 * inductance}
-    out = bundle(data | {"motor": motor, "scheme": "foc_high_speed"}, ws)
+    data = started("example-sic-module", ws)  # the car's motor: buried magnets, Lq 2.5 times Ld
+    assert data["motor"]["lq"] > data["motor"]["ld"]
+    out = bundle(data | {"scheme": "foc_high_speed"}, ws)
     assert "ms_fminbound" in unzipped(out["zip"])["core/motionsim_ctrl.c"]
     assert out["replay"]["passed"], out["replay"]["said"]
 
@@ -416,3 +418,94 @@ def test_a_replay_that_parts_from_the_run_says_where_it_first_did() -> None:
     assert r["ran"] and not r["passed"]
     assert "double: FAILED" in r["said"] and ", first past it at sample 150 on " in r["said"], r["said"]
     assert "float: passed" in r["said"] and "first past it" not in r["said"].split(";")[0]
+
+
+# Text a person could type as a scheme's label, worst first: what ends a comment, a string or
+# a line, joins lines, reads as a trigraph, turns the text around or is no word at all.
+HOSTILE = (
+    ".incbin",
+    ".include",
+    "#include <x>",
+    "\n",
+    "\r\n",
+    "\r",
+    "*/",
+    "/*",
+    '"',
+    "'",
+    "\\",
+    "\x00",
+    " ",
+    " ",
+    "\x85",
+    "??/",
+    "‮",
+    "\t",
+)
+labels = st.lists(
+    st.one_of(st.sampled_from(HOSTILE), st.text(st.characters(exclude_categories=()), max_size=12)),
+    max_size=12,
+).map("".join)
+
+
+@cache
+def plain_law() -> tuple:
+    ws = workspace()
+    base = started("example-mosfet", ws)
+    scheme = next(x for x in posted("/api/control/presets", base, ws)["schemes"] if x["id"] == "foc_torque")
+    ready = prepared(base | {"scheme": scheme}, ws)
+    check(ready.compiled)
+    return ready, generate(ready.compiled, ready.ctx, ["a made-up design"])
+
+
+@settings(max_examples=100, deadline=None)
+@given(label=labels)
+def test_any_label_reaches_every_file_as_one_line_of_words(label) -> None:
+    """Whatever a scheme's label holds, the C it is written into is the same code with other
+    words in its comments, and the replay's data file keeps its lines: a label never breaks a
+    file or reaches its code."""
+    from motionsim.control.codegen.firmware import outside, uncommented
+    from motionsim.control.codegen.replay import Recording, data_text
+
+    ready, plain = plain_law()
+    compiled = replace(ready.compiled, scheme=replace(ready.compiled.scheme, label=label))
+    g = generate(compiled, ready.ctx, [label])
+    for written, before in ((g.header, plain.header), (g.source, plain.source)):
+        assert uncommented(written) == uncommented(before)
+        assert outside(written) is None
+        written.encode("utf-8")
+    text = data_text(g, Recording(np.zeros((2, len(g.inputs))), np.zeros((2, len(g.wires))), None), label)
+    text.encode("utf-8")
+    lines = text.split("\n")
+    assert lines[0] == "motionsim-replay 1" and lines[1].startswith("# ") and lines[2].startswith("# columns: ")
+    assert lines[3].startswith("warm 0 ") and lines[4] == "samples 2"
+    assert len(text.splitlines()) == len(lines) - 1 == 7
+
+
+@needs_compiler
+def test_an_export_whose_label_is_any_text_answers_and_its_replay_passes() -> None:
+    """The export asked over the service with a label of every hostile kind, and with one
+    longer than any line the replay reads at once: answered, the C compiled and replayed."""
+    ws = workspace()
+    base = started("example-mosfet", ws)
+    scheme = next(x for x in posted("/api/control/presets", base, ws)["schemes"] if x["id"] == "foc_torque")
+    for label in ("".join(HOSTILE) + "\ud800 é 漢字", "x\n" * 6000):
+        status, body = dispatch("/api/control/export_c", base | {"scheme": scheme | {"label": label}}, ws)
+        assert status == 200, body
+        assert body["replay"]["passed"], body["replay"]["said"]
+        assert body["label"] == label
+        files = unzipped(base64.b64decode(body["bundle"]["base64"]))
+        assert json.loads(files["scheme.json"])["label"] == label  # the scheme as given, to load again
+        for data in ("test/replay_data.txt", "test/replay_data_float.txt"):
+            assert files[data].split("\n")[2].startswith("# columns: ")
+        assert "FAILED" not in files["README.md"] and "did not compile" not in files["README.md"]
+
+
+def test_a_replay_that_could_not_read_its_data_is_said_in_the_readme() -> None:
+    """A precision that compiled but whose replay refused its data file is said as failed, in
+    the words the replay gave, never a fault."""
+    from motionsim.control.codegen.bundle import _verified
+
+    found = {"compiled": True, "passed": False, "said": "a line before the samples cannot be read"}
+    lines = _verified({"ran": True, "precisions": {"double": found}, "compiler": "cc"})
+    assert "**FAILED**" in lines[0] and "a line before the samples cannot be read" in lines[0]

@@ -600,6 +600,7 @@ def test_a_design_the_data_cannot_decide_says_so_and_exits_with_its_own_status(t
     setup["devices"] = [str(workspace.paths()[name])]
     setup["conditions"] = {"v_dc": 400, "rpm": 2000, "torque": 1.0, "f_sw": 20000, "t_sink": 60}
     setup["motor"] = {"type": "pmsm", **page.setup(workspace)["motors"]["pmsm"]["values"]}
+    del setup["assumed"]  # the motor and the point are this test's own
     file.write_text(yaml.safe_dump(setup), encoding="utf-8")
     capsys.readouterr()
     code = cli.main(["design", "run", str(file), "--json", "--skip", "drive", "--skip", "build", "--skip", "motion"])

@@ -48,12 +48,22 @@ export async function send<T>(route: string, data: unknown, signal?: AbortSignal
   return answerOf<T>(route, answer.status, answer.body);
 }
 
+/** Whether the local server has the app extra, which serves the session and Ask: as
+ *  engine/mode.json says; null where it does not say (the development server, an older one),
+ *  and the session is asked for to find out. */
+let app: boolean | null = null;
+export const appServed = (): boolean | null => app;
+
 /** Where the engine is, as the small file beside the page says: true for a local server,
  *  false for the browser, null where there is no such file (the development server). */
 export async function whereEngineIs(): Promise<boolean | null> {
   try {
     const said = await fetch("engine/mode.json");
-    if (said.ok) return Boolean(((await said.json()) as { server?: unknown }).server);
+    if (said.ok) {
+      const where = (await said.json()) as { server?: unknown; app?: unknown };
+      app = typeof where.app === "boolean" ? where.app : null;
+      return Boolean(where.server);
+    }
   } catch {
     /* no such file: ask the server itself */
   }

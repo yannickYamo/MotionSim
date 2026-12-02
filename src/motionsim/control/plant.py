@@ -33,7 +33,6 @@ path: the three currents sum to nought.
 
 from __future__ import annotations
 
-import cmath
 import math
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -65,20 +64,105 @@ class Machine:
         return 1.5 * self.pole_pairs * (self.psi * i_q + (self.ld - self.lq) * i_d * i_q)
 
 
-def held_voltage(rs: float, lq: float, ts: float, omega_e: float, v_d: float, v_q: float) -> complex:
+Matrix = tuple[float, float, float, float]  # 2×2, row by row
+Period = tuple[Matrix, Matrix, Matrix]
+
+
+def winding_period(rs: float, ld: float, lq: float, ts: float, omega_e: float) -> Period:
+    """The winding through one sampling period, seen from the rotor, with the voltage held in
+    the stator's frame through it and taken at the rotor's angle at the period's END:
+
+        i[k+1] = Φ·i[k] + Γ·v − E·(0, ω·ψ/Lq)
+
+    as three 2×2 matrices on (d, q), row by row. With A the winding's own matrix in the rotor's
+    frame, Φ = e^(A·Ts), E = ∫ e^(A·s) ds over the period, and Γ = ∫ e^(A·s)·B·R(ω·s) ds, B =
+    diag(1/Ld, 1/Lq) and R the turn of the held voltage against the rotor. With one inductance
+    on both axes they are a·R(−ω·Ts), b·I and the complex (1 − a·e^(−jωTs))·L/(R + jωL) as a
+    turn and a stretch: those are given in closed form. Otherwise all three are blocks of one
+    exponential,
+
+        exp([[A, B, I], [0, −ω·J, 0], [0, 0, 0]]·Ts),
+
+    Γ its top middle block turned on by R(ω·Ts), E its top right. Every step is one rounding, in
+    the order `ms_winding_period` in the C runtime takes them (see cx.py)."""
+    if ld == lq:
+        keep = math.exp(-rs * ts / ld) if rs > 0 else 1.0
+        reach = (1.0 - keep) / rs if rs > 0 else ts / ld
+        pole = complex(keep * math.cos(-(omega_e * ts)), keep * math.sin(-(omega_e * ts)))
+        if rs != 0.0 or omega_e != 0.0:
+            emf = cx.div(complex((1.0 - pole.real) * ld, -pole.imag * ld), complex(rs, omega_e * ld))
+        else:
+            emf = complex(ts, 0.0)
+        return _as_matrix(pole), (reach, 0.0, 0.0, reach), _as_matrix(emf)
+    m = [0.0] * 36
+    m[0], m[1], m[6], m[7] = -rs / ld, omega_e * lq / ld, -omega_e * ld / lq, -rs / lq
+    m[2], m[9] = 1.0 / ld, 1.0 / lq
+    m[4] = m[11] = 1.0
+    m[15], m[20] = omega_e, -omega_e
+    whole = expm_small(6, [x * ts for x in m])
+    turn = _as_matrix(complex(math.cos(omega_e * ts), math.sin(omega_e * ts)))
+    phi = (whole[0], whole[1], whole[6], whole[7])
+    mid = (whole[2], whole[3], whole[8], whole[9])
+    emf_m = (whole[4], whole[5], whole[10], whole[11])
+    gain = (
+        mid[0] * turn[0] + mid[1] * turn[2],
+        mid[0] * turn[1] + mid[1] * turn[3],
+        mid[2] * turn[0] + mid[3] * turn[2],
+        mid[2] * turn[1] + mid[3] * turn[3],
+    )
+    return phi, gain, emf_m
+
+
+def _as_matrix(z: complex) -> Matrix:
+    """A complex number as the 2×2 matrix that multiplies (re, im) by it."""
+    return (z.real, -z.imag, z.imag, z.real)
+
+
+def expm_small(n: int, m: list[float]) -> list[float]:
+    """e^m of an n×n matrix, row by row: halved until its largest row sum is under a half, a
+    Taylor series of twelve terms, squared back. Twelve terms at a half leave under 1e-16 of
+    what is kept. As `ms_expm_small`, one rounding at a time in the same order."""
+    norm = 0.0
+    for i in range(n):
+        row = 0.0
+        for j in range(n):
+            row += abs(m[i * n + j])
+        norm = max(norm, row)
+    halvings = max(0, math.ceil(math.log2(norm / 0.5))) if norm > 0.5 else 0
+    scale = math.ldexp(1.0, halvings)
+    x = [v / scale for v in m]
+    term = [1.0 if i // n == i % n else 0.0 for i in range(n * n)]
+    out = list(term)
+    for k in range(1, 13):
+        term = [sum_row(term, x, n, i, j) / k for i in range(n) for j in range(n)]
+        out = [a + b for a, b in zip(out, term, strict=True)]
+    for _ in range(halvings):
+        out = [sum_row(out, out, n, i, j) for i in range(n) for j in range(n)]
+    return out
+
+
+def sum_row(a: list[float], b: list[float], n: int, i: int, j: int) -> float:
+    """Row i of a by column j of b, added from the first term on."""
+    total = 0.0
+    for col in range(n):
+        total += a[i * n + col] * b[col * n + j]
+    return total
+
+
+def held_voltage(rs: float, ld: float, lq: float, ts: float, omega_e: float, v_d: float, v_q: float) -> complex:
     """The voltage a stage that holds its output through each period has to hold for a motor
     to stay at a settled point, seen from the rotor at the END of the period, given the
-    voltage (v_d, v_q) the equations in continuous time settle to. The winding through a
-    period under a held voltage is i[k+1] = a·e^(−jωTs)·i[k] + b·v − (back-EMF), a =
-    e^(−R·Ts/L), b = (1 − a)/R, which stands still for v = v_cont·(1 − a·e^(−jωTs)) /
-    (b·(R + jωL)): the settled voltage turned back by about half the angle of a period.
-    Exact for one inductance on both axes; the q axis's is taken where they differ."""
-    keep = math.exp(-rs * ts / lq) if rs > 0 else 1.0
-    reach = (1.0 - keep) / rs if rs > 0 else ts / lq
-    under = reach * complex(rs, omega_e * lq)
-    if abs(under) < 1e-300:
+    voltage (v_d, v_q) the equations in continuous time settle to. A settled point stands
+    still in the period's equations (winding_period) where Γ·v = E·B·v_cont, B = diag(1/Ld,
+    1/Lq): the settled voltage turned back by about half the angle of a period. With one
+    inductance it is v_cont·(1 − a·e^(−jωTs)) / (b·(R + jωL)). As `ms_held_voltage`."""
+    _, gain, emf = winding_period(rs, ld, lq, ts, omega_e)
+    det = gain[0] * gain[3] - gain[1] * gain[2]
+    if abs(det) < 1e-300:
         return complex(v_d, v_q)
-    return cx.div(cx.mul(complex(v_d, v_q), 1.0 - keep * cmath.exp(-1j * omega_e * ts)), under)
+    x = emf[0] * (v_d / ld) + emf[1] * (v_q / lq)
+    y = emf[2] * (v_d / ld) + emf[3] * (v_q / lq)
+    return complex((gain[3] * x - gain[1] * y) / det, (gain[0] * y - gain[2] * x) / det)
 
 
 @dataclass(frozen=True)

@@ -347,7 +347,40 @@ def _earlier(data: dict) -> bool:
     )
 
 
-def conditions(data: dict, default_pwm: Pwm = Pwm.sine) -> OperatingPoint:
+# A lithium-ion cell charges to 4.2 V against the 3.6 V it is named by: a battery's voltage
+# at full charge, where the user gives no figure of their own.
+CHARGED = 4.2 / 3.6
+
+
+def _charged(data: dict, v_dc: float, supply: str | None) -> float | None:
+    """V, the most a battery reaches, at full charge: as given, or by lithium-ion cells' share.
+    None for a supply that holds its voltage."""
+    given = data.get("v_charged")
+    if supply != "battery":
+        return None
+    if given in (None, ""):
+        return round(v_dc * CHARGED, 1)
+    charged = _number(given, "battery voltage at full charge", low=1, high=2000, field="v_charged")
+    if charged < v_dc:
+        raise Refusal(
+            f"a battery of {v_dc:g} V reaches at least that much at full charge, and {charged:g} V was given",
+            "give the voltage it reaches at full charge, or leave it empty for 4.2 V a cell",
+            "v_charged",
+        )
+    return charged
+
+
+def _yes(data: dict, key: str, said: str) -> bool:
+    """A yes or no the user gave: true, or false where it was left out."""
+    value = data.get(key)
+    if value in (None, "", False, "false", "0", 0):
+        return False
+    if value in (True, "true", "1", 1):
+        return True
+    raise Refusal(f"{said} is yes or no", "true or false", key)
+
+
+def conditions(data: dict, default_pwm: Pwm = Pwm.sine, supply: str | None = None) -> OperatingPoint:
     """The supply, the switching, the gate drive and the cooling a stage is run with, each
     within the bounds a real drive lies in. The one check of these, whoever asks: the page,
     a design file and every command take their conditions through here.
@@ -381,10 +414,13 @@ def conditions(data: dict, default_pwm: Pwm = Pwm.sine) -> OperatingPoint:
         t_dead=t_dead,
         t_dead_given=t_dead_given,
         t_min_pulse=t_min_pulse,
+        v_dc_peak=_charged(data, v_dc, supply),
         v_drive=_optional(data, "v_drive"),
         v_drive_off=_low_level(data),
         rg_on=_optional(data, "rg_on"),
         rg_off=_optional(data, "rg_off"),
+        miller_clamp=_yes(data, "miller_clamp", "whether the gate driver has a Miller clamp"),
+        trip_short=_yes(data, "trip_short", "whether the trip shorts the motor"),
         l_loop=_optional(data, "l_loop"),
         parallel=_count(data.get("parallel", 1), "devices in parallel", low=1, high=12, field="parallel"),
         edge_limit=edge_limit(data),
@@ -403,9 +439,10 @@ def edge_limit(data: dict) -> str:
     return named
 
 
-def _conditions(data: dict, motor) -> OperatingPoint:
-    """The conditions for a motor: its usual modulation where none is asked for."""
-    return conditions(data, motor.default_pwm)
+def _conditions(data: dict, motor, supply: str | None = None) -> OperatingPoint:
+    """The conditions for a motor: its usual modulation where none is asked for. supply: the
+    request's, which sets the highest voltage of a battery."""
+    return conditions(data, motor.default_pwm, supply)
 
 
 def switches_enough(f_out: float, f_sw: float, where: str = "", lower: str = "the output frequency") -> None:
@@ -479,8 +516,9 @@ def supply(data: dict) -> str:
     return kind
 
 
-# Stretches of a motion that say yes or no: run up at the current limit, held until steady.
-YES_OR_NO = frozenset({"at_limit", "until_steady"})
+# Figures that say yes or no: of a stretch of a motion, run up at the current limit and held
+# until steady; of the conditions, a gate driver's Miller clamp and a trip that shorts the motor.
+YES_OR_NO = frozenset({"at_limit", "until_steady", "miller_clamp", "trip_short"})
 
 
 def strict_numbers(value, where: str, field: str = "") -> None:

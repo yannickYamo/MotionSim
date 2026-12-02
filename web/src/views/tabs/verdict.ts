@@ -26,7 +26,11 @@ function passedFold(c: Candidate, passed: Check[]): string {
   // Beside figures of the motion, these are the design point's own checks, and say so.
   const v = verdictOf(c);
   const where = v.why || v.motion === "followed" ? " at the design point" : "";
-  const count = `${passed.length} ${passed.length === 1 ? "check passes" : "checks pass"}${where}`;
+  // Undecided, the passes are counted against the whole, with what is still open: not as done.
+  const open = c.checks.filter((x) => x.level === "undecided").length;
+  const count = open
+    ? `${passed.length} of ${passed.length + open} checks pass${where} · ${open} undecided`
+    : `${passed.length} ${passed.length === 1 ? "check passes" : "checks pass"}${where}`;
   const topics = `<span class="quiet">${escape(passed.map((x) => x.topic).join(", "))}</span>`;
   const summary = `<summary>${icon("circle-check")}${count}${topics}</summary>`;
   return `<details class="more" data-fold="${escape(id)}">${summary}${checkList(passed)}${noTrip(c)}</details>`;
@@ -80,8 +84,9 @@ function checksBlock(c: Candidate): string {
   );
 }
 
-/** The gate drive in a few words: the resistors and the voltage, or where they came from. */
-function gateHead(g: GateUsed): string {
+/** The gate drive in a few words: the resistors and the voltage, or where they came from, and
+ *  the Miller clamp where the results rest on one, as the Supply step's face says it. */
+export function gateHead(g: GateUsed): string {
   const ohm = (v: number | null) => (v === null ? "" : `${num(v, 2)} Ω`);
   if (g.kind === "built in") return "Inside the module";
   if (g.kind === "datasheet") {
@@ -89,7 +94,8 @@ function gateHead(g: GateUsed): string {
     const both = g.rg_off && g.rg_off !== g.rg_on;
     return `${both ? `${ohm(g.rg_on)} on, ${ohm(g.rg_off)} off` : ohm(g.rg_on)}, as the datasheet measured with`;
   }
-  return `${ohm(g.rg_on)} on, ${ohm(g.rg_off)} off, at ${num(g.v_drive ?? 0, 2)} V drive`;
+  const clamp = g.miller_clamp ? ", with a Miller clamp" : "";
+  return `${ohm(g.rg_on)} on, ${ohm(g.rg_off)} off, at ${num(g.v_drive ?? 0, 2)} V drive${clamp}`;
 }
 
 /** Whose choice the gate drive was, said after its headline on the fold's face. */

@@ -162,6 +162,7 @@ export interface GateUsed {
   rg_off: number | null;
   lines: string[];
   t_dead?: number | null;
+  miller_clamp?: boolean; // the gate is held off by a Miller clamp: the user's, or the tool's choice
 }
 /** One PWM period of the hottest switch at the instant it works hardest. */
 export interface SwitchingPeriod {

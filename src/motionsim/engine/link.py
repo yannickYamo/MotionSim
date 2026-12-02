@@ -72,12 +72,18 @@ def capacitor_ripple(roles: list[Role]) -> tuple[float, float] | None:
     return float(np.sqrt(max(mean_square - mean**2, 0.0))), mean
 
 
-def phase_ripple(roles: list[Role], v_dc: float, f_sw: float, l_phase: float) -> np.ndarray | None:
+def phase_ripple(
+    roles: list[Role], v_dc: float, f_sw: float, l_phase: float, axes: tuple[float, float, float] | None = None
+) -> np.ndarray | None:
     """Peak-to-peak ripple on the current of the first leg at the switching frequency, in A,
-    at each instant of the period. l_phase is the inductance of one phase to the star point."""
+    at each instant of the period. l_phase is the inductance of one phase to the star point;
+    axes, where a rotor's two axes differ, its d- and q-axis inductances and the angle of the
+    stage's voltage from its d axis (see _salient_ripple)."""
     legs = legs_of(roles)
     if legs is None or l_phase <= 0 or f_sw <= 0:
         return None
+    if axes is not None and len(legs) == 3:
+        return _salient_ripple(legs, v_dc, f_sw, axes)
     duty, _, order = _sequence(legs)
     count = duty.shape[0]
     # Half a PWM period, in order: no leg on, then one more leg at each step, then all on.
@@ -96,6 +102,41 @@ def phase_ripple(roles: list[Role], v_dc: float, f_sw: float, l_phase: float) ->
     # departure from its mean there is the first half's with the sign turned: the whole
     # swing is twice the largest departure.
     return 2 * np.maximum(high, -low) * v_dc / (l_phase * f_sw)
+
+
+def _salient_ripple(
+    legs: list[tuple[np.ndarray, np.ndarray]], v_dc: float, f_sw: float, axes: tuple[float, float, float]
+) -> np.ndarray:
+    """The first leg's ripple for a rotor whose axes differ. Each leg's volt-seconds about its
+    mean are followed through half a PWM period, as phase_ripple does for one, and the three
+    make a vector of flux in the stator's frame. The rotor holds still through a period: turned
+    into its frame, the flux gives the current through Ld on one axis and Lq on the other, and
+    back in the stator's frame the first phase's current is
+    ψα·(cos²θ/Ld + sin²θ/Lq) + ψβ·sinθ·cosθ·(1/Ld − 1/Lq), θ the d axis's angle there: the
+    voltage's own angle less its angle from the d axis. With Ld = Lq it is ψα/L, as for one."""
+    ld, lq, from_d = axes
+    duty, _, order = _sequence(legs)
+    count = duty.shape[0]
+    spans = np.vstack([1 - duty[:1], duty[:-1] - duty[1:], duty[-1:]]) / 2
+    places = [np.argmax(order == j, axis=0) for j in range(3)]
+    centre = np.mean([d for d, _ in legs], axis=0)
+    reference = [d - centre for d, _ in legs]
+    alpha = (2 * reference[0] - reference[1] - reference[2]) / 3
+    beta = (reference[1] - reference[2]) / np.sqrt(3)
+    theta = np.arctan2(beta, alpha) - from_d
+    c, s = np.cos(theta), np.sin(theta)
+    along, across = c**2 / ld + s**2 / lq, s * c * (1 / ld - 1 / lq)
+    flux = [np.zeros_like(alpha) for _ in range(3)]
+    low = np.zeros_like(alpha)
+    high = np.zeros_like(alpha)
+    for state in range(count + 1):
+        for j in range(3):
+            flux[j] = flux[j] + ((places[j] < state).astype(float) - state / count - reference[j]) * spans[state]
+        f_alpha = (2 * flux[0] - flux[1] - flux[2]) / 3
+        f_beta = (flux[1] - flux[2]) / np.sqrt(3)
+        current = f_alpha * along + f_beta * across
+        low, high = np.minimum(low, current), np.maximum(high, current)
+    return 2 * np.maximum(high, -low) * v_dc / f_sw
 
 
 def states_capacitor(states: list[tuple[float, float, float]]) -> tuple[float, float]:

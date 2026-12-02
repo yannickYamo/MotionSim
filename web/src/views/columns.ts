@@ -110,7 +110,7 @@ export function addMenu(): string {
   ].join("");
   return (
     `<button type="button" class="ghost add-button" id="add-button" data-add-menu popovertarget="add-menu" ` +
-    `aria-haspopup="menu" aria-expanded="false">${icon("plus")}Add</button>` +
+    `aria-haspopup="menu" aria-expanded="false">${icon("plus")}<span class="add-word">Add</span></button>` +
     `<div id="add-menu" class="menu" popover="auto" role="menu" aria-labelledby="add-button">${items}</div>`
   );
 }

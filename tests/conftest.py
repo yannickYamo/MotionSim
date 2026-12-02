@@ -160,6 +160,17 @@ def load_trajectory(path):
 
 
 @pytest.fixture(autouse=True)
+def _no_model_from_the_shell(monkeypatch):
+    """No test reads a language model's address, model or key from the shell it was started
+    in: a test that wants one sets it."""
+    from motionsim.observe import provider
+
+    taken = {"ANTHROPIC_BASE_URL", "ANTHROPIC_MODEL", "MOTIONSIM_LLM_MODEL", *provider.SETS_UP, *provider.KEYS_IN}
+    for name in sorted(taken):
+        monkeypatch.delenv(name, raising=False)
+
+
+@pytest.fixture(autouse=True)
 def _nothing_kept_from_another_test():
     """Each test asks the engine afresh: an answer kept for another test, one that changed
     some part of the engine for its own sake, is never handed to this one."""

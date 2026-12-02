@@ -13,6 +13,7 @@ supply voltage is. The figures here assume nothing else absorbs the energy
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 
 import numpy as np
@@ -130,4 +131,20 @@ def check(r: Returned, v_dc: float, v_rated: float, *, supply: str) -> list[guar
                 f"{reach}, {r.v_peak / v_rated:.0%} of the {v_rated:g} V device rating",
             )
         ]
-    return [guard.Check(guard.Level.ok, "braking", f"{reach}, within the device rating")]
+    return [
+        guard.Check(
+            guard.Level.ok,
+            "braking",
+            f"{reach}, within the device rating; the link capacitor has to be rated for it too: "
+            f"{capacitor_class(r.v_peak):g} V or more",
+        )
+    ]
+
+
+# V: the voltage ratings link capacitors are sold in, film and electrolytic.
+CAPACITOR_CLASSES = (16, 25, 35, 50, 63, 80, 100, 160, 200, 250, 350, 400, 450, 500, 600, 800, 900, 1100, 1200, 1500)
+
+
+def capacitor_class(v: float) -> float:
+    """V, the least voltage rating a link capacitor is sold in that stands v."""
+    return next((c for c in CAPACITOR_CLASSES if c >= v), math.ceil(v / 100) * 100)

@@ -18,7 +18,20 @@ export interface Said {
   changes?: number;
 }
 
-export const chat = { log: [] as Said[], busy: false, unready: null as string | null };
+export const chat = { log: [] as Said[], busy: false, unready: null as string | null, absent: false };
+
+/** The commands that start the server with the app extra, as the guide gives them. */
+export const WITH_APP = [
+  'uvx --from "motionsim[app] @ git+https://github.com/yannickYamo/MotionSim" motionsim serve',
+  'pip install ".[app]"',
+] as const;
+
+/** The server answers no Ask: started without the app extra. The panel says so and what to
+ *  run, and nothing is asked of the server. */
+export function withoutApp(): void {
+  chat.absent = true;
+  redraw();
+}
 
 const WORDS: Record<string, string> = { "claude-haiku-5-5": "Haiku", "claude-sonnet-5-5": "Sonnet" };
 
@@ -92,7 +105,16 @@ const unreadyHtml = (why: string): string =>
   `<div class="chat-unready" role="status">${icon("alert-triangle")}<div><strong>Needs a key</strong>` +
   `<p>${escape(why)}</p><button type="button" class="ghost" data-chat-settings>Open settings</button></div></div>`;
 
+/** Said in place of the chat where the server has no Ask: what to install, in plain words. */
+const absentHtml = (): string =>
+  `<div class="chat-unready" role="status">${icon("alert-triangle")}<div><strong>Ask needs the app extra</strong>` +
+  `<p>This server was started without it. Stop it and start it again with:</p>` +
+  `<pre class="chat-command"><code>${escape(WITH_APP[0])}</code></pre>` +
+  `<p>or, in a clone of MotionSim, <code>${escape(WITH_APP[1])}</code> and then ` +
+  `<code>motionsim serve</code>.</p></div></div>`;
+
 export function logHtml(): string {
+  if (chat.absent) return absentHtml();
   const message = (s: Said) => `<div class="chat-msg ${s.who}">${escape(s.text)}${metaOf(s)}</div>`;
   const items = chat.log.map(message);
   if (chat.busy) items.push(`<div class="chat-msg it working">Working on it…</div>`);
@@ -119,6 +141,10 @@ function redraw(): void {
   log.scrollTop = log.scrollHeight;
   const send = document.querySelector<HTMLButtonElement>(".chat-form button[type=submit]");
   if (send) send.disabled = chat.busy;
+  const form = document.querySelector<HTMLFormElement>("[data-chat-form]");
+  if (form) form.hidden = chat.absent;
+  const forget = document.querySelector<HTMLButtonElement>("[data-chat-forget]");
+  if (forget) forget.hidden = chat.absent;
 }
 
 async function posted(method: "POST" | "DELETE", body?: unknown): Promise<Record<string, unknown>> {
@@ -138,7 +164,7 @@ async function posted(method: "POST" | "DELETE", body?: unknown): Promise<Record
 /** Send one message and show the answer. */
 export async function send(message: string): Promise<void> {
   const text = message.trim().slice(0, MOST_MESSAGE);
-  if (!text || chat.busy) return;
+  if (!text || chat.busy || chat.absent) return;
   chat.log.push({ who: "you", text });
   chat.busy = true;
   redraw();
@@ -207,6 +233,7 @@ export function openChat(el?: HTMLElement): void {
   opener = el ?? null;
   if (!panel.open) panel.show();
   redraw();
+  if (chat.absent) return;
   void checkReady();
   document.getElementById("chat-box")?.focus();
 }

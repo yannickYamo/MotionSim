@@ -141,6 +141,16 @@ describe("a fresh state put in place", () => {
     expect(downloads).toEqual([]);
     expect(ui.savedMd).toBe("");
   });
+  it("asks the .md report to say the drive is assumed, as the page says it", async () => {
+    answered();
+    mock.report.mockResolvedValue({ markdown: "# md" });
+    await saveMarkdown();
+    expect(mock.report.mock.lastCall![0]).toMatchObject({ assumed: ["motor", "load"] });
+    app.state.kindPicked = true;
+    app.state.loadTouched = true;
+    await saveMarkdown();
+    expect(mock.report.mock.lastCall![0]).toMatchObject({ assumed: [] });
+  });
   it("writes the .md report again after a reset, where the same inputs could stand for another part", async () => {
     answered();
     mock.report.mockResolvedValue({ markdown: "# first" });

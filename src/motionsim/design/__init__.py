@@ -24,6 +24,7 @@ from motionsim.design.setup_file import (
     KNOWN,
     MOST,
     SETUP_HEAD,
+    assumed_of,
     load_setup,
     normalise_setup,
     report_date,
@@ -31,7 +32,7 @@ from motionsim.design.setup_file import (
     starting_setup,
     validate_setup,
 )
-from motionsim.design.table import COLUMNS, WORD, csv_text, outcome_said, rows
+from motionsim.design.table import COLUMNS, WORD, csv_text, outcome_headline, outcome_said, rows
 from motionsim.errors import Refusal
 from motionsim.service.answers import refusal_of
 from motionsim.service.front_end import front_end as front_end_of
@@ -60,6 +61,7 @@ __all__ = [
     "load_setup",
     "markdown",
     "normalise_setup",
+    "outcome_headline",
     "outcome_of",
     "outcome_said",
     "report_date",
@@ -242,6 +244,8 @@ def run(
             **({"load": setup["load"], "profile": setup["profile"]} if moving else {}),
         },
         "devices": {key: workspace.summary(key, workspace.device(key)) for key in devices},
+        # The drive, the motor or the load still the starting one: every outcome said says so.
+        **({"assumed": assumed} if (assumed := assumed_of(setup)) else {}),
     }
     out["marks"] = setup_marks(setup, workspace)
     if front is not None:

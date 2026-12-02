@@ -228,8 +228,15 @@ def test_the_variable_frequency_keeps_the_ripple_at_its_limit_with_fewer_periods
     fixed = hold(ws, key, "foc_torque")
     f_sw = started(key, ws)["conditions"]["f_sw"]
     # The limit is the design's own peak ripple, which the fixed frequency only reaches where
-    # the ripple is largest: everywhere else the period is stretched until it is reached.
-    assert fixed["channels"]["ripple_pp"] == pytest.approx(2 * limit, rel=0.03)
+    # the ripple is largest: everywhere else the period is stretched until it is reached. Both
+    # are taken through the smaller inductance; on a motor whose axes differ (the compressor's)
+    # the ripple runs under that, and over what the larger would give.
+    motor = started(key, ws)["motor"]
+    ld, lq = motor.get("ld", motor.get("l")), motor.get("lq", motor.get("l"))
+    if ld == lq:
+        assert fixed["channels"]["ripple_pp"] == pytest.approx(2 * limit, rel=0.03)
+    else:
+        assert 2 * limit * min(ld, lq) / max(ld, lq) < fixed["channels"]["ripple_pp"] <= 2 * limit * 1.03
     assert varied["channels"]["ripple_pp"] <= 2 * limit * 1.03
     assert varied["channels"]["f_switch_mean"] < 0.85 * f_sw
     assert fixed["channels"]["f_switch_mean"] == pytest.approx(f_sw, rel=1e-6)

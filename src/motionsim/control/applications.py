@@ -63,7 +63,9 @@ def _named(scheme: Scheme, ident: str, label: str, about: str) -> Scheme:
 
 def design_ripple(design: Design) -> float:
     """A peak, the largest ripple a carrier period makes over a turn of the output at the
-    design point and the design's switching frequency, under space-vector modulation."""
+    design point and the design's switching frequency, under space-vector modulation. Through
+    the smaller of the two axes' inductances: on a motor whose axes differ, a bound the ripple
+    stays under, as the variable-frequency block's own prediction is."""
     from motionsim.control.scenario import settled
 
     try:
@@ -81,8 +83,10 @@ def design_ripple(design: Design) -> float:
 
 def mpc_step(design: Design) -> float:
     """A, the current the whole DC voltage moves through the winding in one sampling period of
-    the predictive scheme: the scale its commutation weight is read against."""
-    return design.v_dc / (MPC_RATE * design.f_sw * min(design.ld, design.lq))
+    the predictive scheme: the scale its commutation weight is read against. Through the larger
+    of the two axes' inductances, the one the current moves least on: a weight past half of its
+    step stops that axis following, and on a motor with buried magnets it is the q axis, the torque's."""
+    return design.v_dc / (MPC_RATE * design.f_sw * max(design.ld, design.lq))
 
 
 def servo_joint(design: Design) -> Scheme:

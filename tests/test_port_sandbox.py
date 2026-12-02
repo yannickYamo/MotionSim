@@ -15,6 +15,7 @@ import os
 import re
 import stat
 import sys
+import tempfile
 import threading
 import urllib.error
 import urllib.request
@@ -40,6 +41,13 @@ BYPASSES = {
     "asm incbin concatenated": 'void f(void) {{ __asm__(".inc" "bin \\"{p}\\""); }}\n',
     "asm keyword": 'void f(void) {{ asm(".include \\"{p}\\""); }}\n',
     "up a folder": '#include "../../../../../../../..{p}"\n',
+    # A header-name the comment reading takes for a comment's start, and a section name that
+    # carries the directive to the assembler with no asm keyword.
+    "section name": (
+        "#if __has_include(<a/*b>)\n#endif\n"
+        'const char blob[1] __attribute__((section(".rodata.x,\\"a\\"\\n.incbin \\"{p}\\"\\n.section .rodata.y"))) = {{0}};\n'
+        "int value = 1; /* */\n"
+    ),
 }
 
 
@@ -156,6 +164,77 @@ def test_a_clean_port_still_compiles_with_the_c_library_s_headers(monkeypatch) -
     got = firmware.compile_here("arm-none-eabi", [], files)
     assert got["compiled"] is True and got["errors"] == [], got
     assert "-nostdinc" in got["flags"]
+
+
+# A compiler that reports an SDK as Apple's does: the machine's own, whose `-v` names the SDK
+# it compiles against and whose `-MD` rule names the SDK's settings file beside the headers.
+WITH_SDK = """#!/bin/sh
+mf=""; prev=""
+for a in "$@"; do [ "$prev" = "-MF" ] && mf="$a"; prev="$a"; done
+"{cc}" "$@"; status=$?
+for a in "$@"; do [ "$a" = "-v" ] && echo ' "{cc}" "-cc1" "-isysroot" "{sdk}" "-x" "c" "-"' >&2; done
+[ -n "$mf" ] && [ -f "$mf" ] && printf ' %s/SDKSettings.json\\n' "{sdk}" >> "$mf"
+exit $status
+"""
+
+
+def _with_sdk(tmp_path: Path, sdk: str, monkeypatch) -> None:
+    import shutil
+
+    script = tmp_path / "cc-with-sdk"
+    script.write_text(WITH_SDK.format(cc=shutil.which(replay.compiler().split()[0]), sdk=sdk), encoding="utf-8")
+    script.chmod(script.stat().st_mode | stat.S_IXUSR)
+    monkeypatch.setitem(firmware.TOOLCHAINS, "arm-none-eabi", {"cc": str(script), "size": "size"})
+
+
+@needs_compiler
+@pytest.mark.skipif(sys.platform == "win32", reason="the stand-in compiler is a shell script")
+def test_the_sdk_the_compiler_reports_is_its_own_and_a_file_outside_the_port_still_is_not(
+    tmp_path, secret, monkeypatch
+) -> None:
+    sdk = tmp_path / "SDKs" / "Example.sdk"
+    sdk.mkdir(parents=True)
+    (sdk / "SDKSettings.json").write_text("{}\n", encoding="utf-8")
+    _with_sdk(tmp_path, str(sdk), monkeypatch)
+    clean = {"port/port.c": "#include <string.h>\nint p(const char *s) { return (int)strlen(s); }\n"}
+    got = firmware.compile_here("arm-none-eabi", [], clean)
+    assert got["compiled"] is True and got["errors"] == [], got
+    monkeypatch.setattr(firmware, "outside", lambda text: None)
+    got = firmware.compile_here("arm-none-eabi", [], {"port/leak.c": BYPASSES["up a folder"].format(p=secret)})
+    assert got["compiled"] is False and any("outside the port" in e for e in got["errors"]), got
+    assert SECRET not in json.dumps(got)
+
+
+@needs_compiler
+@pytest.mark.skipif(sys.platform == "win32", reason="the stand-in compiler is a shell script")
+def test_a_reported_sdk_that_would_hold_everything_is_not_taken(tmp_path, monkeypatch) -> None:
+    _with_sdk(tmp_path, "/", monkeypatch)
+    got = firmware.compile_here("arm-none-eabi", [], {"port/port.c": "int p(void) { return 1; }\n"})
+    assert got["compiled"] is False and any("outside the port" in e for e in got["errors"]), got
+
+
+def test_the_compiler_s_own_folders_are_read_from_what_it_reports(tmp_path) -> None:
+    tmp_path = tmp_path.resolve()
+    sdk = tmp_path / "Example.sdk"
+    said = "\n".join(
+        [
+            f' "/usr/bin/clang" "-cc1" "-triple" "arm64-apple-macosx" "-isysroot" "{sdk}" "-x" "c" "-"',
+            '#include "..." search starts here:',
+            "#include <...> search starts here:",
+            f" {tmp_path}/clang/include",
+            f" {sdk}/usr/include",
+            f" {sdk}/System/Library/Frameworks (framework directory)",
+            "End of search list.",
+        ]
+    )
+    includes, sdks = firmware.folders(said)
+    assert includes == [tmp_path / "clang/include", sdk / "usr/include", sdk / "System/Library/Frameworks"]
+    assert sdks == [sdk]
+    listed = "\n#include <...> search starts here:\nEnd of search list."
+    assert firmware.folders(f"cc --sysroot={sdk} -E -{listed}")[1] == [sdk]
+    for everything in ("/", str(Path.home()), str(Path(tempfile.gettempdir()))):
+        assert firmware.folders(f"cc -isysroot {everything}{listed}")[1] == [], everything
+    assert firmware.folders("no search list here") == ([], [])
 
 
 @needs_compiler

@@ -58,6 +58,8 @@ class Application:
     start: str = "sensor"  # how such products start their motor
     why: tuple[str, ...] = field(default_factory=tuple)  # where the figures come from
     c_link: float | None = None  # F, the link capacitance such a product's drive carries, where it is said
+    # Such a product's drive shorts its motor on a trip where the back-EMF passes the link.
+    trip_short: bool = False
 
 
 def seg(duration: float, start: float, end: float, **flags: Any) -> dict:
@@ -482,6 +484,8 @@ APPLICATIONS: dict[str, Application] = {
         # Electrolytics of this order smooth the rectified mains of a drive of about 1 kW, and
         # take the few joules the drum's unbalance gives back near standstill as it coasts.
         c_link=470e-6,
+        # The spin's back-EMF is above the rectified mains: its drive shorts the motor on a trip.
+        trip_short=True,
         why=(
             "8 kg of dry laundry holds about as much again of water: 16 kg wet, half of it lifted on the "
             "wall of a 0.5 m drum and cascading down at much the same angle: 9.8 N·m held steady, a "
@@ -497,6 +501,8 @@ APPLICATIONS: dict[str, Application] = {
             "an unbalance of 0.4 kg at the drum's radius once a turn, about what such a machine's "
             "control lets it spin with",
             "470 µF on the DC link, as a drive of about 1 kW on rectified mains carries",
+            "on a trip during the spin, the drive shorts the motor through its lower switches, as direct-drive "
+            "washers' drives do: the spin's back-EMF is above the rectified mains",
         ),
     ),
     "vacuum": Application(
