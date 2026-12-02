@@ -20,19 +20,20 @@ integrator:
 
     C(z) = (K/b) · (z − p)/(z − 1)   so that   L(z) = K / (z·(z − 1))
 
-whose closed loop, z² − z + K, does not depend on the speed at all. That is exact for a
-motor with one inductance on both axes. For one with saliency each axis takes its own
-inductance in a and b, and the cancellation is close and not exact.
+whose closed loop, z² − z + K, does not depend on the speed at all. For a motor whose two
+axes differ, p and b are 2×2 matrices on (d, q), Φ and Γ of plant.winding_period, and the
+regulator is the same with Γ⁻¹ for 1/b: u[k] = u[k−1] + K·Γ⁻¹·(e[k] − Φ·e[k−1]). The error's
+part the pole leaves, w[k] = e[k] − Φ·e[k−1], then runs w[k+1] − w[k] + K·w[k−1] = 0 on both
+axes at once: the same closed loop, exact for either motor.
 """
 
 from __future__ import annotations
 
-import cmath
 import math
 
 from motionsim.control import cx
 from motionsim.control.blocks import Block, Param, Port, register
-from motionsim.control.plant import held_voltage
+from motionsim.control.plant import Matrix, Period, held_voltage, winding_period
 
 
 @register
@@ -52,9 +53,8 @@ class CurrentDiscrete(Block):
         "same at a carrier ratio of 6 as at standstill. A drop-in for the PI regulator; the inverse Park "
         "transform after it advances the angle by 2 periods with the delay (1 without) in place of 1.5. K "
         "= 0.25 puts both poles at z = 0.5 (no overshoot); up to 0.5 is faster with a little overshoot, and "
-        "at 1 the loop is on the edge. Exact for one inductance on both axes; with saliency each axis takes "
-        "its own and the cancellation is approximate. It trusts L and R: wrong figures bring the coupling "
-        "back."
+        "at 1 the loop is on the edge. Exact with saliency too: the pole and gain are the winding's 2×2 "
+        "matrices through a held period. It trusts L and R: wrong figures bring the coupling back."
     )
     math = (
         r"i_{dq}[k+1] = a\,e^{-j\omega T_s}\,i_{dq}[k] + b\,v_{dq}[k-1] - e,\quad a = e^{-R T_s/L},\ b = \frac{1-a}{R}",
@@ -101,57 +101,68 @@ class CurrentDiscrete(Block):
         return keep, (1.0 - keep) / c.rs
 
     def reset(self) -> None:
-        self._u = self._before = 0j
+        self._u = (0.0, 0.0)
+        self._before = (0.0, 0.0)
         self._start: complex | None = None
+        self._period: tuple[float, Period, Matrix] | None = None
+
+    def _matrices(self, w: float) -> tuple[Period, Matrix]:
+        """The winding's Φ, Γ, E at a speed, and Γ⁻¹: worked out again only when the speed moves."""
+        if self._period is None or self._period[0] != w:
+            c = self.ctx
+            found = winding_period(c.rs, c.ld, c.lq, c.ts, w)
+            g = found[1]
+            det = g[0] * g[3] - g[1] * g[2]
+            self._period = (w, found, (g[3] / det, -g[1] / det, -g[2] / det, g[0] / det))
+        return self._period[1], self._period[2]
 
     def warm(self, settled: dict[str, float]) -> None:
         if "v_d" in settled and "v_q" in settled:
             self._start = complex(settled["v_d"], settled["v_q"])
 
-    def _emf(self, w: float) -> complex:
-        """The voltage that holds the back-EMF off, through the same model: what the
-        regulator's own output would settle to with no current flowing."""
-        c = self.ctx
-        if not self.p["bemf_feedforward"] or w == 0.0:
-            return 0j
-        keep, gain = self._winding(c.lq)
-        pole = keep * cmath.exp(-1j * w * c.ts)
-        return cx.div(1j * w * c.psi * (1.0 - pole), gain * complex(c.rs, w * c.lq))
-
     def step(self, t: float, *inputs: float) -> tuple[float, ...]:
+        # Each step one rounding, in the order of the exported C (codegen/emitters.py).
         id_ref, iq_ref, i_d, i_q, w, v_dc = inputs
         c, k = self.ctx, self.p["gain"]
-        error = complex(id_ref - i_d, iq_ref - i_q)
-        turn = cmath.exp(-1j * w * c.ts)
-        (a_d, b_d), (a_q, b_q) = self._winding(c.ld), self._winding(c.lq)
-        # Each axis with its own inductance: the error of the instant before, turned and
-        # decayed as the winding would have left it.
-        gone = cx.mul(turn, complex(a_d * self._before.real, a_q * self._before.imag))
-        forward = self._emf(w)
+        (pole, gain, emf), inverse = self._matrices(w)
+        error = (id_ref - i_d, iq_ref - i_q)
+        # The error of the instant before, as the winding would have left it.
+        b0, b1 = self._before
+        gone = (pole[0] * b0 + pole[1] * b1, pole[2] * b0 + pole[3] * b1)
+        # The voltage that holds the back-EMF off, through the same model: what the regulator's
+        # own output would settle to with no current flowing.
+        forward = (0.0, 0.0)
+        if self.p["bemf_feedforward"] and w != 0.0:
+            e0, e1 = emf[1] * (w * c.psi / c.lq), emf[3] * (w * c.psi / c.lq)
+            forward = (inverse[0] * e0 + inverse[1] * e1, inverse[2] * e0 + inverse[3] * e1)
         held = self._u
         if self._start is not None:
             # A drive already running: the integrator holds what the settled voltage needs,
             # as a stage that holds its voltage through the period has to give it.
-            start = held_voltage(c.rs, c.lq, c.ts, w, self._start.real, self._start.imag)
-            self._u, self._start = start - forward, None
+            start = held_voltage(c.rs, c.ld, c.lq, c.ts, w, self._start.real, self._start.imag)
+            self._u, self._start = (start.real - forward[0], start.imag - forward[1]), None
             held = self._u
         else:
-            self._u += k * complex((error.real - gone.real) / b_d, (error.imag - gone.imag) / b_q)
+            x, y = error[0] - gone[0], error[1] - gone[1]
+            u0, u1 = self._u
+            self._u = (u0 + k * (inverse[0] * x + inverse[1] * y), u1 + k * (inverse[2] * x + inverse[3] * y))
         self._before = error
-        v = self._u + forward
-        most, size = self._reach * v_dc, abs(v)
-        if size <= most:
-            return v.real, v.imag, error.real, error.imag, 0.0, self._u.real, self._u.imag, forward.real, forward.imag
-        # Held to the circle, and the regulator's memory with it: the integrator takes the
-        # voltage really asked, and the error remembered is the one that would have asked
-        # exactly that, so that the pole it cancels stays cancelled once the limit lets go.
-        v *= most / size
-        self._u = v - forward
-        made = self._u - held
-        self._before = complex(made.real * b_d / k + gone.real, made.imag * b_q / k + gone.imag)
-        return v.real, v.imag, error.real, error.imag, 1.0, self._u.real, self._u.imag, forward.real, forward.imag
+        v = (self._u[0] + forward[0], self._u[1] + forward[1])
+        most, size = self._reach * v_dc, cx.size(v[0], v[1])
+        limited = size > most
+        if limited:
+            # Held to the circle, and the regulator's memory with it: the integrator takes the
+            # voltage really asked, and the error remembered is the one that would have asked
+            # exactly that, so that the pole it cancels stays cancelled once the limit lets go.
+            v = (v[0] * (most / size), v[1] * (most / size))
+            self._u = (v[0] - forward[0], v[1] - forward[1])
+            m0, m1 = self._u[0] - held[0], self._u[1] - held[1]
+            self._before = ((gain[0] * m0 + gain[1] * m1) / k + gone[0], (gain[2] * m0 + gain[3] * m1) / k + gone[1])
+        u = self._u
+        return v[0], v[1], error[0], error[1], 1.0 if limited else 0.0, u[0], u[1], forward[0], forward[1]
 
     def transfer(self, axis: str = "q") -> tuple[list[float], list[float]] | None:
+        """The regulator on one axis alone, as the linear analysis takes each axis (CONTROL.md)."""
         keep, gain = self._winding(self.ctx.ld if axis == "d" else self.ctx.lq)
         k = self.p["gain"]
         return [k / gain, -k * keep / gain], [1.0, -1.0]

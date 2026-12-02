@@ -200,7 +200,6 @@ REQUESTS = [
     ("HEAD", "/", None, {}),
     ("GET", "/robots.txt", None, {"Accept-Encoding": "gzip"}),
     ("GET", "/a/step/of/the/page", None, {}),
-    ("GET", "/engine/mode.json", None, {}),
     ("GET", "/api/setup", None, {}),
     ("GET", "/api/setup?x=1", None, {"Accept-Encoding": "gzip"}),
     ("GET", "/api/setup", None, {"Accept-Encoding": "gzip;q=0, identity"}),
@@ -252,6 +251,15 @@ def test_the_app_answers_as_the_standard_librarys_server_does(both, monkeypatch,
         name: was_said.get(name) for name in (*HELD, *PACKING)
     }
     assert said.get("content-length") == was_said.get("content-length")
+
+
+def test_each_server_says_whether_it_serves_the_session_and_ask(both) -> None:
+    """The one thing the page is told apart: whether Ask and the session are here, so that it
+    never asks for them where they are not (no 404 in the browser's console)."""
+    asgi, stdlib = both
+    for host, app_served in ((asgi, True), (stdlib, False)):
+        status, _, content = host.ask("GET", "/engine/mode.json")
+        assert status == 200 and json.loads(content) == {"server": True, "app": app_served}
 
 
 def test_a_datasheet_read_with_no_reader_set_up_is_refused_the_same_and_asks_no_model(both, monkeypatch) -> None:

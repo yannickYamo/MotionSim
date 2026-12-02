@@ -76,6 +76,19 @@ def outcome_said(result: dict) -> str:
     return said("ok", own, motion)
 
 
+def outcome_headline(result: dict) -> str:
+    """The outcome as the page's headline says it: on a drive still assumed (the starting motor,
+    load or both), "on an assumed drive" after it, and "Example: " before it where the part
+    is a made-up one and the design is not ruled out (web/src/views/verdictline.ts)."""
+    outcome = outcome_said(result)
+    assumed = result.get("assumed")
+    if not assumed or result.get("outcome") in ("refused", "not run", None):
+        return outcome
+    part = result.get("followed") or next(iter(result.get("devices") or {}), None)
+    example = (result.get("devices") or {}).get(part, {}).get("example") and result["outcome"] != "does not pass"
+    return f"{'Example: ' if example else ''}{outcome} · on an assumed {assumed}"
+
+
 def rows(result: dict) -> list[dict]:
     """The comparison as a table: one row a device, and one a motor where several are
     compared, with every figure the report gives for it. For a spreadsheet."""

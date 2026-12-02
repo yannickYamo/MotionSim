@@ -45,6 +45,9 @@ class Use:
     motor: str | None = None
     supply: str = "one-way"  # "battery" where such products run from one, which takes braking energy back
     f_sw: float | None = None  # Hz, where such products switch other than the part's technology usually does
+    # V, the supply such products run from where it is below the one the part's rating suits:
+    # a power tool's 40 V part runs from a five-cell pack of 18 V, 21 V at full charge.
+    v_supply: float | None = None
     mains: bool = False  # the product plugs into the mains: the supply it opens on is its rectified link
 
 
@@ -52,7 +55,8 @@ USES = {
     # A legged or wheeled robot carries its battery, and a joint that brakes gives energy back to it.
     "example-mosfet": Use("joint", "robot joint", supply="battery"),
     "example": Use("drum", "washing machine", mains=True),
-    "example-mosfet-40v": Use("tool", "power tool", supply="battery"),
+    # The most common pack of cordless tools, five cells; ten-cell 36 V tools use 60 to 80 V parts.
+    "example-mosfet-40v": Use("tool", "power tool", supply="battery", v_supply=18.0),
     "example-gan": Use("vacuum", "vacuum cleaner", supply="battery"),
     # A drone's speed controller switches its low-inductance motor at 48 kHz, not the 20 kHz
     # a silicon MOSFET's drive usually starts at: the current would ripple by more than half

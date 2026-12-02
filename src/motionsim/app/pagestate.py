@@ -527,7 +527,19 @@ def design_of(state: dict) -> dict:
         design["c_link"] = motion["c_link"]
     if state.get("focus") in devices:
         design["follow"] = state["focus"]
+    assumed = assumed_names(state)
+    if assumed:
+        design["assumed"] = assumed
     return design
+
+
+def assumed_names(state: dict) -> list[str]:
+    """What of the drive is still the page's own (`assumedNames` in drive.ts): the motor until
+    its kind is chosen or a figure of it typed, the load until it is touched, used or a mission
+    is brought."""
+    motor = bool(state.get("kindPicked")) or any(state.get("motorOwn", {}).values())
+    load = bool(state.get("loadTouched")) or bool(state.get("mission"))
+    return [name for name, own in (("motor", motor), ("load", load)) if not own]
 
 
 def lab_body(state: dict) -> dict:

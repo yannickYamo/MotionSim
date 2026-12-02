@@ -66,3 +66,20 @@ def test_three_phase_ripple_stays_under_one_legs_bound_and_grows_as_inductance_f
 def test_a_stage_whose_legs_cannot_be_told_apart_is_left_alone() -> None:
     one = np.ones(4)
     assert legs_of([Role("phase leg", 8, one, one, one, one, one)]) is None
+
+
+@pytest.mark.parametrize("from_d", [0.3, 1.2, 2.0])
+def test_a_rotor_whose_axes_differ_ripples_between_its_two_inductances(from_d: float) -> None:
+    """With the two axes equal the salient ripple is the one-inductance ripple to the bit. With
+    them apart it is the same with the rotor turned half round (an inductance has no sign), and
+    somewhere in a turn it is above the ripple through their mean, which the stage's one figure
+    used to give: the first phase meets the d axis once in each half turn. The control lab's
+    switched run holds it to the simulation (test_control_engine)."""
+    v_dc, f_sw, ld, lq = 325.0, 10000.0, 8e-3, 16e-3
+    roles = phase_leg_roles(waveform(5.0, 0.7, 0.9, 1440, Pwm.space_vector), 6, Pwm.space_vector)
+    alike = phase_ripple(roles, v_dc, f_sw, ld, (ld, ld, from_d))
+    assert alike == pytest.approx(phase_ripple(roles, v_dc, f_sw, ld), rel=1e-12)
+    salient = phase_ripple(roles, v_dc, f_sw, (ld + lq) / 2, (ld, lq, from_d))
+    turned = phase_ripple(roles, v_dc, f_sw, (ld + lq) / 2, (ld, lq, from_d + math.pi))
+    assert turned == pytest.approx(salient, rel=1e-9)
+    assert salient.max() > phase_ripple(roles, v_dc, f_sw, (ld + lq) / 2).max()

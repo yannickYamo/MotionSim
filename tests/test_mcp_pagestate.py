@@ -83,6 +83,10 @@ def test_the_design_file_names_the_part_the_design_starts_from_first(setup) -> N
     state["devices"], state["lead"] = ["a", "b"], "b"
     design = pagestate.design_of(state)
     assert design["devices"] == ["b", "a"] and "t_motor" not in design["motor"]
+    # The motor and the load the page started from are named as assumed until they are the user's.
+    assert design["assumed"] == ["motor", "load"]
+    state["kindPicked"], state["loadTouched"] = True, True
+    assert "assumed" not in pagestate.design_of(state)
 
 
 def test_the_wheel_has_the_agent_guide_the_server_offers() -> None:

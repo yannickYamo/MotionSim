@@ -83,7 +83,12 @@ int main(int argc, char **argv) {
         return refused("the data file is not a MotionSim replay");
     }
     while (samples == 0 && fgets(line, sizeof line, f)) {
-        if (line[0] == '#') continue;
+        if (line[0] == '#') {
+            /* A remark longer than the buffer: the rest of it is the remark too. */
+            while (!strchr(line, '\n') && fgets(line, sizeof line, f)) {
+            }
+            continue;
+        }
         if (strncmp(line, "warm ", 5) == 0) {
             if (sscanf(line + 5, "%d %lf %lf %lf %lf %lf %lf %lf", &warm, &st.omega_m, &st.torque, &st.i_d, &st.i_q,
                        &st.v_d, &st.v_q, &st.theta) != 8) {

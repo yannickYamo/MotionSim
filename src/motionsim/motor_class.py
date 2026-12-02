@@ -56,10 +56,12 @@ CLASSES: dict[str, MotorClass] = {
     "servo": MotorClass("pmsm", 4, 3000, 400, 4.0, {"magnets": "surface", "l": 0.003, "rs": 0.35, "i_max": 19}),
     # A 6-pole compressor or fan motor of about 800 W.
     "appliance": MotorClass("pmsm", 3, 3000, 400, 1.5, {"magnets": "surface", "l": 0.012, "rs": 1.2, "i_max": 3.2}),
-    # An 8-pole traction motor with buried magnets, about 50 kW at its 4500 rpm base speed. The
-    # page takes one inductance for a permanent-magnet motor, so its reluctance torque is left
-    # out: the torque asks a little more current than such a motor needs.
-    "traction": MotorClass("pmsm", 4, 4500, 400, 2.0, {"magnets": "interior", "l": 0.0002, "rs": 0.012, "i_max": 250}),
+    # An 8-pole traction motor with buried magnets, about 50 kW at its 4500 rpm base speed. Its
+    # cross axis carries two and a half times the inductance of the magnet's, as such motors'
+    # do, and the reluctance torque that gives is on top of the rated torque, the magnets' alone.
+    "traction": MotorClass(
+        "pmsm", 4, 4500, 400, 2.0, {"magnets": "interior", "ld": 0.0002, "lq": 0.0005, "rs": 0.012, "i_max": 250}
+    ),
     # A 14-pole outrunner or frameless motor of about 1.5 kW: e-bikes, robot joints, tools.
     "light": MotorClass("pmsm", 7, 3000, 48, 2.0, {"magnets": "surface", "l": 0.00007, "rs": 0.025, "i_max": 64}),
     # An 8-pole fan, pump or small-tool motor of about 50 to 100 W.
@@ -207,8 +209,11 @@ APPLICATION_MOTORS: dict[str, MotorClass] = {
     # sinusoidal currents and no sensor, as such fans are for their quiet.
     "ceiling": MotorClass("pmsm", 8, 350, 325, 1.5, {"magnets": "surface", "l": 0.048, "rs": 24.0, "i_max": 0.45}),
     # A room air conditioner's rotary compressor motor: 6 poles, sealed in the shell and so
-    # started without a sensor, about 1 kW at 4800 rpm.
-    "compressor": MotorClass("pmsm", 3, 4800, 325, 1.6, {"magnets": "interior", "l": 0.008, "rs": 0.9, "i_max": 6}),
+    # started without a sensor, about 1 kW at 4800 rpm. Its buried magnets give the cross axis
+    # twice the inductance of the magnet's.
+    "compressor": MotorClass(
+        "pmsm", 3, 4800, 325, 1.6, {"magnets": "interior", "ld": 0.008, "lq": 0.016, "rs": 0.9, "i_max": 6}
+    ),
 }
 
 

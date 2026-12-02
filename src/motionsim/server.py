@@ -356,7 +356,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(ONLY_LOCAL, 403)
         path = self.path.split("?")[0]
         if path == "/engine/mode.json":  # the page asks where its engine is: here
-            return self._json({"server": True})
+            # Here, without the app extra: the page keeps no session, and Ask says what it needs.
+            return self._json({"server": True, "app": False})
         if path == "/api/setup" or path.startswith("/api/device/"):
             status, body = dispatch(path, {}, self.workspace)
             return self._json(body, status)

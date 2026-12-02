@@ -244,7 +244,7 @@ class Kernel:
             return None
         plant, ts = self.plant, self.ts
         w = plant._p * plant.w_m
-        held = held_voltage(plant._rs, plant._lq, ts, w, settled["v_d"], settled["v_q"])
+        held = held_voltage(plant._rs, plant._ld, plant._lq, ts, w, settled["v_d"], settled["v_q"])
         v = held * cmath.exp(1j * (plant.theta + w * ts))
         phases = (v.real, -0.5 * v.real + 0.5 * SQRT3 * v.imag, -0.5 * v.real - 0.5 * SQRT3 * v.imag)
         a, b, c = (min(max(0.5 + x / self.v_dc, 0.0), 1.0) for x in phases)

@@ -136,15 +136,16 @@ def _resistor_limits(
     v_limit = voltage_share * device.ratings.v_max
     if op.l_loop is None:
         lines.append("turn-off overshoot is not considered: give the commutation-loop inductance (--lloop)")
-    elif v_limit <= op.v_dc:
+    elif v_limit <= op.v_top:
         lines.append(
-            f"the supply is already at {op.v_dc / device.ratings.v_max:.0%} of the voltage rating, "
-            "so no gate resistor leaves room for overshoot"
+            f"the supply is already at {op.v_top / device.ratings.v_max:.0%} of the voltage rating"
+            + (" at full charge" if op.v_top > op.v_dc else "")
+            + ", so no gate resistor leaves room for overshoot"
         )
     else:
         moved = max(c.q_gs - c.q_g_th, 1e-12)
         off[f"overshoot within {voltage_share:.0%} of the {device.ratings.v_max:g} V rating"] = (
-            op.l_loop * i_peak * pulled / (moved * (v_limit - op.v_dc))
+            op.l_loop * i_peak * pulled / (moved * (v_limit - op.v_top))
         )
     if dvdt_max is None or dvdt_max > CABLE:
         driver_peak = _past_the_cable(device, op, i_peak, on, lines, driver_peak)

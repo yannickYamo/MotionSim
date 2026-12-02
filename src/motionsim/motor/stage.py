@@ -32,6 +32,10 @@ class Stage:
     # Inductance of one phase to the star point, H, where the motor's figures give it: what
     # sets the current ripple at the switching frequency.
     l_phase: float | None = None
+    # A rotor whose two axes differ (buried magnets, reluctance): its d- and q-axis inductances,
+    # H, and the angle of the stage's voltage from the d axis, rad. The ripple then follows the
+    # inductance each phase sees as the rotor turns, which l_phase, their mean, does not.
+    axes: tuple[float, float, float] | None = None
     stalled: bool = False  # the rotor is not turning: the period spans rotor positions, not time
     # Where the stage does not switch as legs with centred on-times do (two phases of a
     # block-commutated motor, an H-bridge driven bipolar): what it does over one PWM period,

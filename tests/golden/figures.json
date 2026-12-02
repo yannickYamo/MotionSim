@@ -3,6 +3,7 @@
   "items": [
    {
     "lines": [
+     "a gate driver with a Miller clamp: the results rest on it holding each gate off as the other switch of its leg turns on; the tool chose it, since the turn-off resistor alone would not",
      "gate drive taken as 10 V, usual for a Si MOSFET",
      "loop inductance taken as 20 nH for the overshoot limit: give your board's to tighten this",
      "the gate driver's peak current is not considered: the edges are as fast as said only with a driver that gives the gate swing over the resistor at its peak",
@@ -15,6 +16,7 @@
     ],
     "topic": "gate resistors",
     "value": {
+     "miller_clamp": true,
      "rg_off": 19.0,
      "rg_on": 3.8
     }
@@ -61,61 +63,64 @@
   ]
  },
  "design": {
+  "assumed": "drive",
   "build": {
    "items": [
     {
      "lines": [
+      "a gate driver with a Miller clamp: the results rest on it holding each gate off as the other switch of its leg turns on; the tool chose it, since the turn-off resistor alone would not",
       "gate drive taken as 10 V, usual for a Si MOSFET",
       "loop inductance taken as 20 nH for the overshoot limit: give your board's to tighten this",
       "the gate driver's peak current is not considered: the edges are as fast as said only with a driver that gives the gate swing over the resistor at its peak",
       "turn-on: at least 3.8 \u03a9 in total, set by voltage slew rate under 5 V/ns",
       "turn-on: the transistor's own gate resistance is 1.2 \u03a9 of that, leaving 2.6 \u03a9 for the driver and the external resistor",
-      "turn-off: at least 19 \u03a9 in total, set by overshoot within 80% of the 100 V rating",
-      "turn-off: the transistor's own gate resistance is 1.2 \u03a9 of that, leaving 17.8 \u03a9 for the driver and the external resistor",
-      "at these values a switching event at 44.8 A costs about 28.1 \u00b5J turning on and 91.8 \u00b5J turning off; both grow with the resistor",
+      "turn-off: at least 25 \u03a9 in total, set by overshoot within 80% of the 100 V rating",
+      "turn-off: the transistor's own gate resistance is 1.2 \u03a9 of that, leaving 23.8 \u03a9 for the driver and the external resistor",
+      "at these values a switching event at 44.8 A costs about 28.1 \u00b5J turning on and 121 \u00b5J turning off; both grow with the resistor",
       "the results use these values, since you gave none"
      ],
      "topic": "gate resistors",
      "value": {
-      "rg_off": 19.0,
+      "miller_clamp": true,
+      "rg_off": 25.0,
       "rg_on": 3.8
      }
     },
     {
      "lines": [
-      "turning off through 19 \u03a9 takes about 197 ns: 104 ns before anything happens, 58 ns for the voltage to rise, 35 ns for the current to fall (from the gate charges)",
-      "a tenth longer when hot, plus 50 ns for the two gate-driver channels not answering together (usual for a half-bridge driver; give yours to tighten this), with a margin of 1.2 times: 320 ns",
-      "at least 320 ns, set as 330 ns",
-      "open motor-control firmware often runs 300 to 800 ns by default: at 500 ns the stage would lose 22 W, 0.42 W more than at the 330 ns used here"
+      "turning off through 25 \u03a9 takes about 259 ns: 137 ns before anything happens, 76 ns for the voltage to rise, 46 ns for the current to fall (from the gate charges)",
+      "a tenth longer when hot, plus 50 ns for the two gate-driver channels not answering together (usual for a half-bridge driver; give yours to tighten this), with a margin of 1.2 times: 402 ns",
+      "at least 402 ns, set as 410 ns",
+      "open motor-control firmware often runs 300 to 800 ns by default: at 500 ns the stage would lose 23.2 W, 0.22 W more than at the 410 ns used here"
      ],
      "topic": "dead time",
      "value": {
-      "loss_at_common": 22.033893233014755,
-      "t_dead": 3.2001820230870107e-07
+      "loss_at_common": 23.213741719727516,
+      "t_dead": 4.021292135640804e-07
      }
     },
     {
      "lines": [
-      "space-vector PWM, the usual scheme for this motor: 21.6 W",
-      "discontinuous PWM loses 18.9 W, 2.69 W less (12%): it stops switching each leg for part of the cycle",
+      "space-vector PWM, the usual scheme for this motor: 23 W",
+      "discontinuous PWM loses 19.7 W, 3.33 W less (14%): it stops switching each leg for part of the cycle",
       "the price is more current ripple and motor noise, most at low speed; drives commonly change to it only above about half speed"
      ],
      "topic": "modulation",
      "value": {
-      "saving": 2.685502146613441
+      "saving": 3.331023004874794
      }
     },
     {
      "lines": [
-      "the heatsink is kept at or below 100 \u00b0C, a design target and not a rating, for what is usually mounted on it: the board, the capacitors, the connectors. The hottest junction is then at 113 \u00b0C, 62 K under its 175 \u00b0C rating",
-      "it then carries 25.6 W into 40 \u00b0C air: 2.3 K/W or lower, heatsink to ambient",
+      "the heatsink is kept at or below 100 \u00b0C, a design target and not a rating, for what is usually mounted on it: the board, the capacitors, the connectors. The hottest junction is then at 114 \u00b0C, 61 K under its 175 \u00b0C rating",
+      "it then carries 26.9 W into 40 \u00b0C air: 2.2 K/W or lower, heatsink to ambient",
       "With no heatsink at all, a package may have up to 10 K/W from junction to air (RthJA on the datasheet) for its hottest junction to stay 25 K under its rating, counting the hardest-worked one, running and held still. A TO-220 standing free has about 62, a TO-247 about 40, a surface-mount part on its copper 40 to 60"
      ],
      "topic": "heatsink",
      "value": {
-      "loss": 25.560478482955183,
-      "rth_ja": 10.182161903381347,
-      "rth_sink": 2.347373897558708,
+      "loss": 26.926768034415016,
+      "rth_ja": 9.661574935913086,
+      "rth_sink": 2.2282659368296334,
       "sink_limit": 100.0,
       "t_sink": 100.0
      }
@@ -215,125 +220,125 @@
   "drive": {
    "by_f_sw": [
     {
-     "current": 89.58424655227137,
-     "tj": 78.90716748179882,
-     "torque": 9.283271484375,
+     "current": 89.59570311299775,
+     "tj": 79.08186624154945,
+     "torque": 9.280957031249999,
      "why": "the motor itself: its current limit, or its reach on this supply"
     },
     {
-     "current": 89.57300377678915,
-     "tj": 79.52183628056717,
-     "torque": 9.268313087940214,
+     "current": 89.58886172125035,
+     "tj": 79.85726707641591,
+     "torque": 9.262830162048338,
      "why": "the motor itself: its current limit, or its reach on this supply"
     },
     {
-     "current": 89.5901601920806,
-     "tj": 80.81605130691933,
-     "torque": 9.240707272590392,
+     "current": 89.58732300134331,
+     "tj": 81.46004815459604,
+     "torque": 9.225742658469823,
      "why": "the motor itself: its current limit, or its reach on this supply"
     },
     {
-     "current": 89.60053664633944,
-     "tj": 83.40547517953156,
-     "torque": 9.178440788038756,
+     "current": 89.59019129200144,
+     "tj": 84.67916537813608,
+     "torque": 9.144657029635614,
      "why": "the motor itself: its current limit, or its reach on this supply"
     },
     {
-     "current": 89.5804339887023,
-     "tj": 88.56478884088878,
-     "torque": 9.031890488346924,
+     "current": 89.60044399679776,
+     "tj": 91.11770327338053,
+     "torque": 8.954887535612412,
      "why": "the motor itself: its current limit, or its reach on this supply"
     }
    ],
    "by_t_sink": [
     {
-     "current": 89.58519738943578,
-     "tj": 58.55933597737133,
-     "torque": 9.250869140625,
+     "current": 89.59173152158239,
+     "tj": 59.21306745243582,
+     "torque": 9.236982421875002,
      "why": "the motor itself: its current limit, or its reach on this supply"
     },
     {
-     "current": 89.57230055609821,
-     "tj": 80.80757493452721,
-     "torque": 9.239124873161314,
+     "current": 89.5818012111392,
+     "tj": 81.45738372077278,
+     "torque": 9.225255784034728,
      "why": "the motor itself: its current limit, or its reach on this supply"
     },
     {
-     "current": 89.59729741497374,
-     "tj": 103.07125298398935,
-     "torque": 9.230553419421565,
+     "current": 89.57416945226049,
+     "tj": 103.698546376781,
+     "torque": 9.21354403352765,
      "why": "the motor itself: its current limit, or its reach on this supply"
     },
     {
-     "current": 89.58862980678084,
-     "tj": 125.31482317178367,
-     "torque": 9.218834943400815,
+     "current": 89.56855278515577,
+     "tj": 125.93688443982687,
+     "torque": 9.201847151453837,
      "why": "the motor itself: its current limit, or its reach on this supply"
     }
    ],
    "design": {
-    "current": 89.57797678341669,
-    "power": 2902.714687840186,
+    "current": 89.59772650880096,
+    "power": 2898.6407023133925,
     "rated": 100.0,
     "rpm": 3000.0,
-    "share": 0.5130076765862108,
-    "tj": 80.81026869266326,
-    "torque": 9.239627819104271,
+    "share": 0.5137286993221015,
+    "tj": 81.46506874361135,
+    "torque": 9.22665992041079,
     "why": "the motor itself: its current limit, or its reach on this supply"
    },
    "edge": [
     {
      "current": 89.5941246692062,
-     "tj": 90.94304382842327,
+     "tj": 92.29519980811864,
      "torque": 9.48462890625,
      "why": "the motor itself: its current limit, or its reach on this supply"
     },
     {
      "current": 89.60295754717767,
-     "tj": 81.76535637353271,
+     "tj": 82.63737803757918,
      "torque": 9.485555139541626,
      "why": "the motor itself: its current limit, or its reach on this supply"
     },
     {
      "current": 89.58112650189697,
-     "tj": 81.16515498052627,
+     "tj": 81.9575699037249,
      "torque": 9.483239330181387,
      "why": "the motor itself: its current limit, or its reach on this supply"
     },
     {
      "current": 89.5898978188846,
-     "tj": 81.10363843730946,
+     "tj": 81.83596028324776,
      "torque": 9.484165427772224,
      "why": "the motor itself: its current limit, or its reach on this supply"
     },
     {
      "current": 89.59863468010656,
-     "tj": 81.20308982134013,
+     "tj": 81.89507767184682,
      "torque": 9.485091615802279,
      "why": "the motor itself: its current limit, or its reach on this supply"
     },
     {
-     "current": 89.57797678341669,
-     "tj": 80.81026869266326,
-     "torque": 9.239627819104271,
+     "current": 89.59772650880096,
+     "tj": 81.46506874361135,
+     "torque": 9.22665992041079,
      "why": "the motor itself: its current limit, or its reach on this supply"
     },
     {
-     "current": 89.57009445447844,
-     "tj": 79.7619990940153,
-     "torque": 7.917296318235394,
+     "current": 89.58942805416136,
+     "tj": 80.3926801612661,
+     "torque": 7.893569749292845,
      "why": "the motor itself: its current limit, or its reach on this supply"
     },
     {
-     "current": 89.59875766524455,
-     "tj": 79.04554801768549,
-     "torque": 6.573134243113106,
+     "current": 89.58541500333729,
+     "tj": 79.64636898071294,
+     "torque": 6.545341869262259,
      "why": "the motor itself: its current limit, or its reach on this supply"
     },
     {
-     "current": 89.58812830579102,
-     "tj": 78.04091663490114,
-     "torque": 4.3877596795702765,
+     "current": 89.58035601956712,
+     "tj": 78.61451854638335,
+     "torque": 4.360258746208251,
      "why": "the motor itself: its current limit, or its reach on this supply"
     }
    ],
@@ -416,7 +421,7 @@
       "current at the second pulse in steps: 22.4 A, 33.6 A, 44.8 A",
       "case at 25 \u00b0C, then heated to the case temperature predicted"
      ],
-     "predicted": "switching loss 4.96 W for the stage at 20 kHz",
+     "predicted": "switching loss 6.12 W for the stage at 20 kHz",
      "rank": "estimated",
      "removes": [
       "switching loss: estimated from gate and output charge, not from measured energy; gate charge at threshold not tabulated; taken as gate-source charge times threshold voltage over plateau voltage",
@@ -465,7 +470,7 @@
      "points": [
       "current pulses of under a millisecond in steps: 22.4 A, 33.6 A, 44.8 A, no switching, the case heated to the temperature predicted; never held as direct current"
      ],
-     "predicted": "conduction loss 16.6 W for the stage",
+     "predicted": "conduction loss 16.9 W for the stage",
      "rank": "estimated",
      "removes": [
       "reverse conduction: built from table points up to 100 A; reverse voltage taken as constant at its one tabulated point; it rises with current, so dead-time loss is underestimated",
@@ -473,7 +478,7 @@
      ],
      "stop": [
       "never above 44.8 A, the design's peak current",
-      "stop if the case passes 114 \u00b0C: about half the junction's margin is then used, if the loss is as predicted"
+      "stop if the case passes 113 \u00b0C: about half the junction's margin is then used, if the loss is as predicted"
      ],
      "then": "give the hot on-state figure in the part's file: the conduction loss is worked out on it",
      "title": "On-state voltage, hot",
@@ -494,7 +499,7 @@
       "case-to-heatsink resistance computed for a TO-220 on grease: 0.40 K/W (0.16 to 0.80)"
      ],
      "stop": [
-      "stop if the case passes 114 \u00b0C: about half the junction's margin is then used, if the loss is as predicted"
+      "stop if the case passes 113 \u00b0C: about half the junction's margin is then used, if the loss is as predicted"
      ],
      "then": "give the measured resistance as the cooling's own figure (Supply and design point)",
      "title": "The thermal path from case to air",
@@ -511,7 +516,7 @@
      "points": [
       "the design point (3000 rpm, 4.74 N\u00b7m), the link at 48 V, 20 kHz, first at half the torque, then held until the case stops rising"
      ],
-     "predicted": "case about 61.4 \u00b0C, loss 21.6 W for the stage; junction 65.5 \u00b0C (63.2 to 70.5 \u00b0C)",
+     "predicted": "case about 61.5 \u00b0C, loss 23 W for the stage; junction 65.8 \u00b0C (63.4 to 71.1 \u00b0C)",
      "rank": "confirms the rest",
      "removes": [
       "no transient thermal data: the temperature swing within the period uses the response computed for a generic TO-220; the top of the range takes the junction to follow the loss at once, which no response can exceed",
@@ -519,7 +524,7 @@
      ],
      "stop": [
       "stop if the voltage across a switch reaches 90 V (90% of its rating)",
-      "stop if the case passes 114 \u00b0C: about half the junction's margin is then used, if the loss is as predicted"
+      "stop if the case passes 113 \u00b0C: about half the junction's margin is then used, if the loss is as predicted"
      ],
      "then": "a case warmer than predicted means a loss or a thermal path worse than taken: go back to the switching and thermal tests before trusting the margin",
      "title": "Temperature at the design point",
@@ -538,7 +543,7 @@
    "checks": [
     {
      "level": "ok",
-     "message": "supply is 48% of the 100 V rating",
+     "message": "supply at full charge, 56 V, is 56% of the 100 V rating",
      "topic": "voltage"
     },
     {
@@ -558,7 +563,7 @@
     },
     {
      "level": "ok",
-     "message": "braking returns 99.4 J to the DC link, all of it in one stretch of 1 s, at up to 210 W; a battery takes it back, as up to 4.38 A of charging current, which its own limit must allow",
+     "message": "braking returns 99.1 J to the DC link, all of it in one stretch of 1 s, at up to 210 W; a battery takes it back, as up to 4.37 A of charging current, which its own limit must allow",
      "topic": "braking"
     },
     {
@@ -584,12 +589,12 @@
      30.0,
      80.0
     ],
-    "hours": 20317649179.50579,
-    "repeats": 15900768923091.49,
-    "swing": 1.685,
-    "swing_mean": 60.891,
-    "swing_share": 0.3542903776692672,
-    "swings": 8,
+    "hours": 8366311000.894777,
+    "repeats": 6547547739830.696,
+    "swing": 1.872,
+    "swing_mean": 60.992,
+    "swing_share": 0.24954403524630064,
+    "swings": 16,
     "within_turn": false
    },
    "sink_name": "heatsink",
@@ -601,17 +606,17 @@
     "method": "sensor"
    },
    "summary": {
-    "c_needed": 0.04851797209470272,
+    "c_needed": 0.048382683095822894,
     "capacitor_rms": 4.1379279395826245,
     "capacitor_rms_worst": 10.562055681159443,
     "duration": 4.6,
-    "forever": 62.64145121267586,
-    "loss_energy": 74.00172184573692,
-    "mean_loss": 4.670761563961326,
-    "peak": 61.81701494746687,
-    "peak_top": 62.972002605927514,
-    "returned": 99.36480684995117,
-    "returned_peak": 210.34676501046638,
+    "forever": 62.93497089376325,
+    "loss_energy": 76.16088582086913,
+    "mean_loss": 5.1401450368161505,
+    "peak": 61.995504438361145,
+    "peak_top": 63.25658861144954,
+    "returned": 99.08773498024529,
+    "returned_peak": 209.91140273806448,
     "ripple_pp_worst": 2.6340276755769705,
     "rms_torque": 1.837939732538382,
     "shaft_energy": 105.96702987136266,
@@ -625,7 +630,7 @@
     "checks": [
      {
       "level": "ok",
-      "message": "supply is 8% of the 600 V rating",
+      "message": "supply at full charge, 56 V, is 9% of the 600 V rating",
       "topic": "voltage"
      },
      {
@@ -711,7 +716,7 @@
     "checks": [
      {
       "level": "ok",
-      "message": "supply is 48% of the 100 V rating",
+      "message": "supply at full charge, 56 V, is 56% of the 100 V rating",
       "topic": "voltage"
      },
      {
@@ -731,7 +736,7 @@
      },
      {
       "level": "ok",
-      "message": "braking returns 99.4 J to the DC link, all of it in one stretch of 1 s, at up to 210 W; a battery takes it back, as up to 4.38 A of charging current, which its own limit must allow",
+      "message": "braking returns 99.1 J to the DC link, all of it in one stretch of 1 s, at up to 210 W; a battery takes it back, as up to 4.37 A of charging current, which its own limit must allow",
       "topic": "braking"
      },
      {
@@ -757,12 +762,12 @@
       30.0,
       80.0
      ],
-     "hours": 20317649179.50579,
-     "repeats": 15900768923091.49,
-     "swing": 1.685,
-     "swing_mean": 60.891,
-     "swing_share": 0.3542903776692672,
-     "swings": 8,
+     "hours": 8366311000.894777,
+     "repeats": 6547547739830.696,
+     "swing": 1.872,
+     "swing_mean": 60.992,
+     "swing_share": 0.24954403524630064,
+     "swings": 16,
      "within_turn": false
     },
     "sink_name": "heatsink",
@@ -774,17 +779,17 @@
      "method": "sensor"
     },
     "summary": {
-     "c_needed": 0.04851797209470272,
+     "c_needed": 0.048382683095822894,
      "capacitor_rms": 4.1379279395826245,
      "capacitor_rms_worst": 10.562055681159443,
      "duration": 4.6,
-     "forever": 62.64145121267586,
-     "loss_energy": 74.00172184573692,
-     "mean_loss": 4.670761563961326,
-     "peak": 61.81701494746687,
-     "peak_top": 62.972002605927514,
-     "returned": 99.36480684995117,
-     "returned_peak": 210.34676501046638,
+     "forever": 62.93497089376325,
+     "loss_energy": 76.16088582086913,
+     "mean_loss": 5.1401450368161505,
+     "peak": 61.995504438361145,
+     "peak_top": 63.25658861144954,
+     "returned": 99.08773498024529,
+     "returned_peak": 209.91140273806448,
      "ripple_pp_worst": 2.6340276755769705,
      "rms_torque": 1.837939732538382,
      "shaft_energy": 105.96702987136266,
@@ -949,7 +954,7 @@
      "checks": [
       {
        "level": "ok",
-       "message": "supply is 48% of the 100 V rating",
+       "message": "supply at full charge, 56 V, is 56% of the 100 V rating",
        "topic": "voltage"
       },
       {
@@ -983,7 +988,7 @@
        "topic": "trip"
       }
      ],
-     "efficiency": 0.9385224945119686,
+     "efficiency": 0.9377075450868564,
      "fix": "",
      "gate": {
       "kind": "chosen",
@@ -993,15 +998,16 @@
        "gate resistors chosen for the lowest loss the limits allow: the smallest that keep the voltage slew rate and the turn-off overshoot in bounds",
        "turn-on: at least 3.8 \u03a9 in total, set by voltage slew rate under 5 V/ns",
        "turn-on: the transistor's own gate resistance is 1.2 \u03a9 of that, leaving 2.6 \u03a9 for the driver and the external resistor",
-       "turn-off: at least 19 \u03a9 in total, set by overshoot within 80% of the 100 V rating",
-       "turn-off: the transistor's own gate resistance is 1.2 \u03a9 of that, leaving 17.8 \u03a9 for the driver and the external resistor",
+       "turn-off: at least 25 \u03a9 in total, set by overshoot within 80% of the 100 V rating",
+       "turn-off: the transistor's own gate resistance is 1.2 \u03a9 of that, leaving 23.8 \u03a9 for the driver and the external resistor",
        "these are total values: the driver's own resistance and the transistor's internal one count towards them",
-       "turn-off: a gate driver with a Miller clamp; through 19 \u03a9 alone, the other switch's edge would lift this gate to about 3 V against its 3 V threshold, and the clamp holds it under 1.4 V",
-       "dead time taken as 330 ns, the shortest a drive with this gate drive would be set to: its loss is counted. Much firmware runs 300 to 800 ns by default; give yours, and never set one shorter than this"
+       "turn-off: a gate driver with a Miller clamp; through 25 \u03a9 alone, the other switch's edge would lift this gate to about 3 V against its 3 V threshold, and the clamp holds it under 1.4 V",
+       "dead time taken as 410 ns, the shortest a drive with this gate drive would be set to: its loss is counted. Much firmware runs 300 to 800 ns by default; give yours, and never set one shorter than this"
       ],
-      "rg_off": 19.0,
+      "miller_clamp": true,
+      "rg_off": 25.0,
       "rg_on": 3.8,
-      "t_dead": 3.3e-07,
+      "t_dead": 4.1e-07,
       "v_drive": 10.0
      },
      "i_peak": 44.7753052141334,
@@ -1011,7 +1017,7 @@
       "capacitor_rms": 15.658382468448531,
       "ripple_pp": 4.964311135851809
      },
-     "margin": 104.48570213810063,
+     "margin": 103.92136614109263,
      "name": "made-up 100 V MOSFET",
      "needs": [
       "6 packages for the 6 switches",
@@ -1022,10 +1028,10 @@
      "pwm": {
       "current": 44.65280371422016,
       "duty": 0.9332365806840768,
-      "e_off": 9.152637586225312e-05,
-      "e_on": 2.9562055544026446e-05,
+      "e_off": 0.0001204294419240173,
+      "e_on": 2.9570812545298196e-05,
       "f_sw": 20000.0,
-      "p_on": 10.438439845367741,
+      "p_on": 10.453103525193827,
       "position": "phase leg"
      },
      "result": {
@@ -1037,7 +1043,7 @@
        {
         "code": "stage-voltage-share",
         "field": "usable_voltage",
-        "text": "the stage gives 97.7% of the ideal output voltage (dead time, shortest pulse and the devices' own drop); the motor's reach is worked out with that"
+        "text": "the stage gives 97.4% of the ideal output voltage (dead time, shortest pulse and the devices' own drop); the motor's reach is worked out with that"
        },
        {
         "code": "charge-estimate",
@@ -1065,22 +1071,22 @@
         "text": "reverse conduction: only characterised at 25 \u00b0C, used at 64 \u00b0C"
        }
       ],
-      "conduction": 16.648039410525147,
-      "efficiency": 0.9863795791322347,
+      "conduction": 16.870422310691275,
+      "efficiency": 0.9855230738532917,
       "hottest": {
-       "conduction": 2.605129935773675,
-       "dead_time": 0.16954329931384948,
+       "conduction": 2.601092346573763,
+       "dead_time": 0.210644705208116,
        "diode_conduction": 0.0,
        "diode_recovery": 0.0,
        "recovery": 0.0,
-       "total": 3.601826633445384,
-       "turn_off": 0.6101656598937326,
-       "turn_on": 0.21698773846412706
+       "total": 3.83165071063066,
+       "turn_off": 0.8028495524917536,
+       "turn_on": 0.21706410635702691
       },
       "limits": [],
-      "loss": 21.610959800672305,
+      "loss": 22.98990426378396,
       "notes": [
-       "the stage gives 97.7% of the ideal output voltage (dead time, shortest pulse and the devices' own drop); the motor's reach is worked out with that",
+       "the stage gives 97.4% of the ideal output voltage (dead time, shortest pulse and the devices' own drop); the motor's reach is worked out with that",
        "switching loss: estimated from gate and output charge, not from measured energy; gate charge at threshold not tabulated; taken as gate-source charge times threshold voltage over plateau voltage",
        "output charge: scaled as the square root of voltage from 50 V to 48 V",
        "recovery charge: away from the 50 A it was measured at it is taken to follow the square root of the current; it is taken as tabulated at 25 \u00b0C and 1.27 times that at 64 \u00b0C, the usual rise of a silicon junction; a datasheet's own hot figure is not read",
@@ -1090,45 +1096,45 @@
       "peak_basis": "assumed",
       "positions": [
        {
-        "conduction": 2.605129935773675,
+        "conduction": 2.601092346573763,
         "count": 6,
-        "dead_time": 0.16954329931384948,
+        "dead_time": 0.210644705208116,
         "diode_conduction": 0.0,
         "diode_recovery": 0.0,
         "name": "phase leg",
         "recovery": 0.0,
-        "tj": 65.52597089398633,
-        "tj_diode": 65.52597089398633,
-        "tj_diode_mean": 63.60182663344539,
-        "tj_switch": 65.52597089398633,
-        "tj_switch_mean": 63.60182663344539,
-        "total": 3.601826633445384,
-        "turn_off": 0.6101656598937326,
-        "turn_on": 0.21698773846412706
+        "tj": 65.84595490821417,
+        "tj_diode": 65.84595490821417,
+        "tj_diode_mean": 63.83165071063066,
+        "tj_switch": 65.84595490821417,
+        "tj_switch_mean": 63.83165071063066,
+        "total": 3.83165071063066,
+        "turn_off": 0.8028495524917536,
+        "turn_on": 0.21706410635702691
        }
       ],
       "range_lead": "transient",
-      "switching": 4.962920390147158,
-      "t_case": 61.445392682441785,
+      "switching": 6.1194819530926825,
+      "t_case": 61.5375569199645,
       "t_sink": 60.0,
-      "tj_diode": 63.60182663344539,
-      "tj_diode_peak": 65.52597089398633,
+      "tj_diode": 63.83165071063066,
+      "tj_diode_peak": 65.84595490821417,
       "tj_max": 175.0,
-      "tj_peak": 65.52597089398633,
+      "tj_peak": 65.84595490821417,
       "tj_range": [
-       63.21817817956168,
-       70.51429786189937
+       63.41513739880892,
+       71.07863385890737
       ],
-      "tj_switch": 63.60182663344539,
-      "tj_switch_peak": 65.52597089398633,
+      "tj_switch": 63.83165071063066,
+      "tj_switch_peak": 65.84595490821417,
       "validity": "assumed",
       "warnings": []
      },
-     "stall_margin": 103.61479465000406,
-     "stall_tj": 68.01787592245788,
+     "stall_margin": 102.75911179010376,
+     "stall_tj": 68.6204789312527,
      "switching": {
       "kind": "from charge",
-      "text": "estimated from gate and output charge, with 3.8 \u03a9 on, 19 \u03a9 off at 10 V drive"
+      "text": "estimated from gate and output charge, with 3.8 \u03a9 on, 25 \u03a9 off at 10 V drive"
      },
      "technology": "Si MOSFET"
     },
@@ -1136,7 +1142,7 @@
      "checks": [
       {
        "level": "ok",
-       "message": "supply is 8% of the 600 V rating",
+       "message": "supply at full charge, 56 V, is 9% of the 600 V rating",
        "topic": "voltage"
       },
       {
@@ -1184,6 +1190,7 @@
        "a larger resistor switches slower and loses more than shown here; a smaller one loses less but raises overshoot and interference",
        "dead time taken as 1 \u00b5s, usual for an IGBT: the datasheet gives no turn-off times to work one out from. It takes a slice of the voltage the stage can give. Give yours if it differs"
       ],
+      "miller_clamp": false,
       "rg_off": null,
       "rg_on": null,
       "t_dead": 1e-06,
@@ -1323,7 +1330,7 @@
     }
    ],
    "explain": [
-    "made-up 100 V MOSFET has the lowest power-stage loss among the devices that pass: 21.6 W.",
+    "made-up 100 V MOSFET has the lowest power-stage loss among the devices that pass: 23.0 W.",
     "made-up 600 V IGBT is ruled out: junction peaks at 181 \u00b0C (133 to 318 \u00b0C across the thermal assumptions, the largest part of it from how the chips of the package heat each other, which the datasheet does not give), above the 150 \u00b0C rating; holding this torque at standstill: junction peaks at 236 \u00b0C (191 to 362 \u00b0C across the thermal assumptions, the largest part of it from how the chips of the package heat each other, which the datasheet does not give), above the 150 \u00b0C rating."
    ],
    "level": 0.05,
@@ -1710,6 +1717,7 @@
       "the losses are the datasheet's measured switching energy, at the gate resistor its test conditions give: start with that value",
       "a larger resistor switches slower and loses more than shown here; a smaller one loses less but raises overshoot and interference"
      ],
+     "miller_clamp": false,
      "rg_off": null,
      "rg_on": null,
      "t_dead": 5e-07,
@@ -1887,6 +1895,7 @@
       "the losses are the datasheet's measured switching energy, at the gate resistor its test conditions give: start with that value",
       "a larger resistor switches slower and loses more than shown here; a smaller one loses less but raises overshoot and interference"
      ],
+     "miller_clamp": false,
      "rg_off": null,
      "rg_on": null,
      "t_dead": 5e-07,
@@ -2064,6 +2073,7 @@
       "the losses are the datasheet's measured switching energy, at the gate resistor its test conditions give: start with that value",
       "a larger resistor switches slower and loses more than shown here; a smaller one loses less but raises overshoot and interference"
      ],
+     "miller_clamp": false,
      "rg_off": null,
      "rg_on": null,
      "t_dead": 5e-07,

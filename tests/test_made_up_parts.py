@@ -21,7 +21,7 @@ ROOT = Path(__file__).parent.parent
 OPENS_ON = {
     "example": ("drum", 325, "one-way"),
     "example-mosfet": ("joint", 48, "battery"),
-    "example-mosfet-40v": ("tool", 24, "battery"),
+    "example-mosfet-40v": ("tool", 18, "battery"),
     "example-gan": ("vacuum", 25.2, "battery"),
     "example-mosfet-80v": ("drone", 44.4, "battery"),
     "example-sic": ("compressor", 325, "one-way"),

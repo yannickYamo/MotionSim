@@ -135,6 +135,8 @@ def _gate_out(gate) -> dict:
         "v_drive": gate.v_drive,
         "rg_on": gate.rg_on,
         "rg_off": gate.rg_off,
+        # The gate driver holds the gate off with a Miller clamp: the user's, or the tool's choice.
+        "miller_clamp": gate.op.miller_clamp,
         "lines": gate.lines,
         # The dead time in use, chosen here or given.
         "t_dead": gate.t_dead if gate.t_dead is not None else (gate.op.t_dead or None),

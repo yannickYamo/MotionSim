@@ -40,7 +40,7 @@ def test_a_design_started_for_a_part_runs_as_it_is_and_says_what_the_page_says(t
     # The same figures as the page's own steps, asked one by one.
     ws = page.Workspace(tmp_path / "ws")
     setup = yaml.safe_load(file.read_text(encoding="utf-8"))
-    request = {"motor": setup["motor"], "conditions": setup["conditions"], "supply": "one-way"}
+    request = {"motor": setup["motor"], "conditions": setup["conditions"], "supply": setup["supply"]}
     on_page = page.proposal({**request, "devices": ["example-mosfet"]}, ws)["candidates"][0]
     assert out["verdict"]["candidates"][0]["result"]["loss"] == pytest.approx(on_page["result"]["loss"])
     motion = page.cycle({**request, "device": "example-mosfet", "load": setup["load"], "profile": setup["profile"]}, ws)
@@ -70,7 +70,11 @@ def test_the_report_says_what_was_tested_the_verdict_and_what_it_rests_on(tmp_pa
     ):
         assert heading in text, heading
     # The words are the page's own.
-    assert "**Outcome: Passes.**" in text and "3000 rpm, 4.74 N·m" in text and "e+0" not in text
+    assert (
+        "**Outcome: Example: Passes · on an assumed drive.**" in text
+        and "3000 rpm, 4.74 N·m" in text
+        and "e+0" not in text
+    )
     assert "| made-up 100 V MOSFET | Passes |" in text and "Verify by measurement" in text
 
 

@@ -144,7 +144,7 @@ def stage(data: dict) -> dict:
     from motionsim.advise import advise
 
     motor = _motor(data["motor"])
-    op = _conditions(data["conditions"], motor)
+    op = _conditions(data["conditions"], motor, data.get("supply"))
     rpm, torque = point(data["conditions"])
     try:
         st = motor.stage(rpm, torque, op.v_dc, op.pwm)

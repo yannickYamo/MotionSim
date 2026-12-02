@@ -108,7 +108,7 @@ def event(data: dict, workspace: Workspace) -> dict:
     from motionsim.service.verdict.design_point import hardest_period
 
     motor = _motor(data["motor"])
-    op = _conditions(data["conditions"], motor)
+    op = _conditions(data["conditions"], motor, data.get("supply"))
     rpm, torque = point(data["conditions"])
     device = workspace.device(data["device"])
     gate = _gate(device, op, motor, data["conditions"])

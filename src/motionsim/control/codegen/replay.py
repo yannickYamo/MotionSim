@@ -45,6 +45,7 @@ import numpy as np
 
 from motionsim.control.blocks import Context
 from motionsim.control.codegen.firmware import outside
+from motionsim.control.codegen.unit import one_line
 from motionsim.control.codegen.writer import Generated
 from motionsim.control.observers import wrapped
 from motionsim.control.presets import Design
@@ -163,7 +164,7 @@ def data_text(generated: Generated, rec: Recording, about: str) -> str:
     """The data file: a line saying what it is, the warm start, the count, then one row an instant."""
     head = [
         "motionsim-replay 1",
-        f"# {about}",
+        f"# {one_line(about)}",
         "# columns: " + " ".join([m for _, m, _ in generated.inputs] + [w.member for w in generated.wires]),
     ]
     settled = rec.settled or {}

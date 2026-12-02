@@ -93,7 +93,7 @@ def test_only_this_machines_own_page_is_answered(running) -> None:
 
 def test_the_addresses_of_the_page(running) -> None:
     status, _, body = ask(running, "GET", "/engine/mode.json")
-    assert status == 200 and json.loads(body) == {"server": True}
+    assert status == 200 and json.loads(body) == {"server": True, "app": False}
     status, _, body = ask(running, "GET", "/api/device/example")
     assert status == 200 and json.loads(body)
     status, _, body = ask(running, "GET", "/api/device/no-such-part")

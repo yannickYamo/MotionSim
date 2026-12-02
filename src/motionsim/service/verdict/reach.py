@@ -28,7 +28,7 @@ def speed_torque(data: dict, workspace: Workspace) -> dict:
     from motionsim.drivers import speed_torque_map
 
     motor = _motor(data["motor"])
-    op = _conditions(data["conditions"], motor)
+    op = _conditions(data["conditions"], motor, data.get("supply"))
     device = workspace.device(data["device"])
     op = _gate(device, op, motor, data["conditions"]).op
     if data.get("rpm") is not None or data.get("torque") is not None:
@@ -67,7 +67,7 @@ def capability(data: dict, workspace: Workspace) -> dict:
     from motionsim.capability import against, envelope, torque_limit
 
     motor = _motor(data["motor"])
-    op = _conditions(data["conditions"], motor)
+    op = _conditions(data["conditions"], motor, data.get("supply"))
     device = workspace.device(data["device"])
     op = _gate(device, op, motor, data["conditions"]).op
     asked = point(data["conditions"])

@@ -171,7 +171,7 @@ def _designed(data: dict, workspace: Workspace) -> tuple[Design, dict]:
 
     motor = _pmsm(data)
     given = data["conditions"]
-    op = _conditions(given, motor)
+    op = _conditions(given, motor, data.get("supply"))
     rpm, torque = point(given)
     _switched(motor, op, given)
     taken: list[str] = []

@@ -83,12 +83,14 @@ PRACTICE: dict[str, Practice] = {
     "example-mosfet-40v": Practice(
         "hammer",
         Line(
-            "18 to 36 V battery pack",
-            "five to ten lithium cells in the handle, which sag under the stall current",
+            "18 V battery pack; 36 V in the heaviest tools",
+            "five lithium cells in the handle, 21 V at full charge, which sag under the stall current; "
+            "ten cells, 42 V charged, where the tool needs more power",
         ),
         Line(
-            "40 V silicon MOSFET of very low on-resistance",
-            "a battery of 18 to 36 V, and stall currents of 100 A and more: conduction sets the loss",
+            "40 V silicon MOSFET of very low on-resistance on 18 V; 60 to 80 V on 36 V",
+            "a part is chosen for the pack at full charge, with room for the overshoot, and stall currents "
+            "of 100 A and more make conduction the loss",
         ),
         Line(
             "brushless permanent-magnet with Hall sensors",
@@ -140,8 +142,9 @@ PRACTICE: dict[str, Practice] = {
     "example-sic": Practice(
         "air-conditioning",
         Line(
-            "230 V mains, one phase, through a PFC stage",
-            "the compressor draws over a kilowatt for hours, so the current is shaped and the link held near 390 V",
+            "230 V mains, one phase, rectified to a link near 325 V; a PFC stage in larger units",
+            "a unit that draws over a kilowatt for hours shapes its current with a PFC stage, which holds the "
+            "link near 390 V: choose it on the supply step to see that",
         ),
         Line(
             "600 V IGBT module in most; 650 V SiC MOSFET where the season's efficiency counts",

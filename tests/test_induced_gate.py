@@ -71,3 +71,38 @@ def test_the_drive_the_tool_chooses_fits_a_clamp_where_its_turn_off_resistor_wou
     # A resistor the user typed is theirs: no clamp is put on it, and the caution stands.
     typed = choose_gate_drive(PART, replace(tight, v_drive=10.0, rg_on=5.0, rg_off=47.0), 60.0)
     assert not typed.op.miller_clamp and guard.induced_checks(PART, typed.op, 60.0)
+    # The caution names the box that says a driver has a clamp, and saying so clears it.
+    assert typed_caution_field(typed.op) == "miller_clamp"
+    said = choose_gate_drive(PART, replace(tight, v_drive=10.0, rg_on=5.0, rg_off=47.0, miller_clamp=True), 60.0)
+    assert said.op.miller_clamp and guard.induced_checks(PART, said.op, 60.0) == []
+
+
+def typed_caution_field(op: OperatingPoint) -> str | None:
+    (found,) = guard.induced_checks(PART, op, 60.0)
+    return found.field
+
+
+def test_a_clamp_the_results_rest_on_is_in_what_to_build_and_the_request_says_it(tmp_path) -> None:
+    """What to build lists the Miller clamp wherever the results rest on one, whoever chose it,
+    and a design given the tool's own resistors back keeps the clamp where the user says so."""
+    from motionsim import page
+    from motionsim.design import starting_setup
+    from motionsim.service.validate import conditions
+
+    ws = page.Workspace(tmp_path)
+    start = starting_setup("example-mosfet-40v", ws)
+    asked = {"device": "example-mosfet-40v", "motor": start["motor"], "conditions": start["conditions"]}
+    built = page.recommendations(asked, ws)
+    gate = next(i for i in built["items"] if i["topic"] == "gate resistors")
+    assert gate["value"]["miller_clamp"] is True
+    assert "Miller clamp" in gate["lines"][0]
+    # The tool's resistors typed back, with the clamp said: no caution on the gate.
+    point = page.proposal({**asked, "devices": [asked["device"]]}, ws)["candidates"][0]
+    rg = point["gate"]
+    assert point["gate"]["miller_clamp"] is True
+    back = {**start["conditions"], "v_drive": rg["v_drive"], "rg_on": rg["rg_on"], "rg_off": rg["rg_off"]}
+    for said, cautioned in ((False, True), (True, False)):
+        again = page.proposal({**asked, "devices": [asked["device"]], "conditions": back | {"miller_clamp": said}}, ws)
+        gated = [c for c in again["candidates"][0]["checks"] if c["topic"] == "gate"]
+        assert bool(gated) is cautioned, gated
+    assert conditions({"v_dc": 18, "f_sw": 2e4, "t_sink": 60, "miller_clamp": "true"}).miller_clamp

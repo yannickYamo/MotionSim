@@ -314,7 +314,7 @@ def motion_inputs(data: dict, workspace: Workspace) -> Motion:
     and its gate drive, the load and its motion or a mission profile, the heatsink, how
     often it repeats and how the drive starts."""
     motor = _motor(data["motor"])
-    op = _conditions(data["conditions"], motor)
+    op = _conditions(data["conditions"], motor, data.get("supply"))
     device = workspace.device(data["device"])
     mission = _mission(data.get("mission"))
     load, profile = _load_and_profile(data, mission)

@@ -87,6 +87,20 @@ def _can_read() -> bool:
     return provider.available()
 
 
+def _in_order(values: dict, example: dict) -> dict:
+    """A class's motor figures in the order of its kind's example, its type the example's: the
+    two axis inductances of buried magnets where the example has one inductance."""
+    out: dict = {}
+    for k in example:
+        if k == "type":
+            out[k] = example[k]
+        elif k == "l" and "l" not in values:
+            out |= {axis: values[axis] for axis in ("ld", "lq") if axis in values}
+        elif k in values:
+            out[k] = values[k]
+    return out
+
+
 def rewound(kind: str, values: dict, v_supply: float, v_from: float | None = None) -> dict:
     """The example motor of a kind, wound for another supply voltage. The same machine:
     same speed, torque and power, with the winding changed to suit the voltage. v_from: the
@@ -138,7 +152,7 @@ def _example(kind: str, start: Start, base: dict, bus: float) -> tuple[dict, dic
     values, rated = class_motor(start.classes[kind])
     # In the order of the kind's own example, as a design file and the page set them out.
     example = base[kind]["values"]
-    values = {k: example[k] if k == "type" else values[k] for k in example if k in values or k == "type"}
+    values = _in_order(values, example)
     return rewound(kind, values, bus, rated["v_dc"]), {**rated, "v_dc": bus, "f_sw": start.f_sw}
 
 
@@ -151,6 +165,7 @@ def suggest(data: dict, workspace: Workspace) -> dict:
 
     device = workspace.device(data["device"])
     v_rated, positions, i_rated, technology = part_figures(device)
+    bus: float
     bus, fits = motors_for(v_rated, positions, i_rated, technology)
     use = USES.get(data["device"])
     # A part of the user's own on an application they chose: the application's drive, as its
@@ -166,6 +181,8 @@ def suggest(data: dict, workspace: Workspace) -> dict:
             v_rated, positions, _, technology = part_figures(workspace.device(chosen))
             bus, fits = motors_for(v_rated, positions, i_rated, technology)
         use = USES[chosen]
+    if use is not None and use.v_supply is not None and use.v_supply < bus:
+        bus = use.v_supply
     start = starting_class(v_rated, bus, i_rated, technology, positions)
     base = setup(workspace)["motors"]
     motors = {}
@@ -216,7 +233,7 @@ def _tried_on(use: Use, device: Device, start: Start, base: dict, out: dict) -> 
         c = CLASSES[use.motor]
         values, rated = class_motor(use.motor)
         example = base[c.kind]["values"]
-        values = {k: example[k] if k == "type" else values[k] for k in example if k in values or k == "type"}
+        values = _in_order(values, example)
         values = rewound(c.kind, values, bus, rated["v_dc"])
         _starts_on(motors, c.kind, *_sized_to(device, c.kind, values, {**rated, "v_dc": bus, "f_sw": start.f_sw}))
     app = APPLICATIONS[use.application]
@@ -293,7 +310,7 @@ def _usual_motor(key: str, load: dict, profile: dict, v_dc: float | None) -> dic
     c = APPLICATION_MOTORS[key]
     values, _ = class_motor(c)
     example = yaml.safe_load(TEMPLATES[c.kind])
-    ordered = {"type": c.kind, **{k: values[k] for k in example if k in values}}
+    ordered = {"type": c.kind, **_in_order(values, example)}
     bus = v_dc or c.v_dc
     worked = Load.model_validate(load)
     top = max((sg.speed_end for sg, _ in Profile.model_validate(profile).stretches()), key=abs)
@@ -375,6 +392,7 @@ def load_presets(
             "start": app.start,
             "usage": {"per_year": app.usage.per_year, "unit": app.usage.unit, "said": app.usage.said},
             **({"c_link": app.c_link} if app.c_link is not None else {}),
+            **({"trip_short": True} if app.trip_short else {}),
             "why": list(app.why),
             "duration": Profile.model_validate(profile).duration,
             "motor": None,

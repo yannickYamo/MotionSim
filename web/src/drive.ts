@@ -10,6 +10,12 @@ import type { State } from "./state";
 export const motorSet = (state: State): boolean =>
   state.kindPicked || Object.values(state.motorOwn).some((keys) => keys.length > 0);
 
+/** Whether the kind of motor is held where it is, no longer following the part under test:
+ *  the kind chosen (or a figure of it typed), or a figure of the supply or the point typed for
+ *  this kind. The last holds the kind without making the motor the user's. */
+export const kindHeld = (state: State): boolean =>
+  state.kindPicked || Object.keys(state.pointOf[state.kind] ?? {}).length > 0;
+
 /** Whether the load is the user's own: touched, used, or a mission brought. */
 export const loadSet = (state: State): boolean => state.loadTouched || !!state.mission;
 
@@ -20,6 +26,12 @@ export function assumedPart(state: State): "drive" | "motor" | "load" | null {
   if (motor && load) return null;
   if (motor) return "load";
   return load ? "motor" : "drive";
+}
+
+/** What is still assumed, by the names a design file gives them (`assumed:`): the report and
+ *  the command line then say the outcome is on an assumed drive, motor or load, as the page does. */
+export function assumedNames(state: State): ("motor" | "load")[] {
+  return [...(motorSet(state) ? [] : (["motor"] as const)), ...(loadSet(state) ? [] : (["load"] as const))];
 }
 
 /** Whether both the motor and the load are the user's own. */

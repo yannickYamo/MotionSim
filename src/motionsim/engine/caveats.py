@@ -105,10 +105,12 @@ def _rating_warnings(device: Device, op: OperatingPoint, i_pk: float) -> list[st
     v_max = device.ratings.v_max
     sw = device.switch
     technology = device.technology.lower()
-    if op.v_dc > v_max:
-        warnings.append(
-            Note(Code.supply_above_rating, "v_dc", f"DC voltage {op.v_dc:g} V is above the {v_max:g} V rating")
-        )
+    top = op.v_top
+    # A battery charged: its highest voltage, said as such, where it is above the one the loss is at.
+    charged = f"at full charge the supply reaches {top:g} V, and " if top > op.v_dc else ""
+    if top > v_max:
+        said = f"{charged}{'the' if charged else 'DC voltage'} {top:g} V is above the {v_max:g} V rating"
+        warnings.append(Note(Code.supply_above_rating, "v_charged" if charged else "v_dc", said[0].upper() + said[1:]))
         return warnings
 
     overshoot = None
@@ -119,19 +121,19 @@ def _rating_warnings(device: Device, op: OperatingPoint, i_pk: float) -> list[st
         if t_fall > 0:
             overshoot = op.l_loop * i_pk / t_fall
     if overshoot is None:
-        if op.v_dc > HIGH_VOLTAGE_USE * v_max:
+        if top > HIGH_VOLTAGE_USE * v_max:
             warnings.append(
                 Note(
                     Code.overshoot_unchecked,
                     "l_loop",
-                    f"DC voltage is {op.v_dc / v_max:.0%} of the rating and turn-off overshoot is not "
+                    f"{charged or 'DC voltage is '}{top / v_max:.0%} of the rating and turn-off overshoot is not "
                     "checked: give the loop inductance"
                     + ("" if sw.charge is not None else " (and this device has no charge data)"),
                 )
             )
         return warnings
 
-    peak = op.v_dc + overshoot
+    peak = top + overshoot
     if peak > v_max:
         if "gan" in technology:
             consequence = "a GaN transistor is not rated for avalanche, so this is a violation"
@@ -146,7 +148,7 @@ def _rating_warnings(device: Device, op: OperatingPoint, i_pk: float) -> list[st
             Note(
                 Code.overshoot_above_rating,
                 "l_loop",
-                f"turn-off overshoot of about {overshoot:.0f} V takes the device to {peak:.0f} V, "
+                f"{charged}turn-off overshoot of about {overshoot:.0f} V takes the device to {peak:.0f} V, "
                 f"above its {v_max:g} V rating: {consequence}",
             )
         )
@@ -155,7 +157,7 @@ def _rating_warnings(device: Device, op: OperatingPoint, i_pk: float) -> list[st
             Note(
                 Code.overshoot_near_rating,
                 "l_loop",
-                f"turn-off overshoot of about {overshoot:.0f} V takes the device to {peak:.0f} V, "
+                f"{charged}turn-off overshoot of about {overshoot:.0f} V takes the device to {peak:.0f} V, "
                 f"{peak / v_max:.0%} of its rating",
             )
         )

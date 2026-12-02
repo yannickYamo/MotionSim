@@ -30,6 +30,7 @@ export interface PresetDuty {
   usage: { per_year: number; unit: "runs" | "hours"; said: string };
   /** F, the link capacitance such a product's drive carries, where the application says it. */
   c_link?: number;
+  trip_short?: boolean; // such a product's drive shorts its motor on a trip
   /** Each figure of the application and why it is that. */
   why: string[];
   duration: number;

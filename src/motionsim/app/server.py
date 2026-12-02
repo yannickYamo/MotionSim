@@ -383,7 +383,8 @@ class Service:
 
     async def _get(self, request: Request, path: str) -> Response:
         if path == "/engine/mode.json":  # the page asks where its engine is: here
-            return said(request.headers, {"server": True})
+            # Here, with the app extra: the session and Ask are served.
+            return said(request.headers, {"server": True, "app": True})
         if path == "/api/setup" or path.startswith("/api/device/"):
             status, body = await run_in_threadpool(routes.dispatch, path, {}, self.workspace)
             return said(request.headers, body, status)

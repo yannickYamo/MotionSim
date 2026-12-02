@@ -80,6 +80,14 @@ describe("a design file from the page", () => {
     state.supply = "battery";
     expect(designFile(state, new Set(["example"]), "example")).not.toContain("mains:");
   });
+  it("names what of the drive is still assumed, and nothing once the drive is the user's", () => {
+    const state = { ...initial(setup), devices: ["example"] };
+    expect(designFile(state, new Set(["example"]), "example")).toMatch(/\nassumed:\n {2}- "motor"\n {2}- "load"\n/);
+    state.loadTouched = true;
+    expect(designFile(state, new Set(["example"]), "example")).toMatch(/\nassumed:\n {2}- "motor"\n/);
+    state.kindPicked = true;
+    expect(designFile(state, new Set(["example"]), "example")).not.toContain("assumed:");
+  });
   it("names the part the design started from first, and a made-up part by its name", () => {
     const state = { ...initial(setup), devices: ["example", "example-mosfet"] };
     const text = designFile(state, new Set(["example", "example-mosfet"]), "example-mosfet");

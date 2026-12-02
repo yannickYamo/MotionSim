@@ -112,6 +112,11 @@ class Pmsm(_Machine):
 
     def stage(self, rpm: float, torque: float, v_dc: float, pwm: Pwm) -> Stage:
         s = self.state(rpm, torque, v_dc, pwm)
+        ld, lq = self.ld, self.lq
+        if self.i_sat:
+            fallen = pmsm.saturated(self.i_sat, s.i_d, s.i_q)
+            ld, lq = ld / fallen, lq / fallen
+        axes = (ld, lq, float(np.arctan2(s.v_q, s.v_d))) if ld != lq and s.v_peak > 0 else None
         return _sinusoidal_stage(
             i_rms=s.i_rms,
             v_peak=s.v_peak,
@@ -125,7 +130,8 @@ class Pmsm(_Machine):
             summary=[("field weakening", float(s.field_weakening), "yes/no")],
             notes=[],
             leg_voltage=v_dc / 2,
-            l_phase=(self.ld + self.lq) / 2,
+            l_phase=(ld + lq) / 2,
+            axes=axes,
         )
 
 

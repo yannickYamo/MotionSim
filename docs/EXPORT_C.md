@@ -80,7 +80,7 @@ A motor with saliency (Lq = 2.5·Ld) on the field-weakening scheme, which takes 
 
 - No hardware: the code has not run on a microcontroller. The port to one (below) is the model's, compiled at most and never run.
 - No closed loop in C: the replay is open loop, against what the simulated plant did. A motor that is not the design's, a sensor that reads otherwise, or timing that differs on the target are not covered.
-- The time `motionsim_ctrl_step` takes on a target is not measured. Where the solver is carried, it runs in double. For a moving operating point it reads between the grid's four corners, and the C solves each corner afresh because it keeps no cache of them. For a point that stands still it solves the point itself once.
+- The time `motionsim_ctrl_step` takes on a target is not measured. Where the solver is carried, it runs in double. For a moving operating point it reads between the grid's four corners, and the C solves each corner afresh because it keeps no cache of them. For a point that stands still it solves the point itself once. The discrete-time current regulator on a motor whose axes differ works out its winding's matrices, a 6×6 exponential in double, each time the speed it is given moves: on a chip with single-precision hardware that is done in software.
 
 ## The port to a microcontroller
 

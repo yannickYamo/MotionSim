@@ -61,6 +61,12 @@ class OperatingPoint:
     # The gate held off by a Miller clamp once it has fallen under its threshold: the other
     # switch's edge then lifts it only through the chip's own gate resistance.
     miller_clamp: bool = False
+    # V, the most the supply reaches where that is above v_dc: a battery at full charge. The
+    # losses are worked out at v_dc; the voltage a switch has to stand, at this.
+    v_dc_peak: float | None = None
+    # The drive's trip shorts the motor through its lower switches where the magnet's voltage
+    # passes the link, in place of turning every switch off (guard.trip_check).
+    trip_short: bool = False
     # Commutation-loop inductance, H: of one device's own loop. With devices in parallel
     # each has its loop and switches its share of the current.
     l_loop: float | None = None
@@ -92,6 +98,11 @@ class OperatingPoint:
     # part allows). A resistor the user gives is used whatever this says.
     edge_limit: str = "cable"
 
+    @property
+    def v_top(self) -> float:
+        """V, the most the supply reaches: what a switch's voltage rating is held against."""
+        return self.v_dc if self.v_dc_peak is None else max(self.v_dc, self.v_dc_peak)
+
     def _check_choices(self) -> None:
         """The conditions named from a few choices: each one of them."""
         if self.interface not in (None, "grease", "pad"):
@@ -103,6 +114,7 @@ class OperatingPoint:
         """Figures that are not an operating point are refused here, whoever gives them."""
         figures = {
             "DC voltage": self.v_dc,
+            "highest DC voltage": self.v_dc_peak,
             "current": self.i_rms,
             "modulation index": self.modulation_index,
             "power factor": self.power_factor,
@@ -128,6 +140,10 @@ class OperatingPoint:
         for name, value in figures.items():
             if name not in ("power factor", "temperature") and value is not None and value < 0:
                 raise BadFigure(f"the {name} cannot be negative, and {value:g} was given")
+        if self.v_dc_peak is not None and self.v_dc_peak < self.v_dc:
+            raise BadFigure(
+                f"the highest DC voltage, {self.v_dc_peak:g} V, cannot be below the DC voltage of {self.v_dc:g} V"
+            )
         if self.t_sink < ABSOLUTE_ZERO:
             raise BadFigure(f"no temperature lies below {ABSOLUTE_ZERO:g} °C, and {self.t_sink:g} °C was given")
         if abs(self.power_factor) > 1:

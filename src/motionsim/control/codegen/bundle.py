@@ -12,10 +12,10 @@ verified and what was not.
 from __future__ import annotations
 
 import io
-import json
 import zipfile
 
 from motionsim import __version__
+from motionsim.control.codegen.unit import json_text
 from motionsim.control.codegen.writer import Generated
 
 MAKEFILE = """# The replay, built and run on the host: `make check` (or `make CC=clang check`).
@@ -79,6 +79,9 @@ def _verified(replay: dict) -> list[str]:
     for precision, found in replay["precisions"].items():
         if not found.get("compiled"):
             lines += [f"- **{precision}**: did not compile on the host: `{found.get('said', '')[:300]}`"]
+            continue
+        if "samples" not in found:
+            lines += [f"- **{precision}**: compiled, but the replay **FAILED** to run: `{found.get('said', '')[:300]}`"]
             continue
         worst = found.get("worst", {})
         verdict = "passed" if found.get("passed") else "**FAILED**"
@@ -268,6 +271,6 @@ def files_of(generated: Generated, replay_c: str, data: dict[str, str], scheme: 
         **{f"test/{name}": text for name, text in data.items()},
         "test/Makefile": MAKEFILE,
         "test/CMakeLists.txt": CMAKE,
-        "scheme.json": json.dumps(scheme, indent=2, ensure_ascii=False) + "\n",
-        "design.json": json.dumps(design, indent=2, ensure_ascii=False) + "\n",
+        "scheme.json": json_text(scheme),
+        "design.json": json_text(design),
     }

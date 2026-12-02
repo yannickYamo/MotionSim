@@ -108,7 +108,7 @@ def _back_emf_share(kind: str, values: dict, rpm: float, v_dc: float) -> float:
 def _time_constant(kind: str, values: dict) -> float:
     if kind == "induction":  # the rotor's, which sets how the flux follows
         return (values["lm"] + values["llr"]) / values["rr"]
-    return values["l"] / values.get("rs", values.get("r"))
+    return values.get("l", values.get("ld")) / values.get("rs", values.get("r"))  # buried magnets: the d axis
 
 
 # Where real motors of each kind sit: electrical time constant, s, and rated speed, rpm.

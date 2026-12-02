@@ -15,6 +15,8 @@ vi.mock("../src/api", async (original) => {
 });
 
 import type { Setup } from "../src/api";
+import { whereEngineIs } from "../src/api/transport";
+import { CHAT_PANEL, chat, openChat, WITH_APP } from "../src/chat/chat";
 import { startShared } from "../src/session";
 import { hide } from "../src/session/notice";
 import { goLive } from "../src/control/carry";
@@ -113,6 +115,7 @@ beforeEach(() => {
 afterEach(() => {
   hide();
   stopSession();
+  chat.absent = false;
 });
 
 describe("the hosted page", () => {
@@ -128,17 +131,44 @@ describe("the hosted page", () => {
 });
 
 describe("the page served on this machine", () => {
-  it("offers no chat where the server keeps no session, and keeps it where the session only failed", async () => {
-    const panel = `<dialog id="chat-panel"></dialog>`;
-    document.body.insertAdjacentHTML("beforeend", panel);
+  it("says at Ask what to install where the server keeps no session, and nothing where it only failed", async () => {
+    document.body.insertAdjacentHTML("beforeend", CHAT_PANEL);
     vi.stubGlobal("fetch", () => answer(500, { error: "the engine failed" }));
     await startShared();
     expect(sync.on).toBe(false);
-    expect(document.getElementById("chat-panel")).not.toBeNull();
+    expect(chat.absent).toBe(false);
     vi.stubGlobal("fetch", () => answer(404, { error: "no such address" }));
     await startShared();
     expect(sync.on).toBe(false);
-    expect(document.getElementById("chat-panel")).toBeNull();
+    // An older server that does not say: the panel stays, and says what Ask needs.
+    expect(document.getElementById("chat-panel")).not.toBeNull();
+    expect(chat.absent).toBe(true);
+    expect(document.getElementById("chat-log")!.textContent).toContain(WITH_APP[0]);
+  });
+
+  it("asks nothing of a server started without the app extra, and Ask says what to install", async () => {
+    document.body.insertAdjacentHTML("beforeend", CHAT_PANEL);
+    vi.stubGlobal("fetch", (url: string) =>
+      url === "engine/mode.json" ? answer(200, { server: true, app: false }) : serve(url),
+    );
+    expect(await whereEngineIs()).toBe(true);
+    server.calls = [];
+    await startShared();
+    // One probe at load (mode.json), and no request that could answer 404.
+    expect(server.calls).toEqual([]);
+    expect(sync.on).toBe(false);
+    openChat();
+    const said = document.getElementById("chat-log")!.textContent;
+    expect(said).toContain("Ask needs the app extra");
+    expect(said).toContain(
+      'uvx --from "motionsim[app] @ git+https://github.com/yannickYamo/MotionSim" motionsim serve',
+    );
+    expect(said).toContain('pip install ".[app]"');
+    expect(document.querySelector<HTMLFormElement>("[data-chat-form]")!.hidden).toBe(true);
+    // Opening it asked nothing either.
+    expect(server.calls).toEqual([]);
+    vi.stubGlobal("fetch", () => answer(200, { server: true, app: true }));
+    await whereEngineIs();
   });
 
   it("writes its design as the first version where the session holds none", async () => {

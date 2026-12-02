@@ -1188,6 +1188,22 @@ body[data-stale] .top::after {
 .fields .wide .fact {
   margin-top: 0;
 }
+/* A yes or no of the drive: the box beside its words, its help under them. */
+.field.tick label {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  cursor: pointer;
+}
+.field.tick input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+.field.tick .help {
+  margin-left: var(--s5); /* under the words: the 16 px box and its --s2 gap */
+}
 .kinds {
   margin: 0 0 var(--s5);
   padding: 0;
@@ -3186,6 +3202,51 @@ table.data td {
 }
 #compare-table table.data.wide th.add-col {
   width: 108px;
+}
+/* In the results panel of a laptop (about 470 px), three parts fit without sliding: the names'
+   column and the cells close up, each column's menu goes under its name, and Add is its icon. */
+#compare-table {
+  container-type: inline-size;
+}
+@container (max-width: 640px) {
+  #compare-table table.data.wide {
+    min-width: calc(104px + var(--cols, 2) * 100px + 44px);
+  }
+  #compare-table table.data.wide th:first-child {
+    width: 104px;
+  }
+  #compare-table table.data.wide th.add-col {
+    width: 44px;
+  }
+  .compare-table th,
+  .compare-table td {
+    padding-inline: var(--s2);
+  }
+  .compare-table tr > :first-child {
+    padding-left: 0;
+  }
+  .compare-table .col-head {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .compare-table .col-head .col-button {
+    margin: 0 0 0 calc(-1 * var(--s1));
+  }
+  .compare-table .add-col {
+    padding-inline: var(--s1) 0;
+  }
+  .compare-table .add-button {
+    position: relative; /* holds the hidden word inside the sliding frame */
+    padding: 0 var(--s2);
+  }
+  .compare-table .add-word {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
 }
 /* A group's heading spans the table: its words, not the cell, are held at the left edge. */
 #compare-table tr.group th {
@@ -5975,8 +6036,20 @@ table.quick .q-said.said-wrong {
   overflow: hidden;
   text-wrap: pretty;
 }
-.first-line.caution .icon {
+.first-line.caution .icon,
+.first-line.undecided .icon {
   color: var(--caution);
+}
+/* The box that would decide it: one press, at the line's end. */
+.first-line .to-figure {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s1);
+  white-space: nowrap;
+}
+.first-line .to-figure svg {
+  width: 14px;
+  height: 14px;
 }
 .first-line.fail .icon {
   color: var(--fail);

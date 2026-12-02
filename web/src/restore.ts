@@ -256,6 +256,13 @@ function asSaved(state: State): State {
   };
 }
 
+/** The yes or no conditions of a saved session: each "1" or "", whatever was kept. */
+const YES_OR_NO = ["link_own", "miller_clamp", "trip_short"] as const;
+function yesOrNo(kept: Record<string, unknown>): Pick<State["conditions"], (typeof YES_OR_NO)[number]> {
+  const [link_own, miller_clamp, trip_short] = YES_OR_NO.map((k) => oneOf(kept[k], ["", "1"] as const, ""));
+  return { link_own, miller_clamp, trip_short };
+}
+
 /** A saved state held to the page's shape, field by field. */
 function drawnFrom(saved: Json, setup: Setup, keepDevices: boolean): State {
   const fresh = initial(setup);
@@ -283,7 +290,7 @@ function drawnFrom(saved: Json, setup: Setup, keepDevices: boolean): State {
       interface: oneOf(conditions.interface, ["", "pad"] as const, ""),
       edge_limit: oneOf(conditions.edge_limit, EDGE_LIMITS, fresh.conditions.edge_limit),
       mains_phases: oneOf(conditions.mains_phases, ["1", "3"] as const, "1"),
-      link_own: oneOf(conditions.link_own, ["", "1"] as const, ""),
+      ...yesOrNo(conditions),
       fe_tie: oneOf(conditions.fe_tie, ["", "on", "off"] as const, ""),
       sized: oneOf(conditions.sized, ["", "rth_sink", "board_area"] as const, ""),
       sizedFor: longText(isRecord(saved.conditions) ? saved.conditions.sizedFor : "", MOST_SIZING),

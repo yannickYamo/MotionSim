@@ -211,7 +211,7 @@ def _with_ripple(stage: Stage, base: OperatingPoint) -> tuple[Stage, float | Non
         swing = states_ripple(stage.states, base.v_dc, base.f_sw, 2 * stage.l_phase)
         pp: np.ndarray = np.full_like(stage.roles[0].current, swing)
     else:
-        found = phase_ripple(stage.roles, base.v_dc, base.f_sw, stage.l_phase)
+        found = phase_ripple(stage.roles, base.v_dc, base.f_sw, stage.l_phase, stage.axes)
         if found is None:
             return stage, None
         pp = found

@@ -23,13 +23,13 @@ the user's key. `export_port` is the same for a caller in Python (the MCP server
 from __future__ import annotations
 
 import base64
-import json
 import re
 from typing import Any
 
 from motionsim.control.codegen import chips, port
 from motionsim.control.codegen.bundle import readme, zipped
 from motionsim.control.codegen.firmware import compile_port
+from motionsim.control.codegen.unit import json_text
 from motionsim.errors import Refusal
 from motionsim.service.control.export_c import made_for
 from motionsim.service.workspace import Workspace
@@ -163,7 +163,7 @@ def port_bundle(data: dict, workspace: Workspace, ask: port.Ask | None = None) -
     files_at = dict(made.files_at) | ported
     files_at["README.md"] = readme(made.generated, made.about, made.answer["replay"], port=profile.name)
     files_at["PORT.md"] = _port_md(profile, written, checks, label, made.about)
-    files_at["chip.json"] = json.dumps(profile.data(), indent=2, ensure_ascii=False) + "\n"
+    files_at["chip.json"] = json_text(profile.data())
     answer = made.answer
     return {
         "scheme": answer["scheme"],

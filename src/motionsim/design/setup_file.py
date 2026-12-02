@@ -35,13 +35,16 @@ KNOWN = {
     "start",
     "mains",
     "front_end",
+    "assumed",
 }
+# What of the drive may be named as still assumed: the starting motor or load, not yet the user's.
+ASSUMED = ("motor", "load")
 MAINS = ("v", "f", "phases")
 FRONT_END = ("topology", "f_sw", "v_dc", "device", "feed_forward")
 CONDITIONS = {
     "v_dc", "rpm", "torque", "f_sw", "parallel", "pwm", "cooling", "t_sink", "t_ambient", "rth_sink", "rth_ja", "board_area",
     "copper", "copper_ref", "rth_case_sink", "interface", "t_sink_max", "v_drive", "v_drive_off", "rg_on", "rg_off", "t_dead", "l_loop", "t_min_pulse", "t_motor",
-    "sized", "sized_earlier", "edge_limit",
+    "sized", "sized_earlier", "edge_limit", "v_charged", "miller_clamp", "trip_short",
 }  # fmt: skip
 
 
@@ -57,9 +60,14 @@ SETUP_HEAD = """\
 #               rth_case_sink its resistance where you know it; left out, they are worked out.
 #               edge_limit is how fast an edge the chosen gate resistors allow: cable (5 V/ns,
 #               a motor on a cable), close (20 V/ns, a motor close to the drive) or none.
+#               miller_clamp: true where the gate driver has one. trip_short: true where the
+#               drive's trip shorts the motor through its lower switches. v_charged: a
+#               battery's voltage at full charge; left out, 4.2 V a cell over 3.6 V nominal.
 #   load, profile   what the motor moves and how: leave out to judge the design point alone
 #   start       how the drive starts the motor: method is sensor (the default), injection or
 #               open_loop, with current (A rms), handover_rpm and align_time (s) where known
+#   assumed     what is still the starting one, not yet yours: motor, load. The report says
+#               its outcome is on an assumed drive until you take each name out
 """
 
 
@@ -83,12 +91,15 @@ def starting_setup(device: str, workspace: Workspace, kind: str | None = None) -
     return {
         "devices": [device],
         "motor": {"type": kind, **motors[kind]["values"]},
-        "conditions": {**start, "parallel": 1, "cooling": "held", "t_sink": 60},
+        "conditions": {**start, "parallel": 1, "cooling": "held", "t_sink": 60}
+        | ({"trip_short": True} if load.get("trip_short") else {}),
         "supply": use["supply"] if use is not None and load["id"] == use["id"] else "one-way",
         "load_kind": load["id"],
         "load": load["load"],
         "profile": {"start_angle_deg": load.get("start_angle_deg", 0)}
         | ({"phases": load["phases"]} if load.get("phases") else {"segments": load["segments"]}),
+        # The motor and the load are sized here, not given: a report says so until they are the user's.
+        "assumed": list(ASSUMED),
     } | ({"c_link": load["c_link"]} if load.get("c_link") else {})
 
 
@@ -175,6 +186,26 @@ def _validate_mains(setup: dict, strict: bool) -> None:
         )
 
 
+def _validate_assumed(given) -> None:
+    """What of the drive is still assumed: a list naming the motor, the load or both."""
+    if given is None:
+        return
+    if not isinstance(given, list) or not all(isinstance(x, str) and x in ASSUMED for x in given):
+        raise Refusal(
+            "`assumed` names something other than the motor and the load",
+            "give a list of motor, load or both, or leave it out once both are yours",
+            "assumed",
+        )
+
+
+def assumed_of(setup: dict) -> str | None:
+    """What of the drive is assumed, as the page says it: the drive, the motor or the load."""
+    given = set(setup.get("assumed") or ())
+    if given >= set(ASSUMED):
+        return "drive"
+    return next((x for x in ASSUMED if x in given), None)
+
+
 FIGURES = ("motor", "motors", "conditions", "load", "profile", "heatsink", "c_link", "repeats", "t_ambient", "mains")
 
 
@@ -192,6 +223,7 @@ def validate_setup(setup, strict: bool = True) -> None:
     _stray(setup, KNOWN, strict, "design has", f"a design holds {', '.join(sorted(KNOWN))}")
     _validate_parts(setup)
     _validate_mains(setup, strict)
+    _validate_assumed(setup.get("assumed"))
     _stray(
         setup.get("heatsink") or {},
         ("rth", "capacity", "t_ambient"),
@@ -229,7 +261,10 @@ def setup_marks(setup: dict, workspace: Workspace) -> dict:
     """So that two people with a report each can tell whether they ran the same thing: a mark
     of the design as given, and one of each device file as it was read."""
     return {
-        "design": _mark(json.dumps(_canon({k: v for k, v in setup.items() if k != "devices"})).encode()),
+        # What is assumed says whose the figures are, not what they are: it leaves the mark be.
+        "design": _mark(
+            json.dumps(_canon({k: v for k, v in setup.items() if k not in ("devices", "assumed")})).encode()
+        ),
         "devices": {key: _mark(workspace.paths()[key].read_bytes()) for key in setup["devices"]},
     }
 

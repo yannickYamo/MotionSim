@@ -141,9 +141,9 @@ def motion_checks(m: Motion, run, reached, link, supply: str) -> list[guard.Chec
     tripped = guard.trip_check(
         m.motor,
         max(abs(s.sample.motor_rpm) for s in run.steps),
-        op.v_dc,
-        device.ratings.v_max,
-        device.ratings.i_nominal,
+        op,
+        device,
+        [(s.sample.motor_rpm, s.heaviest.stage.i_peak) for s in run.solved],
     )
     if tripped is not None:
         checks.append(tripped)

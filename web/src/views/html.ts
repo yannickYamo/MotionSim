@@ -259,7 +259,7 @@ export const OF_THE_DESIGN = new Set(["rth_sink", "board_area", "f_sw", "t_dead"
 
 /** The way from a check about one figure to its box: the datasheet's figure for one the tool
  *  took, or the design's own for one that is set on the supply step. */
-function toFigure(c: Check): string {
+export function toFigure(c: Check): string {
   if (!c.field) return "";
   const label = OF_THE_DESIGN.has(c.field) ? "Give your own figure" : "Add the datasheet figure";
   return (

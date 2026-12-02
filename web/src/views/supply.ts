@@ -12,6 +12,7 @@ import { app, driversBuiltIn, focused, needsGate, res, ui, underTest } from "../
 import { offerNow } from "../actions/cooling";
 import { Refused } from "../api";
 import { field, fold, select, spinner, waiting } from "./html";
+import { chargedField, clampTick, tripTick } from "./protect";
 import { nextButton } from "./rail";
 
 type Conditions = State["conditions"];
@@ -33,7 +34,8 @@ function gateFace(): string {
         ? "as the datasheet measured with"
         : "chosen for you, change them here";
   // Whose the resistors are is said of them alone: a dead time or a level typed is the user's.
-  return `${num(used.rg_on, 2)} Ω on, ${num(used.rg_off ?? 0, 2)} Ω off (${whose})${drive}${dead}`;
+  const clamp = used.miller_clamp ? ", with a Miller clamp" : "";
+  return `${num(used.rg_on, 2)} Ω on, ${num(used.rg_off ?? 0, 2)} Ω off (${whose})${clamp}${drive}${dead}`;
 }
 
 /** What the supply fold says on its face. */
@@ -41,7 +43,8 @@ const supplyFace = (): string => {
   const { state } = app;
   const motor = state.conditions.t_motor ? `at ${state.conditions.t_motor} °C` : "at 25 °C, as its figures are given";
   const mains = state.supply === "mains" ? `; mains at ${state.conditions.mains_f || 50} Hz` : "";
-  return `motor ${motor}${mains}`;
+  const trip = state.conditions.trip_short === "1" ? "; a trip shorts the motor" : "";
+  return `motor ${motor}${mains}${trip}`;
 };
 
 /** What each kind of supply does with braking energy, under its list. */
@@ -385,9 +388,12 @@ function mountingFold(c: Conditions): string {
   return fold("mounting", "adjustments", "How the packages sit on the heatsink", face, body, holds);
 }
 
-/** What the supply does with braking energy, and how warm the winding is. */
+/** What the supply does with braking energy and with a trip, and how warm the winding is. */
 function settingsFold(c: Conditions): string {
-  const mains = app.state.supply === "mains" ? field("conditions.mains_f", "Mains frequency", c.mains_f, "Hz") : "";
+  const { state } = app;
+  const mains = state.supply === "mains" ? field("conditions.mains_f", "Mains frequency", c.mains_f, "Hz") : "";
+  const full = state.supply === "battery" ? chargedField(c) : "";
+  const trip = tripTick(c);
   const motor = field(
     "conditions.t_motor",
     "Motor temperature",
@@ -396,9 +402,9 @@ function settingsFold(c: Conditions): string {
     "Empty: the motor's figures as given, at 25 °C. " +
       "A warm motor (80 to 120) needs more current for the same torque.",
   );
-  const body = `<div class="fields">${motor}${mains}</div>`;
-  const title = mains ? "Motor temperature and mains frequency" : "Motor temperature";
-  return fold("more-settings", "adjustments", title, supplyFace(), body, ["t_motor"]);
+  const body = `<div class="fields">${motor}${full}${mains}<div class="wide">${trip}</div></div>`;
+  const title = mains ? "Motor temperature, trip and mains frequency" : "Motor temperature and trip";
+  return fold("more-settings", "adjustments", title, supplyFace(), body, ["t_motor", "v_charged", "trip_short"]);
 }
 
 /** The dead time alone, for a module that drives its own gates. */
@@ -411,9 +417,16 @@ function deadTimeFold(c: Conditions): string {
 
 /** The gate drive and the loop it switches in, open once a figure is given or refused. */
 function gateDriveFold(c: Conditions): string {
-  const refused = ["v_drive", "v_drive_off", "rg_on", "rg_off", "t_dead", "l_loop", "edge_limit"].includes(
-    res.blocked?.field ?? "",
-  );
+  const refused = [
+    "v_drive",
+    "v_drive_off",
+    "rg_on",
+    "rg_off",
+    "t_dead",
+    "l_loop",
+    "edge_limit",
+    "miller_clamp",
+  ].includes(res.blocked?.field ?? "");
   const open = refused ? " open data-must-open" : c.v_drive || c.rg_on || c.v_drive_off ? " open" : "";
   const edges = EDGE_FACE[c.edge_limit] ?? EDGE_FACE.cable;
   const face = `<span class="quiet">${escape(gateFace())}; ${edges}</span>`;
@@ -435,6 +448,7 @@ function gateDriveFold(c: Conditions): string {
   );
   const on = field("conditions.rg_on", "Turn-on gate resistance", c.rg_on, "Ω");
   const off = field("conditions.rg_off", "Turn-off gate resistance", c.rg_off, "Ω");
+  const clamp = clampTick(c);
   const low = field(
     "conditions.v_drive_off",
     "Gate level when off",
@@ -454,7 +468,7 @@ function gateDriveFold(c: Conditions): string {
     `<details class="more" data-fold="gate"${open}>${summary}<div class="fields">\n` +
     `${drive}${dead}${shortest}\n` +
     `${on}${off}${low}\n` +
-    `${loop}<div class="wide">${edgeLimitField(c)}</div></div></details>`
+    `${loop}<div class="wide">${clamp}</div><div class="wide">${edgeLimitField(c)}</div></div></details>`
   );
 }
 

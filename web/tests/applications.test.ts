@@ -10,7 +10,7 @@ import { minutesSaid, timeAxis } from "../src/charts/motion";
 import { motionSvg } from "../src/charts/motionfull";
 import { applyPreset } from "../src/engine/loads";
 import { onClick } from "../src/events/presses";
-import { initial, motionRequest, writtenOut } from "../src/state";
+import { initial, motionRequest, request, writtenOut } from "../src/state";
 import { app, res, ui } from "../src/store";
 import { connect, frame, renderPanel, topBar } from "../src/views/render";
 import { renderStage } from "../src/views/stage";
@@ -88,6 +88,24 @@ describe("the applications offered in step 4", () => {
     app.state.sink.c_link_uf = "1000";
     applyPreset(washer);
     expect(app.state.sink.c_link_uf).toBe("1000");
+  });
+
+  it("shorts the motor on a trip where the application's drives do, and sends the drive's yes or no", () => {
+    const washer = { ...duty.preset, trip_short: true };
+    app.state.conditions.trip_short = "";
+    applyPreset(washer);
+    expect(app.state.conditions.trip_short).toBe("1");
+    app.state.conditions.miller_clamp = "1";
+    app.state.supply = "battery";
+    app.state.conditions.v_charged = "";
+    const sent = request(app.state).conditions;
+    expect(sent.trip_short).toBe(true);
+    expect(sent.miller_clamp).toBe(true);
+    expect(sent.v_charged).toBeNull(); // left empty: the engine takes 4.2 V a cell
+    app.state.conditions.v_charged = "41";
+    expect(request(app.state).conditions.v_charged).toBe(41);
+    app.state.supply = "one-way";
+    expect(request(app.state).conditions.v_charged).toBeNull(); // a power supply holds its voltage
   });
 
   it("offers the motor such products have, and fills in only what the user has not typed", () => {
@@ -209,5 +227,15 @@ describe("the life under thermal cycling, in what a product lasts", () => {
     expect(short).toContain(
       "About 5.0 thousand repeats of this motion, which back to back is about 2.0 thousand hours.",
     );
+  });
+});
+
+describe("the gate drive on the results' face", () => {
+  it("names the Miller clamp the results rest on, and only where they do", async () => {
+    const { gateHead } = await import("../src/views/tabs/verdict");
+    const gate = { kind: "chosen" as const, v_drive: 10, rg_on: 2.4, rg_off: 86, lines: [] };
+    expect(gateHead({ ...gate, miller_clamp: true })).toBe("2.4 Ω on, 86 Ω off, at 10 V drive, with a Miller clamp");
+    expect(gateHead({ ...gate, miller_clamp: false })).toBe("2.4 Ω on, 86 Ω off, at 10 V drive");
+    expect(gateHead(gate)).not.toMatch(/Miller/);
   });
 });

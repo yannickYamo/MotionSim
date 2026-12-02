@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import math
+from dataclasses import replace
 
 import numpy as np
 import pytest
@@ -180,38 +181,121 @@ def test_ripple_at_the_switching_frequency_adds_to_conduction_and_dead_time_take
     assert any("of the ideal output voltage" in n for n in rippled.result.notes)
 
 
+def _rated(v_max: float, i_nominal: float, i_pulsed: float | None = None):
+    """A part as the trip check reads it: its voltage and current ratings."""
+    from types import SimpleNamespace
+
+    return SimpleNamespace(ratings=SimpleNamespace(v_max=v_max, i_nominal=i_nominal, i_pulsed=i_pulsed))
+
+
+def _trip_at(v_dc: float, short: bool = False) -> OperatingPoint:
+    return replace(BASE, v_dc=v_dc, trip_short=short)
+
+
 def test_a_trip_at_speed_is_checked_against_the_supply_and_the_rating() -> None:
     from motionsim import guard
 
     motor = SPM_MACHINE
     w = lambda rpm: rpm * math.pi / 30
     volts = lambda rpm: math.sqrt(3) * motor.pole_pairs * w(rpm) * motor.flux_linkage
-    slow = guard.trip_check(motor, 100.0, 300.0, 600.0)
+    part = _rated(600.0, 20.0)
+    slow = guard.trip_check(motor, 100.0, _trip_at(300.0), part)
     assert slow.level is guard.Level.ok
     above_supply = next(r for r in range(100, 200000, 100) if volts(r) > 300.0)
-    assert guard.trip_check(motor, above_supply, 300.0, 600.0).level is guard.Level.caution
-    # Shorted through the lower switches above the speed its back-EMF passes the link, the motor
-    # drives ψ/Ld = 0.1 / 0.008 = 12.5 A peak, 8.84 A rms: within a 10 A motor and a 20 A part.
-    held = motor.model_copy(update={"i_max": 10.0})
-    shorted = guard.trip_check(held, above_supply, 300.0, 600.0, 20.0)
-    assert shorted.level is guard.Level.ok and "8.8 A" in shorted.message
-    assert f"{above_supply * 300.0 / volts(above_supply):.0f} rpm" in shorted.message
-    assert (
-        guard.trip_check(motor.model_copy(update={"i_max": 8.0}), above_supply, 300.0, 600.0, 20.0).level
-        is guard.Level.caution
-    )
-    assert guard.trip_check(held, above_supply, 300.0, 600.0, 12.0).level is guard.Level.caution
+    # Unless the user says the trip shorts the motor, the diodes charge the link: a caution at
+    # the box that says so, never a pass taken on trust.
+    open_trip = guard.trip_check(motor, above_supply, _trip_at(300.0), part)
+    assert open_trip.level is guard.Level.caution and open_trip.field == "trip_short"
     above_rating = next(r for r in range(100, 400000, 100) if volts(r) > 600.0)
-    found = guard.trip_check(motor, above_rating, 300.0, 600.0)
+    found = guard.trip_check(motor, above_rating, _trip_at(300.0, short=True), part)
     assert found.level is guard.Level.fail and f"{volts(above_rating):.0f} V" in found.message
     from motionsim.motor import Induction
 
-    assert (
-        guard.trip_check(
-            Induction(type="induction", pole_pairs=2, rs=1, rr=1, lm=0.1, lls=0.01, llr=0.01, i_magnetising=2),
-            3000,
-            300,
-            600,
-        )
-        is None
-    )
+    induction = Induction(type="induction", pole_pairs=2, rs=1, rr=1, lm=0.1, lls=0.01, llr=0.01, i_magnetising=2)
+    assert guard.trip_check(induction, 3000, _trip_at(300.0), part) is None
+
+
+def test_a_short_swings_to_twice_its_settled_current_and_past_it_by_what_it_carried() -> None:
+    """With no resistance and one inductance, a short from rest turns the current round a
+    circle about -ψ/L of radius ψ/L: its peak is 2ψ/L. From a current i0 it turns about the
+    same centre through i0, so its peak is ψ/L + |i0 + ψ/L|, 2ψ/L + |i0| at the worst angle."""
+    from motionsim.motor.short import from_size, settled, short_peak
+
+    lossless = SPM_MACHINE.model_copy(update={"rs": 0.0})
+    w_e = 2 * math.pi * 200
+    centre = lossless.flux_linkage / lossless.ld  # 12.5 A
+    peak, steady = short_peak(lossless, w_e, 0.0, 0.0)
+    assert peak == pytest.approx(2 * centre, rel=2e-3)
+    assert steady == pytest.approx(centre, rel=1e-9)
+    worst, _ = short_peak(lossless, w_e, *from_size(5.0))
+    assert worst == pytest.approx(2 * centre + 5.0, rel=2e-3)
+    # With resistance the current settles where the steady equations put it.
+    lossy = SPM_MACHINE
+    rs, ld, psi = lossy.rs, lossy.ld, lossy.flux_linkage
+    slow = 2 * math.pi * 5
+    den = rs**2 + slow**2 * ld * ld
+    assert settled(lossy, slow) == pytest.approx(math.hypot(psi * ld * slow**2 / den, psi * slow * rs / den))
+    # Saturating iron that the short's flux would drive past what it holds gives no current to trust.
+    saturating = lossless.model_copy(update={"i_sat": 5.0})
+    assert short_peak(saturating, w_e, 0.0, 0.0)[0] == math.inf
+
+
+def test_a_trip_that_shorts_the_motor_is_held_to_the_swing_not_the_settled_current() -> None:
+    """The short settles at about ψ/Ld, but swings past it as it begins: the motor's limit and
+    the part's rating are held to the swing, from the current the motor carried at that speed."""
+    from motionsim import guard
+    from motionsim.motor.short import short_peak
+
+    motor = SPM_MACHINE.model_copy(update={"i_max": 20.0})  # 28.3 A peak
+    volts = lambda rpm: math.sqrt(3) * motor.pole_pairs * rpm * math.pi / 30 * motor.flux_linkage
+    rpm = next(r for r in range(100, 200000, 100) if volts(r) > 300.0)
+    w_e = rpm * math.pi / 30 * motor.pole_pairs
+    swing, steady = short_peak(motor, w_e, 0.0, 0.0)
+    assert swing > 1.5 * steady  # the settled current alone would understate it
+    short = _trip_at(300.0, short=True)
+    shorted = guard.trip_check(motor, rpm, short, _rated(600.0, 40.0), [(rpm, 0.0)])
+    assert shorted.level is guard.Level.ok, shorted.message
+    assert f"{rpm * 300.0 / volts(rpm):.0f} rpm" in shorted.message
+    # A part rated under the swing, though above the settled current, is a caution.
+    between = 0.5 * (swing + steady)
+    under = guard.trip_check(motor, rpm, short, _rated(600.0, between), [(rpm, 0.0)])
+    assert under.level is guard.Level.caution and "rating" in under.message
+    # A pulsed rating, where the part gives one, is what a swing of a few periods is held to.
+    pulsed = guard.trip_check(motor, rpm, short, _rated(600.0, between, 4 * swing), [(rpm, 0.0)])
+    assert pulsed.level is guard.Level.ok
+    # Carrying current as it trips, the swing grows: past the motor's limit here.
+    loaded = guard.trip_check(motor, rpm, short, _rated(600.0, 400.0), [(rpm, 25.0)])
+    assert loaded.level is guard.Level.caution and "motor" in loaded.message
+    # Only the currents at speeds the short is entered at count.
+    slow = guard.trip_check(motor, rpm, short, _rated(600.0, 400.0), [(rpm, 0.0), (rpm / 10, 25.0)])
+    assert slow.level is guard.Level.ok
+
+
+def test_a_trip_is_judged_with_the_magnets_cold() -> None:
+    """A motor taken at a working temperature has weaker magnets; the trip is judged with them at
+    the catalogue's temperature, where they drive the most voltage."""
+    from motionsim import guard
+    from motionsim.motor.machines import at_temperature
+
+    hot = at_temperature(SPM_MACHINE, 120.0)
+    assert hot.flux_linkage < SPM_MACHINE.flux_linkage
+    volts = math.sqrt(3) * 4 * 3000 * math.pi / 30 * SPM_MACHINE.flux_linkage
+    found = guard.trip_check(hot, 3000, _trip_at(100.0), _rated(600.0, 20.0))
+    assert f"{volts:.0f} V" in found.message
+
+
+def test_the_ripple_does_not_jump_where_the_two_axes_part_on_saturating_iron() -> None:
+    """Both ripples take the inductances the point saturates them to: a motor whose axes differ
+    by a part in a billion ripples as the one whose axes are alike, saturation or none."""
+    from motionsim.engine.link import phase_ripple
+    from motionsim.engine.modulation import Pwm
+
+    pwm = Pwm.space_vector
+    for i_sat in (None, 20.0):
+        alike = Pmsm(pole_pairs=4, flux_linkage=0.02, ld=2e-4, lq=2e-4, rs=0.05, i_sat=i_sat)
+        apart = alike.model_copy(update={"lq": 2e-4 * (1 + 1e-9)})
+        ripples = []
+        for m in (alike, apart):
+            stage = m.stage(3000.0, 1.0, 48.0, pwm)
+            ripples.append(float(phase_ripple(stage.roles, 48.0, 20000.0, stage.l_phase, stage.axes).max()))
+        assert ripples[1] == pytest.approx(ripples[0], rel=1e-6), i_sat

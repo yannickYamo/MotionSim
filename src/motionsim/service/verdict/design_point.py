@@ -69,7 +69,7 @@ def proposal(data: dict, workspace: Workspace) -> dict:
     from motionsim.propose import LEVEL, explain, level_with_best, propose
 
     motor = _motor(data["motor"])
-    op = _conditions(data["conditions"], motor)
+    op = _conditions(data["conditions"], motor, data.get("supply"))
     rpm, torque = point(data["conditions"])
     _switched(motor, op, data["conditions"])
     keys = data.get("devices") or []
@@ -99,7 +99,7 @@ def lab_plan(data: dict, workspace: Workspace) -> dict:
     from motionsim.propose import propose
 
     motor = _motor(data["motor"])
-    op = _conditions(data["conditions"], motor)
+    op = _conditions(data["conditions"], motor, data.get("supply"))
     rpm, torque = point(data["conditions"])
     _switched(motor, op, data["conditions"])
     device = workspace.device(data["device"])
@@ -131,7 +131,7 @@ def motor_point(data: dict, workspace: Workspace) -> dict:
     from motionsim.drivers import at_speed_and_torque
 
     motor = _motor(data["motor"])
-    op = _conditions(data["conditions"], motor)
+    op = _conditions(data["conditions"], motor, data.get("supply"))
     rpm, torque = point(data["conditions"])
     _switched(motor, op, data["conditions"])
     device = workspace.device(data["device"])
@@ -151,7 +151,7 @@ def motor_point(data: dict, workspace: Workspace) -> dict:
         ripple_pp=found.ripple_pp,
     )
     checks += guard.ripple_checks(found, op)
-    tripped = guard.trip_check(motor, rpm, op.v_dc, device.ratings.v_max, device.ratings.i_nominal)
+    tripped = guard.trip_check(motor, rpm, op, device, [(rpm, found.stage.i_peak)])
     few = guard.pulses_check(op.f_sw, found.stage.period, found.stage.stalled)
     checks += [c for c in (tripped, few) if c is not None]
     said = _checks(checks)

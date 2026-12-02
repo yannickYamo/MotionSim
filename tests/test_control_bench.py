@@ -99,11 +99,21 @@ def engine_answer(key: str, data: dict, ws: Workspace) -> dict:
     # The engine's stage gives the current's size and the power into the motor. With one
     # inductance on both axes the torque is the q-axis current's alone, so the power that
     # is not heat in the windings, over the speed, gives that current; the rest is on d.
+    # With two the reluctance torque shares it, and the engine's own d and q currents are
+    # taken, at the voltage the stage gives as the engine worked it out.
     stage = found.stage
     size = stage.i_peak
-    gap_torque = (stage.p_electrical - 1.5 * motor.rs * size**2) / (rpm * math.pi / 30.0)
-    i_q = gap_torque / (1.5 * motor.pole_pairs * motor.flux_linkage)
-    i_d = -math.sqrt(max(size**2 - i_q**2, 0.0))
+    if motor.ld == motor.lq:
+        gap_torque = (stage.p_electrical - 1.5 * motor.rs * size**2) / (rpm * math.pi / 30.0)
+        i_q = gap_torque / (1.5 * motor.pole_pairs * motor.flux_linkage)
+        i_d = -math.sqrt(max(size**2 - i_q**2, 0.0))
+    else:
+        from motionsim.drivers import _usable
+
+        usable = _usable(device, op, size)
+        worked = motor.model_copy(update={"usable_voltage": usable}) if usable < 1.0 else motor
+        state = worked.state(rpm, torque, op.v_dc, op.pwm)
+        i_d, i_q = state.i_d, state.i_q
     return {**body["result"], "ripple_pp": found.ripple_pp, "i_d": i_d, "i_q": i_q, "i_peak": size}
 
 

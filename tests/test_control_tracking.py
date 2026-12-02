@@ -35,8 +35,8 @@ def ws():
 
 
 @pytest.mark.parametrize("key", KEYS)
-# Injection is offered only on a motor whose two axes differ, which no part here is: it is held
-# on a salient motor in test_control_injection.py.
+# Injection runs on saturating iron, which its controller does not follow by design: it is held
+# in test_control_injection.py and test_control_schemes.py.
 @pytest.mark.parametrize("scheme", [s for s in BUILDERS if s != "sensorless_hfi"])
 def test_a_hold_makes_the_torque_asked_within_two_percent(ws, key: str, scheme: str) -> None:
     base = started(key, ws)

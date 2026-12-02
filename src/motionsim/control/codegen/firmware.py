@@ -23,6 +23,8 @@ refused where it could hide an include from a reading of the text: a line joined
 backslash, a trigraph, a digraph, a comment inside a directive, any assembler. Then the
 preprocessor is asked what it read (-nostdinc, the toolchain's own include folders named,
 -MD): a source that read a file outside the port and the toolchain's headers is not compiled.
+The toolchain's own files are what its driver reports (`-E -v`): its include folders and the
+SDK it compiles against, whose settings file Apple's compiler reads beside the headers.
 The compiler's words are said only of the port's own files, so the text of a file from
 elsewhere never comes back.
 
@@ -38,6 +40,7 @@ import json
 import os
 import re
 import secrets
+import shlex
 import shutil
 import subprocess
 import sys
@@ -157,6 +160,8 @@ def outside(text: str) -> str | None:
             return f"#include {target[1]} reaches outside the port"
     for found, why in (
         (ASM.search(code), "assembler (asm) is not taken"),
+        # On the raw text: a comment as this reading strips it is not always one to the compiler
+        # (a header-name in __has_include), and the words are never needed in a port.
         ("incbin" in text or ".include" in text, ".incbin and .include are not taken"),
         (PRAGMA.search(code), "_Pragma and #pragma ... dependency are not taken"),
     ):
@@ -184,18 +189,66 @@ def _environment() -> dict[str, str]:
     return {k: v for k, v in os.environ.items() if k not in ENVIRONMENT}
 
 
-def _search(cc: str, flags: list[str]) -> list[Path]:
-    """The toolchain's own include folders, as its driver lists them."""
+def _search(cc: str, flags: list[str]) -> tuple[list[Path], list[Path]]:
+    """The toolchain's own folders, as its driver reports them: its include folders and its SDK
+    (`folders`). Where it names no SDK on a Mac, the one Apple's tools say it compiles against."""
     done = subprocess.run(
         [cc, *flags, "-xc", "-E", "-v", "-"], input="", capture_output=True, text=True, timeout=30, env=_environment()
     )
-    lines = done.stderr.splitlines()
+    includes, sdks = folders(done.stderr)
+    xcrun = shutil.which("xcrun")
+    if includes and not sdks and sys.platform == "darwin" and xcrun:
+        sdk = subprocess.run([xcrun, "--show-sdk-path"], capture_output=True, text=True, timeout=30, check=False)
+        sdks = _taken([sdk.stdout.strip()]) if sdk.returncode == 0 else []
+    return includes, sdks
+
+
+# What a driver adds to a folder of its search list that is a folder of frameworks (Apple's).
+FRAMEWORKS = " (framework directory)"
+
+
+def folders(said: str) -> tuple[list[Path], list[Path]]:
+    """What a compiler's `-E -v` reports of its own files: its search list for `#include <...>`,
+    and the SDK (sysroot) it was told to compile against, whose files beside the headers
+    (Apple's SDKSettings.json) it reads too. Neither where it gives no search list."""
+    lines = said.splitlines()
     try:
         start = lines.index("#include <...> search starts here:") + 1
         end = lines.index("End of search list.", start)
     except ValueError:
-        return []
-    return [Path(line.strip()).resolve() for line in lines[start:end] if line.strip()]
+        return [], []
+    listed = [line.strip().removesuffix(FRAMEWORKS) for line in lines[start:end] if line.strip()]
+    return [Path(p).resolve() for p in listed], _sysroots(lines)
+
+
+def _sysroots(lines: list[str]) -> list[Path]:
+    """The SDKs a driver's commands name (-isysroot, --sysroot), each where it may be read."""
+    named: list[str] = []
+    for line in lines:
+        try:
+            words = shlex.split(line)
+        except ValueError:
+            continue
+        for word, after in zip(words, [*words[1:], ""], strict=True):
+            if word in ("-isysroot", "--sysroot") and after:
+                named.append(after)
+            elif word.startswith("--sysroot="):
+                named.append(word.removeprefix("--sysroot="))
+    return _taken(named)
+
+
+def _taken(named: list[str]) -> list[Path]:
+    """The SDK folders that may be read whole: never the file system's root, nor a folder that
+    holds the home folder or the temporary one a port is written to."""
+    kept: list[Path] = []
+    for name in named:
+        if not name:
+            continue
+        sdk = Path(name).resolve()
+        held = [Path(tempfile.gettempdir()).resolve(), Path(os.path.expanduser("~")).resolve()]
+        if sdk != Path(sdk.anchor) and not any(_under(h, [sdk]) for h in held) and sdk not in kept:
+            kept.append(sdk)
+    return kept
 
 
 def _under(path: Path, folders: list[Path]) -> bool:
@@ -295,7 +348,7 @@ def compile_here(toolchain: str, flags: list[str], files: dict[str, str]) -> dic
     cc = shutil.which(tools["cc"])
     if cc is None:
         raise Unusable(f"{tools['cc']} is not on this machine")
-    system = _search(cc, flags)
+    system, sdks = _search(cc, flags)
     includes = ["-nostdinc", *(a for d in system for a in ("-isystem", str(d))), "-Icore", "-Iport"]
     with tempfile.TemporaryDirectory(prefix="motionsim-port-") as temporary:
         root = Path(temporary)
@@ -313,7 +366,7 @@ def compile_here(toolchain: str, flags: list[str], files: dict[str, str]) -> dic
             try:
                 if left <= 0:
                     raise subprocess.TimeoutExpired(cc, SECONDS)
-                why = _reaches(cc, [cc, "-std=c99", *flags, *includes], path, root, system, left)
+                why = _reaches(cc, [cc, "-std=c99", *flags, *includes], path, root, system + sdks, left)
                 if why is not None:
                     refused.append(f"{path}: error: not compiled: {why}")
                     compiled = False

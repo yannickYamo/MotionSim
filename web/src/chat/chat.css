@@ -112,6 +112,12 @@ body:has(#chat-panel) .lab-ask {
   margin: var(--s1) 0 var(--s2);
   color: var(--ink-2);
 }
+.chat-unready .chat-command {
+  margin: 0 0 var(--s2);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
 .chat-msg {
   max-width: 92%;
   padding: var(--s2) var(--s3);
@@ -185,4 +191,9 @@ body:has(#chat-panel) .lab-ask {
     height: 80dvh;
     border-radius: var(--r-lg) var(--r-lg) 0 0;
   }
+}
+/* Where the server has no Ask, the box and New are not offered. */
+.chat-panel .chat-form[hidden],
+.chat-panel [data-chat-forget][hidden] {
+  display: none;
 }

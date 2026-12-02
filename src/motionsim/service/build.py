@@ -48,10 +48,21 @@ def _resistors(data: dict, device, gate, asked: OperatingPoint, i_peak: float):
         **limits,
     )
     yours = asked.rg_on is not None and asked.rg_off is not None
+    # A clamp the results rest on is part of what to build, whoever chose it.
+    clamp = (
+        [
+            "a gate driver with a Miller clamp: the results rest on it holding each gate off as the other "
+            "switch of its leg turns on"
+            + ("" if asked.miller_clamp else "; the tool chose it, since the turn-off resistor alone would not")
+        ]
+        if op.miller_clamp
+        else []
+    )
     return recommend.Recommendation(
         found.topic,
-        found.value,
-        [*coded(gate.lines, Code.gate_drive_taken, Code.loop_inductance_taken)]
+        {**found.value, "miller_clamp": True} if op.miller_clamp and found.value else found.value,
+        clamp
+        + [*coded(gate.lines, Code.gate_drive_taken, Code.loop_inductance_taken)]
         + found.lines
         + (
             [f"you gave {asked.rg_on:g} Ω on and {asked.rg_off:g} Ω off; the results use yours"]
@@ -158,7 +169,7 @@ def recommendations(data: dict, workspace: Workspace) -> dict:
     from motionsim import recommend
 
     motor = _motor(data["motor"])
-    asked = _conditions(data["conditions"], motor)
+    asked = _conditions(data["conditions"], motor, data.get("supply"))
     device = workspace.device(data["device"])
     rpm, torque = point(data["conditions"])
     try:
@@ -175,6 +186,19 @@ def recommendations(data: dict, workspace: Workspace) -> dict:
     if (d_axis := recommend.least_loss_d_axis(device, motor, rpm, torque, op)) is not None:
         out.append(d_axis)
     out.append(_heatsink(data, device, motor, rpm, torque, op))
+    if op.trip_short:
+        out.append(
+            recommend.Recommendation(
+                "trip",
+                {"trip_short": True},
+                [
+                    "on a fault, the drive turns on its three lower switches and holds them on wherever the motor's "
+                    "back-EMF is above the link, so that a spinning motor charges nothing: the results rest on it",
+                    "the gate supply of the lower switches has to outlast the fault for this, and the firmware has "
+                    "to choose the short over turning every switch off",
+                ],
+            )
+        )
     return {"items": [{"topic": r.topic, "value": r.value, "lines": r.lines} for r in out]}
 
 
