@@ -4,7 +4,7 @@ What the control lab simulates and how, for someone who would otherwise build th
 
 The lab closes the loop in time: a permanent-magnet motor and its shaft, the three-leg stage, and a sampled controller wired from blocks. Every wire is recorded. The currents and commutations of the run then go to the same loss and thermal model the rest of the tool uses, so a control scheme is read by what it costs the switches: loss, ripple, junction temperature.
 
-It runs on your own machine only (`motionsim serve`, `docker compose up`, or `motionsim control` from a terminal). The five steps of the page do not use it: they keep the settled result, as before.
+It runs on your own machine only (`motionsim serve`, `docker compose up`, or `motionsim control` from a terminal). The four steps of the page do not use it: they keep the settled result, as before.
 
 ## The motor and the shaft
 

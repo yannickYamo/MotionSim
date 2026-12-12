@@ -1,7 +1,7 @@
 """A power unit's own control supplies: the rails its gate drivers and its logic live on, from
 the pack, for every switched stage it has.
 
-One tree feeds them all (see power/aux): the gates of every stage from one rail, the logic and
+One tree feeds them all (see power/auxrail): the gates of every stage from one rail, the logic and
 sensing from 5 V and 3.3 V, and each stage's high sides from a bootstrap or an isolated bias of
 their own. What it loses is drawn from the pack whatever the load; the chargers' gates are
 left out of it, as they rest while the unit runs from its pack. The switches of each stage
@@ -13,7 +13,8 @@ a charger's front end.
 from __future__ import annotations
 
 from motionsim.device.schema import Device
-from motionsim.power import ac_out, aux, dcdc
+from motionsim.power import ac_out, dcdc
+from motionsim.power import auxrail as aux
 from motionsim.power.system.model import Part, Unit
 
 DUTY_MOST = 0.95  # the longest a high side is on in a period

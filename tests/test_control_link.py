@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import io
 import math
+import sys
 import zipfile
 
 import pytest
@@ -13,6 +14,9 @@ from test_control_bench import started, workspace
 from motionsim.control.codegen.replay import compiler
 from motionsim.control.verdict_link import link_findings
 from motionsim.service.routes import dispatch
+
+# To the last bit on the system the figures are made on; elsewhere the maths library may round the last one otherwise.
+LAST_BIT = 0.0 if sys.platform == "linux" else 1e-12
 
 ONE = {"v": 230, "f": 50, "phases": 1}
 THREE = {"v": 400, "f": 50, "phases": 3}
@@ -280,7 +284,7 @@ def test_a_t_type_front_end_asked_for_runs_on_its_own_loops_and_exports_them(ws,
     front = made["front_end"]
     assert front["stage"] == "t_type" and front["replay"]["passed"] is True, front["replay"]
     assert all(name.startswith("t_type/") for name in front["files"])
-    assert front["replay"]["controllers"]["t_type"]["double"]["worst"] == 0.0
+    assert front["replay"]["controllers"]["t_type"]["double"]["worst"] <= LAST_BIT
 
 
 def test_a_rectifier_has_no_controller_to_export(ws, servo) -> None:

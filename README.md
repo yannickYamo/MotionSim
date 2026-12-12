@@ -61,27 +61,27 @@ From the answer, open the control lab on the scheme chosen for the application, 
 
 *A 1200 V SiC module, an eight-pole interior-magnet motor, an 800 V battery: can it drive an electric car, and what is the best way to control it?* The part is made up; every figure and graph below is the tool's own.
 
-**1. The verdict.** Passes. At 4500 rpm and 156 N·m the six switches lose 369 W, 220 W of it in switching, at 98.4 % efficiency with the motor's windings. The hottest junction is 82 °C, at standstill, and the part would carry 1.74 times this load.
+**1. The verdict.** Passes. At 4500 rpm and 156 N·m the six switches lose 325 W, 200 W of it in switching. The hottest junction is 80 °C, at standstill, and the part would carry 2.14 times this load.
 
-**2. The drive cycle.** Town, main road, a hill, and town again. The junction is followed through all of it, with the worst swing marked, and braking puts 3.73 MJ back in the battery.
+**2. The drive cycle.** Town, main road, a hill, and town again. The Motion tab under the verdict follows the junction through all of it, 74 °C at its peak with the worst swing marked, and braking puts 3.74 MJ back in the battery. Press the graph and it opens full screen.
 
-![The Motion tab: the junction temperature through a drive of town, main road, a hill and town again, the start and the worst swing marked](https://raw.githubusercontent.com/yannickYamo/MotionSim/main/docs/images/motion.png)
+![The junction temperature full screen: sixteen minutes of town, main road, a hill and town again, the start and the worst swing marked](https://raw.githubusercontent.com/yannickYamo/MotionSim/main/docs/images/motion.png)
 
-**3. One switching edge.** Press a spike on the loss chart and the turn-off opens as an oscilloscope would show it: 132 A cut off, the voltage overshooting to 895 V on an 800 V link, then ringing out. The turn-on sits beside it, with di/dt, dv/dt and the energy of each.
+**3. One switching edge.** Press a spike on the loss chart and both edges open under it as an oscilloscope would show them. At turn-off 120 A is cut off, the voltage overshoots to 889 V on an 800 V link, then rings out. The turn-on sits above it, with di/dt, dv/dt and the energy of each.
 
-![A turn-off through time: the drain current falling from 132 A as the drain-source voltage rises, overshoots to 895 V and rings, against the 1200 V rating](https://raw.githubusercontent.com/yannickYamo/MotionSim/main/docs/images/event.png)
+![A turn-off through time, full screen: the drain current falling from 120 A as the drain-source voltage rises, overshoots to 889 V and rings, against the 1200 V rating](https://raw.githubusercontent.com/yannickYamo/MotionSim/main/docs/images/event.png)
 
-**4. The control.** The control lab opens on torque control with least current and field weakening, every gain tuned for this motor, and runs it switch by switch. It passes, and points at the switching loss: a modulation that clamps each leg at its current peak would cut it.
+**4. The control.** The control lab opens on torque control with least current and field weakening, tuned for this design, and runs it switch by switch. It passes with 62.9° of phase margin, and points at the switching loss: a discontinuous modulation would take away a third of the commutations.
 
-![The control lab: the scheme as a block diagram from the command to the motor, the verdict of the run and the three phase currents](https://raw.githubusercontent.com/yannickYamo/MotionSim/main/docs/images/control.png)
+![The control lab: the scheme as a block diagram from the command to the motor, the verdict of the run with its loss, phase margin, distortion and junction temperature, and the three phase currents](https://raw.githubusercontent.com/yannickYamo/MotionSim/main/docs/images/control.png)
 
-**5. A better scheme.** Pick the traction scheme with the clamp placed for least switching loss and run again: 255 W in place of 369 W, the switching loss halved to 113 W and the junction 4 K cooler, with the current's distortion going from 1.77 % to 2.24 %.
+**5. A better scheme.** The Compare schemes tab sets the alternatives side by side on the same test. Pick the traction scheme with the clamp placed for least switching loss and run again: 221 W in place of 325 W, the switching loss close to halved at 103 W and the junction 3.4 K cooler, with the torque ripple going from 3.36 N·m to 5.99 N·m.
 
-**6. The loop, in frequency.** The Laplace lens gives the same loop its Bode plot, margins, step and poles: 62.8° of phase margin, 10 dB of gain margin, a 2.25 kHz bandwidth.
+**6. The loop, in frequency.** The Laplace lens gives the same loop its Bode plot, margins, step and poles: 62.9° of phase margin, 10.1 dB of gain margin, a 2.25 kHz bandwidth.
 
-![The Laplace lens: bandwidth, phase margin, gain margin and crossover, the Bode plot of the current loop with its margins marked, and the step it predicts](https://raw.githubusercontent.com/yannickYamo/MotionSim/main/docs/images/laplace.png)
+![The Laplace lens on the current loop: a 2.25 kHz bandwidth, 62.9° of phase margin, 10.1 dB of gain margin and a 1.00 kHz crossover, the Bode plot with its margins marked, and the step it predicts](https://raw.githubusercontent.com/yannickYamo/MotionSim/main/docs/images/laplace.png)
 
-**7. The code.** Export the scheme as C, with a replay on your own machine, Linux or Mac, that checks it against the run.
+**7. The code.** Export the scheme as C, with a test that replays the run on your own machine and checks it against the simulation.
 
 ## Outcomes
 

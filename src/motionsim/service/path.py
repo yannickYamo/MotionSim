@@ -20,7 +20,8 @@ from motionsim import guard
 from motionsim import pack as packs
 from motionsim.engine.point import OperatingPoint
 from motionsim.errors import Refusal
-from motionsim.power import aux, capacitor, link
+from motionsim.power import auxrail as aux
+from motionsim.power import capacitor, link
 from motionsim.service.shapes import LEVEL_WORD
 from motionsim.service.validate import _conditions, _motor, _number, point
 from motionsim.service.workspace import Workspace

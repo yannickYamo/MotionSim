@@ -7,7 +7,7 @@ import math
 import pytest
 
 from motionsim import guard
-from motionsim.power import aux
+from motionsim.power import auxrail as aux
 from motionsim.power import flybackbuilt as fb
 
 # From a rectified mains (263 to 358 V): 15 V at 52 mA and 5 V at 340 mA, a switch of the 450 V

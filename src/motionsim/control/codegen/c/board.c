@@ -52,9 +52,13 @@ void ms_link_send(const uint8_t *bytes, size_t n) {
 }
 
 static double now_ns(void) {
+#ifdef __APPLE__ /* whose monotonic clock counts in µs: this one counts in ns */
+    return (double)clock_gettime_nsec_np(CLOCK_UPTIME_RAW);
+#else
     struct timespec ts;
     clock_gettime(CLOCK_MONOTONIC, &ts);
     return (double)ts.tv_sec * 1e9 + (double)ts.tv_nsec;
+#endif
 }
 
 const uint32_t ms_link_tick_hz = 1000000000u;

@@ -30,7 +30,14 @@ void Default_Handler(void) {
 
 typedef void (*fw_vector)(void);
 
-__attribute__((section(".isr_vector"), used)) static const fw_vector vectors[16 + FW_IRQS] = {
+/* A Mac's own compiler, checking the syntax, wants the section named with its segment. */
+#ifdef __APPLE__
+#define FW_VECTORS "__DATA,isr_vector"
+#else
+#define FW_VECTORS ".isr_vector"
+#endif
+
+__attribute__((section(FW_VECTORS), used)) static const fw_vector vectors[16 + FW_IRQS] = {
     [0] = (fw_vector)(uintptr_t)&_estack,
     [1] = Reset_Handler,
     [2] = Default_Handler, /* NMI */

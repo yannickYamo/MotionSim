@@ -78,7 +78,7 @@ The engine's side is `src/motionsim/control/` (the motor, the blocks, the scheme
 - A new exploration has its headline in `tests/test_control_explore.py`, written from the physics and not read from the library, and runs inside the test's budget.
 - No loss formula is written in the lab. Losses come from the engine.
 
-The lab's page is the one part of the page written in React (`web/src/control/`, TSX, with React Flow for the diagram and KaTeX for the mathematics). The five steps are not, and stay so.
+The lab's page is the one part of the page written in React (`web/src/control/`, TSX, with React Flow for the diagram and KaTeX for the mathematics). The four steps are not, and stay so.
 
 ```
 motionsim serve --no-browser     # the engine, on 127.0.0.1:4310

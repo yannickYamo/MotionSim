@@ -185,6 +185,7 @@ def test_a_search_over_the_socket_says_each_step_as_a_message_and_the_answer_las
     link.close()
 
 
+@pytest.mark.timeout(1800)  # a unit judged through its whole day is worked out twice here, on any machine
 def test_the_socket_and_the_service_give_one_stream(app, tmp_path) -> None:
     """Every search in the service's table, asked with nothing in the request: the messages
     are the lines `stream` gives, so a search added to the table later is held to this too."""

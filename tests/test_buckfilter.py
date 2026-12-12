@@ -7,7 +7,8 @@ import math
 import pytest
 
 from motionsim import guard
-from motionsim.power import aux, buckfilter
+from motionsim.power import auxrail as aux
+from motionsim.power import buckfilter
 from motionsim.power.magnetics import inductors
 from motionsim.power.magnetics.cores import MOULDED
 

@@ -11,7 +11,7 @@ from motionsim.engine.point import OperatingPoint
 from motionsim.errors import Refusal
 from motionsim.pack import Pack
 from motionsim.power import ac_out, dcdc
-from motionsim.power.aux import How, Tree
+from motionsim.power.auxrail import How, Tree
 from motionsim.power.passives import Wound
 
 # A junction is held this far under its rating, as a drive's is.

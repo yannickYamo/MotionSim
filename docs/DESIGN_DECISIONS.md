@@ -41,7 +41,7 @@ The rest of this page goes through the decisions behind that right-hand column.
 - Margins a specialist applies without thinking are checked and explained: voltage against the supply, junction temperature, peak and stall current, dead time, results that rest on assumed data.
 - The output is a verdict with its reasons, and not only numbers.
 
-**No part database, and no vendor preference.** Users bring datasheets. Nothing in the repository is a real part: the examples are made up and say so. A list of ready-made parts reads as a catalogue and as a recommendation of the vendors on it, and the tool has grounds for neither. It also keeps vendors' documents and data out of the project. The cost is real: the first thing a new user has to do is bring a part. Typing a few figures from a datasheet, and seven made-up parts to try, are there to make that first step short.
+**No part database, and no vendor preference.** Users bring datasheets. Nothing in the repository is a real part: the examples are made up and say so. A list of ready-made parts reads as a catalogue and as a recommendation of the vendors on it, and the tool has grounds for neither. It also keeps vendors' documents and data out of the project. The cost is real: a design stands on a made-up part until the user brings their own. Typing a few figures from a datasheet, and seven made-up parts to try, are there to make that step short.
 
 ## Data: the datasheet is the model
 
@@ -65,7 +65,7 @@ The rest of this page goes through the decisions behind that right-hand column.
 
 **A power stage is a set of roles.** The engine works on kinds of switch position, each with its current and its conduction pattern. A three-phase inverter, an H-bridge and a pair of H-bridges are then the same calculation with different roles. This is what makes seven kinds of motor possible without seven engines.
 
-**In the five steps, the control is modelled by what it settles to.** Field-oriented control is the base of a modern drive, and it is here: for each speed and torque the motor's equations give the d- and q-axis currents such a drive commands, least current for the torque and then field weakening when the voltage runs out. A working current loop converges to exactly those currents. What is not here is the loop itself, running in time.
+**In the four steps, the control is modelled by what it settles to.** Field-oriented control is the base of a modern drive, and it is here: for each speed and torque the motor's equations give the d- and q-axis currents such a drive commands, least current for the torque and then field weakening when the voltage runs out. A working current loop converges to exactly those currents. What is not here is the loop itself, running in time.
 
 That is a choice about time scales. A transistor's loss and temperature follow from the current it carries, the voltage it switches and how often. A current loop settles in about a millisecond; a chip's temperature answers to loss averaged over milliseconds to seconds; a motion lasts seconds. For the question this tool answers, which power stage a load needs, the settled current at each instant carries almost all of the answer, and the loop's transient is a correction on top.
 
@@ -75,7 +75,7 @@ The cost is real and it is stated. The tool cannot say whether your control will
 - a sensorless start is told the speed below which the rotor cannot be read through the voltage this device and its dead time get wrong, so the choice of transistor shows up in how slowly the drive can run;
 - where the motor's iron loss is known, the advice gives the d-axis current that loses least in motor and power stage together.
 
-A simulated controller answers a different question (what does this control do, and what does it cost the switches), and its figures are claims with no measurement behind them yet. So it is kept apart, in the control lab below: the verdict of the five steps never depends on it. Where a control loop's behaviour does decide the answer, it can be run there for a permanent-magnet motor, or its currents and duty cycles imported from another simulator or a drive's log. A point the motor cannot reach from the supply is refused with the reason. [LIMITS.md](LIMITS.md) lists what this leaves out.
+A simulated controller answers a different question (what does this control do, and what does it cost the switches), and its figures are claims with no measurement behind them yet. So it is kept apart, in the control lab below: the verdict of the four steps never depends on it. Where a control loop's behaviour does decide the answer, it can be run there for a permanent-magnet motor, or its currents and duty cycles imported from another simulator or a drive's log. A point the motor cannot reach from the supply is refused with the reason. [LIMITS.md](LIMITS.md) lists what this leaves out.
 
 **Each kind of motor has its own equations.** A reluctance motor's torque comes from the difference between two inductances, a series-wound motor's from current squared. A recommendation is only as good as the motor model behind it, so a machine that behaves differently is modelled differently.
 
@@ -111,7 +111,7 @@ A simulated controller answers a different question (what does this control do, 
 
 **The key is given in the page.** An environment variable is a hurdle for someone who is not a programmer, and it is the first thing a new user meets. The key typed under Settings goes one way: it is kept in a file only the user's account can read, never sent back to the page, never put in the store or a log. A key in the environment still comes first.
 
-**React for the control lab alone.** A block diagram that is panned, zoomed and alive with a run is what a component library is for. The five steps stay as they are, and the lab's code is fetched when the lab is first opened, so the first screen carries none of it.
+**React for the control lab alone.** A block diagram that is panned, zoomed and alive with a run is what a component library is for. The four steps stay as they are, and the lab's code is fetched when the lab is first opened, so the first screen carries none of it.
 
 ## A board's own file
 
@@ -185,7 +185,7 @@ Tj = T_heatsink + R_case-to-heatsink · P_package + R_junction-to-case · P_chip
 | Language model reads, code decides | A wrong reading is caught or flagged, not used | A paid call per datasheet; some values are set aside for the user to check |
 | Tables over fitted coefficients | Interpolation and extrapolation can be told apart | Larger device files; no smoothing of noisy curves |
 | One engine for every mode | One thing to verify; modes cannot disagree | Maps and motions are slower than a dedicated approximation |
-| Control as its settled result in the five steps | Works from catalogue figures; nothing to tune; every figure checkable in closed form | The verdict cannot say whether the control holds; a loop's transient is an allowance, not a result |
+| Control as its settled result in the four steps | Works from catalogue figures; nothing to tune; every figure checkable in closed form | The verdict cannot say whether the control holds; a loop's transient is an allowance, not a result |
 | A control lab beside it, local only | A scheme's cost in loss, ripple and junction temperature, from the same loss engine | A second body of code; no measured drive behind it; permanent-magnet motors only |
 | Fixed schemes with swappable blocks | Every scheme tuned and checked; nothing to build first | No free-form diagram |
 | An optional local app, SQLite, the key in the page | One command; nothing to configure | Two servers to hold to one answer; a key kept in a file |

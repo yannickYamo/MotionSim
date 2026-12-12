@@ -232,7 +232,9 @@ def test_a_caller_told_to_stop_while_it_waits_stops_at_once_and_takes_its_work_b
     # already with them are through, not after the two seconds.
     again = time.perf_counter()
     assert workers.each(operator.add, workers.Shared.of(1), list(range(8))) == list(range(1, 9))
-    assert time.perf_counter() - again < 1.2
+    # Timed where a process is made by forking: one made afresh takes its own second to start.
+    if sys.platform == "linux":
+        assert time.perf_counter() - again < 1.2
 
 
 def _slept(seconds: float, item: int) -> int:

@@ -9,7 +9,7 @@ from motionsim import front_end as fe
 from motionsim import pack as packs
 from motionsim.errors import Refusal
 from motionsim.power import ac_out, system
-from motionsim.power import aux as rails
+from motionsim.power import auxrail as rails
 from motionsim.power.system.model import LEGS
 from motionsim.recommend import choose_gate_drive
 from motionsim.service.unit.defaults import _merged

@@ -19,7 +19,7 @@ import math
 
 from motionsim import guard
 from motionsim.errors import Refusal
-from motionsim.power.aux import DRIVER_UVLO_SHARE, Output, Own, Rail
+from motionsim.power.auxrail import DRIVER_UVLO_SHARE, Output, Own, Rail
 
 YOURS = "your figures, judged with our checks"
 RATED_SHARE = 0.8  # of its rating, what a supply is loaded to at most for margin

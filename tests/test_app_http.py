@@ -55,7 +55,7 @@ class Served:
         """The status, the headers by their names in small letters, and the body."""
         # Long enough for the battery unit's whole answer (about 18 s alone) under a loaded
         # parallel run; what is answered is compared exactly, however long it took.
-        connection = http.client.HTTPConnection("127.0.0.1", self.port, timeout=180)
+        connection = http.client.HTTPConnection("127.0.0.1", self.port, timeout=900)
         try:
             sent = {k.lower(): v for k, v in (headers or {}).items()}
             # Only what the test says is sent: one Host, its own where it names one.
@@ -158,6 +158,7 @@ def requests_of(route: str) -> list[dict]:
     return [{}, design, *([] if route in SLOW else [part]), *own.get(route, [])]
 
 
+@pytest.mark.timeout(1800)  # the slowest address, a unit judged through its whole day, is asked four times
 @pytest.mark.parametrize("route", sorted(set({**routes.ROUTES, **routes.ADDING}) - LIVE))
 def test_every_address_answers_through_the_app_as_dispatch_answers(app, tmp_path, route) -> None:
     """The addresses are read from the service's own tables, so one added there is held to

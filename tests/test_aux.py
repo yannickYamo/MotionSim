@@ -10,7 +10,7 @@ import pytest
 
 from motionsim import guard
 from motionsim.errors import Refusal
-from motionsim.power import aux
+from motionsim.power import auxrail as aux
 
 # A 48 V joint's MOSFET bridge: six switches of 100 nC, driven 0 to 12 V at 20 kHz, the high side
 # on at most 95 % of a period; the pack sags to 36 V at its cut-off and reaches 54.6 V full.

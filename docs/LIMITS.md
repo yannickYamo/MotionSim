@@ -25,12 +25,12 @@ A datasheet gives each chip's thermal resistance with that chip heated alone. Ho
 - Where a datasheet gives no switching energy and no gate charges, switching loss is estimated from its rise and fall times and output charge: two printed times from a clean test, taken not to move with current. It is the weakest of the three footings and is named in every result that uses it.
 - A datasheet that gives too little to model a device is refused with what is missing.
 
-## 4. The control: settled in the five steps, simulated in the control lab
+## 4. The control: settled in the four steps, simulated in the control lab
 
 A modern drive runs field-oriented control: a current loop, a speed or position loop, and an estimate of where the rotor is. MotionSim treats it in two ways, and they are kept apart.
 
-- **The five steps, the comparison, the motion, the report and every command but `motionsim control`** use the settled result. No loop is simulated. The tool works out the currents the loops settle to, at every instant of the motion, and gives those to the loss and temperature engine. For a permanent-magnet motor that is the d- and q-axis current making the torque with least current, and field weakening where the voltage runs out. Every verdict, loss and temperature of the five steps is this. [DESIGN_DECISIONS.md](DESIGN_DECISIONS.md) says why.
-- **The control lab** simulates the loop in time: a permanent-magnet motor, the stage switch by switch, and a sampled controller wired from blocks, with the run's currents and commutations handed to the same loss and thermal model. It is on the local page and in `motionsim control`, not on the hosted page. Nothing it finds changes a verdict of the five steps. Its own limits are at the end of this section; [CONTROL.md](CONTROL.md) has the model.
+- **The four steps, the comparison, the motion, the report and every command but `motionsim control`** use the settled result. No loop is simulated. The tool works out the currents the loops settle to, at every instant of the motion, and gives those to the loss and temperature engine. For a permanent-magnet motor that is the d- and q-axis current making the torque with least current, and field weakening where the voltage runs out. Every verdict, loss and temperature of the four steps is this. [DESIGN_DECISIONS.md](DESIGN_DECISIONS.md) says why.
+- **The control lab** simulates the loop in time: a permanent-magnet motor, the stage switch by switch, and a sampled controller wired from blocks, with the run's currents and commutations handed to the same loss and thermal model. It is on the local page and in `motionsim control`, not on the hosted page. Nothing it finds changes a verdict of the four steps. Its own limits are at the end of this section; [CONTROL.md](CONTROL.md) has the model.
 
 Held at a steady point under field-oriented control, the lab ends where the settled result is: [VALIDATION.md](VALIDATION.md) has the figures.
 
@@ -48,7 +48,7 @@ What it covers, and how:
 | Braking | The energy returned to the DC link and the voltage it reaches, as a worst case |
 | Ripple at the switching frequency | Worked out from the switching sequence and the motor's inductance |
 
-What it leaves out, and what each could cost you. The control lab shows several of these for a permanent-magnet motor; the five steps still leave them out.
+What it leaves out, and what each could cost you. The control lab shows several of these for a permanent-magnet motor; the four steps still leave them out.
 
 - **The current loop's transient.** A step in torque makes the current pass its reference for about a millisecond. That is too short to move a junction temperature much, but a pulsed current rating has no moment to give. Where the motor's current limit is given, the check on that rating is made at the limit, which is where a drive's current sits in a hard acceleration or a stall. Where none is given, it is made at the settled current with 15% allowed for overshoot, and the switching ripple on top of that where it is known: a common figure and not your drive's, and a loop tuned for speed overshoots more. The check says that the 15% is this fixed allowance. A run in the control lab holds the same rating to its own loop instead: after a torque step, to the overshoot that run's current made; after any other test, to the 15%, said as such.
 - **Whether the control holds.** That the rotor follows an open-loop ramp under the load, that an observer keeps the rotor, that the loops are stable: all taken as given. A start against full load can fail in ways this tool will not show.
