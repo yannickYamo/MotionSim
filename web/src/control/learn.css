@@ -9,7 +9,7 @@
   display: inline-flex;
   align-items: center;
   gap: var(--s2);
-  height: 36px;
+  height: 40px;
   padding: 0 var(--s2) 0 var(--s3);
   background: color-mix(in oklab, var(--raised) 88%, transparent);
   border: 1px solid var(--edge);
@@ -29,9 +29,11 @@
   width: 18px;
   height: 18px;
 }
-.lab-learn-toggle:hover {
-  color: var(--ink);
-  border-color: var(--ink-2);
+@media (hover: hover) and (pointer: fine) {
+  .lab-learn-toggle:hover {
+    color: var(--ink);
+    border-color: var(--ink-2);
+  }
 }
 .lab-learn-toggle:active {
   transform: scale(0.97);
@@ -93,9 +95,13 @@
   pointer-events: none;
   transition: border-color var(--dur-1) var(--ease-out);
 }
-.lab-diagram.is-learning .lab-node-head:hover::after,
 .lab-diagram.is-learning .lab-node-head:focus-visible::after {
   border-color: var(--ink);
+}
+@media (hover: hover) and (pointer: fine) {
+  .lab-diagram.is-learning .lab-node-head:hover::after {
+    border-color: var(--ink);
+  }
 }
 @media (forced-colors: active) {
   .lab-diagram.is-learning .lab-node-head::after {

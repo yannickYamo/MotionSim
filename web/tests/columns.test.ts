@@ -6,7 +6,19 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../src/api", async (original) => {
   const real = await original<typeof import("../src/api")>();
-  const names = ["stage", "proposal", "cycle", "suggest", "loads", "fit", "map", "recommend", "capability", "report"];
+  const names = [
+    "stage",
+    "proposal",
+    "cycle",
+    "suggest",
+    "loads",
+    "fit",
+    "map",
+    "recommend",
+    "capability",
+    "report",
+    "path",
+  ];
   const api = Object.fromEntries(names.map((n) => [n, vi.fn(() => new Promise(() => undefined))]));
   const more = { addTyped: vi.fn(), setup: vi.fn(), forget: vi.fn(), remember: vi.fn() };
   return { ...real, api: { ...api, ...more, mode: () => "server", keeps: () => true } };
@@ -20,12 +32,13 @@ vi.mock("./control.quiet", () => ({
 }));
 
 import { api } from "../src/api";
+import { carry } from "../src/control/carry";
 import type { Setup } from "../src/api";
 import { addTyped } from "../src/actions/parts";
 import { wire } from "../src/events";
 import { shown } from "../src/shown";
 import { initial } from "../src/state";
-import { DEVICE, RESULTS } from "../src/steps";
+import { APPLICATION, DEVICE, REQUIREMENTS, RESULTS } from "../src/steps";
 import { app, res, ui } from "../src/store";
 import { renderRail } from "../src/views/rail";
 import { connect, frame, renderPanel, topBar } from "../src/views/render";
@@ -76,13 +89,21 @@ const words = (s: string) => [...document.querySelectorAll(s)].map((el) => el.te
 const other = () => PRESETS.find((p) => p.id !== app.state.loadKind)!;
 
 describe("the results, in order", () => {
-  it("open on the verdict, then the tabs, the tab's body and the comparison, with no box", () => {
-    const order = [...$("#panel")!.children].map((el) =>
-      el.tagName === "H2" ? "h2" : el.id || el.className.split(" ")[0],
-    );
+  it("open on the verdict, its depth, then the lab, the twin and the pack, and the comparison last", () => {
+    // The verdict's box in its part, what follows in the next: on a phone the drawing comes between.
+    const parts = [...document.querySelectorAll("#panel > .answer-top, #panel > .answer-rest")];
+    expect(parts.map((el) => el.className)).toEqual(["answer-top", "answer-rest"]);
+    const order = parts
+      .flatMap((part) => [...part.children])
+      .map((el) => (el.tagName === "H2" ? "h2" : el.id || el.className.split(" ")[0]));
     const h2 = order.indexOf("h2");
-    expect($("#panel > h2")!.textContent).toBe("Results");
-    expect(order.slice(h2, h2 + 5)).toEqual(["h2", "verdict-head", "tabs", "tab-body", "compare-area"]);
+    expect($("#panel .answer-top > h2")!.textContent).toBe("The answer");
+    expect(order.slice(h2, h2 + 5)).toEqual(["h2", "verdict-head", "answer-depth", "answer-places", "compare-area"]);
+    // The three places, one row of cards in order: the control lab, the twin (the bench day), the Design Pack.
+    const places = [...$("#panel .answer-places")!.children].map((el) => el.id);
+    expect(places).toEqual(["lab-place", "bench-place", "pack-place"]);
+    const depth = [...$("#answer-depth")!.children].map((el) => el.id || el.className.split(" ")[0]);
+    expect(depth.filter((x) => x === "tabs" || x === "tab-body")).toEqual(["tabs", "tab-body"]);
     expect(words(".tabs [role=tab]")).toEqual(["Verdict", "Losses", "Motion", "Limits"]);
   });
   it("show one part alone flat, with no rank", () => {
@@ -353,7 +374,7 @@ describe("the rail", () => {
   it("marks the step open as the next action only while it waits on the user", () => {
     Object.assign(app.state, { step: DEVICE, devices: [] });
     renderRail();
-    const first = () => document.querySelector('#rail [data-step="0"]')!.closest("li")!;
+    const first = () => document.querySelector('#rail [data-station="2"]')!.closest("li")!;
     expect(first().className).toContain("needs-action");
     expect(document.querySelectorAll("#rail .needs-action").length).toBe(1);
     app.state.devices = ["example-mosfet"];
@@ -369,9 +390,9 @@ describe("the rail", () => {
 
 describe("the control lab on the rail", () => {
   const panel = () => document.querySelector("#rail .rail-lab")!;
-  it("stands apart from the five numbered steps, as a panel named Control lab", () => {
+  it("stands apart from the four numbered steps, as a panel named Control lab", () => {
     renderRail();
-    expect(document.querySelectorAll("#rail li").length).toBe(5);
+    expect(document.querySelectorAll("#rail li").length).toBe(4);
     // Not a station of the route: outside its list, not numbered, its own name.
     expect(document.querySelector("#rail ol [data-control-rail]")).toBeNull();
     expect(panel().querySelector("[data-control-rail]")).not.toBeNull();
@@ -409,7 +430,8 @@ describe("the control lab on the rail", () => {
     expect(panel().classList.contains("is-ready")).toBe(true);
     expect(panel().querySelector(".lab-entry-state")!.textContent).toBe("Ready");
     const button = panel().querySelector<HTMLElement>("[data-control-rail]")!;
-    expect(button.textContent).toBe("Control labReady");
+    // "Lab" is the word the narrow rail and the phone show under the mark in place of the two lines.
+    expect(button.textContent).toBe("Control labReadyLab");
     expect(button.title).toBe(`Control lab: ${label}`);
     const said = document.getElementById(button.getAttribute("aria-describedby")!)!;
     expect(said.textContent).toContain(label);
@@ -433,7 +455,7 @@ describe("the control lab on the rail", () => {
 
 describe("the first visit's applications", () => {
   beforeEach(() => {
-    Object.assign(app.state, { step: DEVICE, devices: [], added: [], reached: DEVICE });
+    Object.assign(app.state, { step: APPLICATION, devices: [], added: [], reached: APPLICATION });
     Object.assign(ui, { firstRun: true, yourPart: false });
     renderPanel();
   });
@@ -444,37 +466,62 @@ describe("the first visit's applications", () => {
   it("are tiles on the first screen itself, one for each made-up part's application, and one for any other", () => {
     const tiles = [...document.querySelectorAll<HTMLElement>("#panel [data-first-app]")];
     const made = setup.devices.filter((d) => d.example);
-    expect(tiles.map((t) => t.dataset.firstApp)).toEqual(made.map((d) => d.id));
+    // The battery power unit and the three solar products are applications beside the drives, their tiles after theirs.
+    const units = ["unit", "home_battery", "string_inverter", "power_station"];
+    expect(tiles.map((t) => t.dataset.firstApp)).toEqual([...made.map((d) => d.id), ...units]);
     // Each is an icon over the application's name; the screen is named for what it asks.
     expect(tiles[0].querySelector(".app-mark svg")).not.toBeNull();
     expect(tiles[0].querySelector(".app-name")!.textContent).toBeTruthy();
-    expect($("#panel .app-tile.is-other[data-first-own]")!.textContent).toBe("Something else");
+    // "Something else" is gone: a part of one's own and a description are ways in of their own.
+    expect($("#panel [data-first-own]")).toBeNull();
     expect($("#panel #example-pick")).toBeNull();
-    expect($("#panel .first-title")!.textContent).toBe("Choose an application");
+    expect($("#panel .first-title")!.textContent).toBe("How do you start?");
+  });
+  it("keep every application once tried, the one in hand marked, so any can be chosen again", () => {
+    const made = setup.devices.filter((d) => d.example && !d.stage_part).map((d) => d.id);
+    Object.assign(app.state, { added: made.slice(0, 2), application: made[0] });
+    renderPanel();
+    const tiles = [...document.querySelectorAll<HTMLElement>("#panel [data-first-app]")];
+    expect(made.every((id) => tiles.some((t) => t.dataset.firstApp === id))).toBe(true);
+    expect(tiles.filter((t) => t.getAttribute("aria-pressed") === "true").map((t) => t.dataset.firstApp)).toEqual([
+      made[0],
+    ]);
   });
   it("say what such drives are built with, then take the part to step 1, with no verdict opened", () => {
-    const last = [...document.querySelectorAll<HTMLElement>("#panel [data-first-app]")].pop()!.dataset.firstApp!;
+    const made = new Set(setup.devices.filter((d) => d.example).map((d) => d.id));
+    const tiles = [...document.querySelectorAll<HTMLElement>("#panel [data-first-app]")];
+    const drives = tiles.filter((t) => made.has(t.dataset.firstApp!));
+    const last = drives.pop()!.dataset.firstApp!;
     const rows = ["Switch", "Motor", "Control"].map((name) => ({ name, what: `${name} of it`, why: "the reason" }));
     app.setup.devices.find((d) => d.id === last)!.practice = { icon: "car", rows };
     press(`[data-first-app="${last}"]`);
     expect(app.state.devices).toEqual([]);
-    expect([...document.querySelectorAll("#panel .practice-row dt")].map((x) => x.textContent)).toEqual(
+    expect([...document.querySelectorAll("#panel .practice-name")].map((x) => x.textContent)).toEqual(
       rows.map((r) => r.name),
     );
     expect($("#panel .practice-what")!.textContent).toBe("Switch of it");
-    // Back to the applications, and in again: the made-up part is the next action, your own beside it.
+    // Back to the applications, and in again: one primary goes on, and a part of one's own is
+    // brought later, in the power switch's block.
     press("[data-first-pick-back]");
-    expect($("#panel .first-title")!.textContent).toBe("Choose an application");
+    expect($("#panel .first-title")!.textContent).toBe("How do you start?");
     press(`[data-first-app="${last}"]`);
-    expect($("#panel .choices .choice.is-next")!.matches("[data-first-use]")).toBe(true);
-    expect($("#panel .choices [data-first-own]")).not.toBeNull();
+    const primaries = [...document.querySelectorAll<HTMLElement>("#panel .primary")];
+    expect(primaries.length).toBe(1);
+    expect(primaries[0].matches("[data-first-use]")).toBe(true);
+    expect($("#panel [data-first-own]")).toBeNull();
+    expect($("#panel .practice-name")!.textContent).not.toBe("Power path");
+    // The lab held another drive's scheme (a session's, read back): another application lets it go.
+    carry.open({ v: 1, key: "another drive", scheme: "joint_servo" });
     press("[data-first-use]");
+    expect(carry.take()).toBe("fresh");
     expect(app.state.devices).toEqual([last]);
     expect(app.state.application).toBe(last);
-    expect(app.state.step).toBe(DEVICE);
+    // The walk goes on to what it must do, not to the parts.
+    expect(app.state.step).toBe(REQUIREMENTS);
     expect(ui.firstRun).toBe(false);
     expect($("#panel .verdict-line")).toBeNull();
-    // Step 1 says the part as the switch proposed, and offers only a part of one's own beside it.
+    // The parts step says the part as the switch proposed, and offers only a part of one's own beside it.
+    app.state.step = DEVICE;
     renderPanel();
     expect($("#panel h3")!.textContent).toBe("The switch we propose");
     expect($("#panel .devices")!.textContent).not.toContain("made-up");
@@ -482,18 +529,19 @@ describe("the first visit's applications", () => {
     expect($("#panel .add-another summary")!.textContent).toContain("Try your own part");
     expect($("#panel #example-pick")).toBeNull();
   });
-  it("keep the application for a part of the user's own, and none for something else", () => {
-    const [first] = setup.devices.filter((d) => d.example);
-    app.setup.devices.find((d) => d.id === first.id)!.practice = { icon: "car", rows: [] };
-    press(`[data-first-app="${first.id}"]`);
-    press("[data-first-own]");
-    expect(app.state.application).toBe(first.id);
-    expect(ui.yourPart).toBe(true);
-    Object.assign(ui, { yourPart: false, firstPick: "" });
+  it("keep no application while a part is brought first, its own ways to bring it under the press", () => {
+    Object.assign(ui, { yourPart: false, firstPick: "", way: "app" });
+    app.state.step = APPLICATION;
     renderPanel();
-    press(".app-tile.is-other");
+    press('[data-way="part"]');
+    expect(ui.way).toBe("part");
+    expect($("#panel #drop")).not.toBeNull();
+    // Ours under the drop, one press each, in the order of the drop, ours and the typed figures.
+    expect(document.querySelectorAll("#panel .part-ours [data-example]").length).toBeGreaterThan(0);
+    const order = [...document.querySelectorAll("#panel #drop, #panel .part-ours, #panel table.quick")];
+    expect(order.map((e) => e.id || e.className)).toEqual(["drop", "part-ours", "quick"]);
     expect(app.state.application).toBe("");
-    expect(ui.yourPart).toBe(true);
+    ui.way = "app";
   });
 });
 
@@ -550,7 +598,7 @@ describe("the made-up parts on step 1", () => {
     expect($("#need-device")).toBeNull();
     press("#panel .actions .primary[data-step]");
     expect(app.state.devices).toEqual([shown]);
-    expect(app.state.step).toBe(DEVICE + 1);
+    expect(app.state.step).toBe(RESULTS);
   });
   it("say why the way on is shut only when no made-up part is left to bring", () => {
     const all = setup.devices.filter((d) => d.example).map((d) => d.id);

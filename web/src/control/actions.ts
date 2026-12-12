@@ -3,7 +3,7 @@
 
 import { openingOf } from "./opening";
 import { Unreachable, UNREACHABLE } from "../api/answers";
-import { aborted, control, problemOf } from "./client";
+import { control, problemOf } from "./client";
 import { stop } from "./play";
 import { cursor, idleRun, lab } from "./store";
 import type { LabState, Problem, Tab } from "./store";
@@ -12,6 +12,7 @@ import { carry } from "./carry";
 import { designOf } from "./request";
 import type { ControlSaved } from "./carry";
 import { outOfBounds } from "./problemwords";
+import { got, Line } from "../requests";
 
 const copy = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
 const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
@@ -179,7 +180,8 @@ export function takeScheme(scheme: Scheme): void {
 
 let rerun: ReturnType<typeof setTimeout> | undefined;
 let loopsTimer = 0;
-let loopsAsked: AbortController | null = null;
+/** The linear analysis: the one asked last is the one wanted. */
+const loopsAsked = new Line();
 
 const changed = (s: LabState, scheme: Scheme): Partial<LabState> => ({
   scheme,
@@ -205,7 +207,7 @@ export function setParam(block: string, name: string, value: Value): void {
   if (wrong) {
     clearTimeout(loopsTimer);
     clearTimeout(rerun);
-    loopsAsked?.abort();
+    loopsAsked.letGo();
     lab.set({ ...changed(s, scheme), loops: { ...s.loops, status: "done", refused: wrong } });
     return;
   }
@@ -311,7 +313,8 @@ export function runRequest(s: LabState, more: Record<string, unknown> = {}): Rec
 
 export const SCOPE_POINTS = 2400;
 
-let running: AbortController | null = null;
+/** The lab's runs: the one asked last is the one wanted. */
+const running = new Line();
 
 function finished(answer: Run, note: string | null): void {
   // A run with an event (a trip, a step) opens on the stretch it changes, the cursor on its
@@ -326,7 +329,7 @@ function finished(answer: Run, note: string | null): void {
 /** Take a run that was kept as the run in the lab: its scheme, its test and its figures, as
  *  they were kept. Its traces are the thinned ones, and it has no stretch point by point. */
 export function takeRun(answer: Run, name: string): void {
-  running?.abort();
+  running.letGo();
   clearTimeout(rerun);
   const s = lab.get();
   const kind = String(answer.scenario?.kind ?? s.scenario);
@@ -374,44 +377,45 @@ function failed(e: unknown, earlier: Run | null): void {
 /** Run the test under the scheme as it stands, drawing what comes as it comes. A stream
  *  that drops on the way is asked again whole, and said to have been. */
 export async function runNow(): Promise<void> {
-  running?.abort();
-  const mine = (running = new AbortController());
   const s = lab.get();
   const earlier = s.run.answer;
   const before = earlier && earlier.scenario.kind === s.scenario ? earlier : s.before;
   const body = runRequest(s);
   stop();
   lab.set({ run: { ...idleRun(), status: "running", answer: earlier }, before, view: null });
-  const onProbe = (p: { progress: number; series: Run["series"] }) => {
-    if (running !== mine) return;
+  const onProbe = (stop: AbortSignal) => (p: { progress: number; series: Run["series"] }) => {
+    if (stop.aborted) return;
     lab.set((now) => ({ run: { ...now.run, progress: p.progress, partial: p.series } }));
   };
-  try {
-    finished(await control.runStreamed(body, onProbe, mine.signal), null);
-  } catch (e) {
-    if (aborted(e) || running !== mine) return;
-    if (problemOf(e) || e instanceof Unreachable) return failed(e, earlier);
+  let note: string | null = null;
+  const streamedOrWhole = async (stop: AbortSignal): Promise<Run> => {
     try {
-      const said = "The run's progress was lost on the way, so it was asked again whole.";
-      finished(await control.run(body, mine.signal), said);
-    } catch (again) {
-      if (!aborted(again) && running === mine) failed(again, earlier);
+      return await control.runStreamed(body, onProbe(stop), stop);
+    } catch (e) {
+      if (stop.aborted || problemOf(e) || e instanceof Unreachable) throw e;
+      note = "The run's progress was lost on the way, so it was asked again whole.";
+      return control.run(body, stop);
     }
+  };
+  try {
+    const answer = await running.ask(streamedOrWhole);
+    if (got(answer)) finished(answer, note);
+  } catch (e) {
+    failed(e, earlier);
   }
 }
 
 /** Stop whatever run is under way or waiting to start, and say none is: a run is about to be
  *  put in the lab from elsewhere (a comparison's). */
 export function hush(): void {
-  running?.abort();
+  running.letGo();
   clearTimeout(rerun);
 }
 
 /** Stop a run under way: the engine stops at its next step, and the run before stays. */
 export function cancelRun(): void {
   clearTimeout(rerun);
-  running?.abort();
-  running = null;
+  running.letGo();
   const s = lab.get();
   if (s.run.status !== "running") return;
   lab.set({
@@ -426,16 +430,15 @@ export function askLoops(wait = 350): void {
 }
 
 async function loopsNow(): Promise<void> {
-  loopsAsked?.abort();
-  const mine = (loopsAsked = new AbortController());
+  loopsAsked.letGo();
   const s = lab.get();
   if (!s.scheme) return;
   lab.set({ loops: { ...s.loops, status: "asking" } });
   try {
-    const answer = await control.loops({ ...designOf(s), scheme: s.scheme }, mine.signal);
-    if (loopsAsked === mine) lab.set({ loops: { status: "done", answer, refused: null, fault: null } });
+    const design = { ...designOf(s), scheme: s.scheme };
+    const answer = await loopsAsked.ask((stop) => control.loops(design, stop));
+    if (got(answer)) lab.set({ loops: { status: "done", answer, refused: null, fault: null } });
   } catch (e) {
-    if (aborted(e) || loopsAsked !== mine) return;
     const refused = problemOf(e);
     const fault = refused ? null : (e as Error).message;
     lab.set((now) => ({ loops: { status: "done", answer: refused ? now.loops.answer : null, refused, fault } }));

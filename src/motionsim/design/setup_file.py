@@ -36,15 +36,36 @@ KNOWN = {
     "mains",
     "front_end",
     "assumed",
+    "link",
+    "precharge",
+    "supplies",
+    "controller",
+    "application",
+    "requirements",
 }
 # What of the drive may be named as still assumed: the starting motor or load, not yet the user's.
 ASSUMED = ("motor", "load")
 MAINS = ("v", "f", "phases")
 FRONT_END = ("topology", "f_sw", "v_dc", "device", "feed_forward")
+# The DC link's parts: which are there, and the figures given for them (service/path.py).
+LINK = (
+    "precharge",
+    "contactor",
+    "fuse",
+    "sensing",
+    "precharge_time",
+    "precharge_ohm",
+    "contactor_a",
+    "fuse_a",
+    "r_wiring",
+    "life_h",
+    "t_air",
+    "kind",
+)
 CONDITIONS = {
     "v_dc", "rpm", "torque", "f_sw", "parallel", "pwm", "cooling", "t_sink", "t_ambient", "rth_sink", "rth_ja", "board_area",
     "copper", "copper_ref", "rth_case_sink", "interface", "t_sink_max", "v_drive", "v_drive_off", "rg_on", "rg_off", "t_dead", "l_loop", "t_min_pulse", "t_motor",
-    "sized", "sized_earlier", "edge_limit", "v_charged", "miller_clamp", "trip_short",
+    "sized", "sized_earlier", "edge_limit", "v_charged", "miller_clamp", "trip_short", "pack",
 }  # fmt: skip
 
 
@@ -62,7 +83,11 @@ SETUP_HEAD = """\
 #               a motor on a cable), close (20 V/ns, a motor close to the drive) or none.
 #               miller_clamp: true where the gate driver has one. trip_short: true where the
 #               drive's trip shorts the motor through its lower switches. v_charged: a
-#               battery's voltage at full charge; left out, 4.2 V a cell over 3.6 V nominal.
+#               battery's voltage at full charge; left out, its cells' (4.2 V a cell over 3.6 V
+#               nominal for lithium-ion). pack: the battery, judged through the motion where a
+#               capacity is given: chemistry (li-ion or lfp), capacity (Ah), i_discharge and
+#               i_charge (A, its BMS's limits), temperature (°C), resistance (ohm, of the whole
+#               pack), absorber (resistor or brakes: what takes braking the pack cannot).
 #   load, profile   what the motor moves and how: leave out to judge the design point alone
 #   start       how the drive starts the motor: method is sensor (the default), injection or
 #               open_loop, with current (A rms), handover_rpm and align_time (s) where known
@@ -92,7 +117,8 @@ def starting_setup(device: str, workspace: Workspace, kind: str | None = None) -
         "devices": [device],
         "motor": {"type": kind, **motors[kind]["values"]},
         "conditions": {**start, "parallel": 1, "cooling": "held", "t_sink": 60}
-        | ({"trip_short": True} if load.get("trip_short") else {}),
+        | ({"trip_short": True} if load.get("trip_short") else {})
+        | ({"pack": use["pack"]} if use is not None and use.get("pack") and load["id"] == use["id"] else {}),
         "supply": use["supply"] if use is not None and load["id"] == use["id"] else "one-way",
         "load_kind": load["id"],
         "load": load["load"],
@@ -198,6 +224,27 @@ def _validate_assumed(given) -> None:
         )
 
 
+def _validate_requirements(setup: dict) -> None:
+    """What the product must do, as the page wrote it: a record of where the load came from,
+    each a figure by its name; the load itself is the one written beside it."""
+    given = setup.get("requirements")
+    if given is None:
+        return
+    if not isinstance(given, dict):
+        raise Refusal(
+            "`requirements` is not a list of figures by name",
+            "write each as `<application>.<name>: <figure>`, as the page writes them",
+            "requirements",
+        )
+    for name, value in given.items():
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+            raise Refusal(f"requirement {name} is not a figure", "give it as a number in SI units", "requirements")
+    if not isinstance(setup.get("application", ""), str):
+        raise Refusal(
+            "`application` is not a name", "name the application, as `motionsim examples` lists it", "application"
+        )
+
+
 def assumed_of(setup: dict) -> str | None:
     """What of the drive is assumed, as the page says it: the drive, the motor or the load."""
     given = set(setup.get("assumed") or ())
@@ -206,7 +253,19 @@ def assumed_of(setup: dict) -> str | None:
     return next((x for x in ASSUMED if x in given), None)
 
 
-FIGURES = ("motor", "motors", "conditions", "load", "profile", "heatsink", "c_link", "repeats", "t_ambient", "mains")
+FIGURES = (
+    "motor",
+    "motors",
+    "conditions",
+    "load",
+    "profile",
+    "heatsink",
+    "c_link",
+    "repeats",
+    "t_ambient",
+    "mains",
+    "requirements",
+)
 
 
 def validate_setup(setup, strict: bool = True) -> None:
@@ -221,9 +280,16 @@ def validate_setup(setup, strict: bool = True) -> None:
         )
     supply(setup)
     _stray(setup, KNOWN, strict, "design has", f"a design holds {', '.join(sorted(KNOWN))}")
+    if setup.get("controller") is not None:
+        from motionsim.control.mcu import resolved
+
+        resolved(setup["controller"])  # a controller that cannot be one is refused by its field
     _validate_parts(setup)
     _validate_mains(setup, strict)
+    if isinstance(setup.get("link"), dict):
+        _stray(setup["link"], LINK, strict, "link has", f"a link holds {', '.join(LINK)}", "link")
     _validate_assumed(setup.get("assumed"))
+    _validate_requirements(setup)
     _stray(
         setup.get("heatsink") or {},
         ("rth", "capacity", "t_ambient"),
@@ -334,4 +400,12 @@ def load_setup(path: str | Path, workspace: Workspace) -> dict:
     if not isinstance(setup.get("devices"), list):
         raise Refusal("no device is named", "name at least one under `devices`, as a list", "devices")
     setup["devices"] = [bring_device(str(entry), path.parent, workspace) for entry in setup["devices"]]
+    return bring_front_end(setup, path.parent, workspace)
+
+
+def bring_front_end(setup: dict, base: Path, workspace: Workspace) -> dict:
+    """The front end's own switch, where one is named, brought in as the devices are (D292)."""
+    front = setup.get("front_end")
+    if isinstance(front, dict) and front.get("device"):
+        setup["front_end"] = {**front, "device": bring_device(str(front["device"]), base, workspace)}
     return setup

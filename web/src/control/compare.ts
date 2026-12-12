@@ -5,7 +5,7 @@
 
 import { written } from "./figures";
 import { sig } from "../format";
-import { control, aborted, problemOf } from "./client";
+import { control, problemOf } from "./client";
 import { runRequest, testsFor } from "./actions";
 import { intoLab } from "./taking";
 export { adopt } from "./taking";
@@ -14,6 +14,7 @@ import { lab } from "./store";
 import type { Compared, LabState } from "./store";
 import type { Presets, Run, Scheme } from "./types";
 import { Unreachable, UNREACHABLE } from "../api/answers";
+import { got, Lines } from "../requests";
 
 /** The most schemes a comparison holds: the recommended one and four others at most. */
 export const MOST = 5;
@@ -440,14 +441,14 @@ function chosenSaid(names: string[], f: Figures, at: number): Choice {
 const list = (parts: string[]): string =>
   parts.length <= 1 ? (parts[0] ?? "") : `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`;
 
-let asked: AbortController | null = null;
+/** The comparison's runs, side by side and let go together. */
+const asked = new Lines();
 
 /** Run each scheme as tuned on the lab's design and test, all at once: the engine serves each
  *  request on its own thread. Each column fills as its run comes; one refused or lost does not
  *  stop the others. */
 export async function compareNow(ids: string[] = startingIds(lab.get())): Promise<void> {
-  asked?.abort();
-  const mine = (asked = new AbortController());
+  asked.letGo();
   const s = lab.get();
   const presets = s.presets;
   if (!presets || !ids.length) return;
@@ -455,7 +456,6 @@ export async function compareNow(ids: string[] = startingIds(lab.get())): Promis
   const running: Compared = { status: "running", run: null, refused: null, fault: null };
   lab.set({ compare: { key, ids, items: Object.fromEntries(ids.map((id) => [id, running])) } });
   const put = (id: string, item: Compared) => {
-    if (asked !== mine) return;
     lab.set((now) => (now.compare ? { compare: { ...now.compare, items: { ...now.compare.items, [id]: item } } } : {}));
   };
   await Promise.all(
@@ -464,11 +464,11 @@ export async function compareNow(ids: string[] = startingIds(lab.get())): Promis
       if (!scheme)
         return put(id, { ...running, status: "fault", fault: "This scheme is not offered for this design." });
       try {
-        const run = await control.run(runRequest({ ...s, scheme }), mine.signal);
+        const run = await asked.ask((stop) => control.run(runRequest({ ...s, scheme }), stop));
+        if (!got(run)) return;
         put(id, { status: "done", run, refused: null, fault: null });
-        if (asked === mine) intoLab(scheme, run, key);
+        intoLab(scheme, run, key);
       } catch (e) {
-        if (aborted(e)) return;
         const refused = problemOf(e);
         put(id, {
           status: refused ? "refused" : "fault",
@@ -528,6 +528,5 @@ export function dropCompared(id: string): void {
 
 /** Stop the comparison under way: the lab was shut. */
 export function stopCompare(): void {
-  asked?.abort();
-  asked = null;
+  asked.letGo();
 }

@@ -86,14 +86,14 @@ async function addThenJump(first, second, gap) {
   const page = await fresh(browser, url);
   await bring(page, first);
   await walkToResults(page);
-  await toStep(page, 2);
+  await toStep(page, 3);
   await type(page, "conditions.rpm", "1500");
   await settled(page);
   page.before = point(await kept(page));
   await toStep(page, 0);
   await page.setInputFiles("#part-file, [data-part-file]", second.path);
   await page.waitForTimeout(gap); // the race itself: how long after the file the jump comes
-  await toStep(page, 4);
+  await toStep(page, 5);
   const jumped = Date.now();
   for (const after of [100, 300]) {
     await page.waitForTimeout(Math.max(0, jumped + after - Date.now()));
@@ -201,9 +201,9 @@ async function failThenStale(parts) {
   // Away from the frequency the page holds: the server keeps the last session, so a fresh page
   // may open on what the step before this one typed.
   const held = Number((await kept(page)).conditions?.f_khz ?? 20);
-  await toStep(page, 2);
+  await toStep(page, 3);
   await type(page, "conditions.f_khz", String(held + 15));
-  await toStep(page, 4);
+  await toStep(page, 5);
   await page.waitForSelector('#readouts[aria-busy="true"]', { state: "attached" });
   hold(true, `${how}: while the answer is on its way the figures are marked as waiting`);
   release();
@@ -224,9 +224,9 @@ async function failThenStale(parts) {
   );
   hold(/fell over/.test(await page.textContent("#panel")), `${how}: the failure is said, in the engine's words`);
   await page.unroute("**/api/stage");
-  await toStep(page, 2);
+  await toStep(page, 3);
   await type(page, "conditions.f_khz", String(held + 16));
-  await toStep(page, 4);
+  await toStep(page, 5);
   await settled(page);
   const after = await shown(page);
   hold(/\d\s*k?W\b/.test(after) && after !== before, `${how}: the next answer is shown, and is a new one`);
@@ -506,7 +506,7 @@ async function typedIgbt() {
 async function coolingOffer() {
   const page = await fresh(browser, url);
   await bring(page, low);
-  await toStep(page, 2);
+  await toStep(page, 3);
   await page.selectOption('[data-bind="conditions.cooling"]', "heatsink");
   await page.waitForSelector("[data-use-sized]", { timeout: 300000 });
   const said = (await page.textContent(".cooling-offer")) ?? "";
@@ -529,7 +529,7 @@ async function coolingOffer() {
     !/^\s*Passes\s*$/.test((await page.textContent("#verdict-strip")) ?? ""),
     "the cooling offer: never a clean pass",
   );
-  await toStep(page, 2);
+  await toStep(page, 3);
   await page.fill('[data-bind="conditions.rth_sink"]', "1.5");
   await page.waitForTimeout(300);
   hold(
@@ -753,14 +753,14 @@ async function edgeLimit(page) {
   );
   const before = await shown(page);
   await page.click("[data-edge-limit-go]");
-  await page.waitForFunction(() => document.body.dataset.at === "2");
+  await page.waitForFunction(() => document.body.dataset.at === "3");
   hold(
     await page.evaluate(() => document.activeElement?.matches?.('[data-edge-limit][value="cable"]')),
     "the edge limit: raise the limit takes the keyboard to it on step 3",
   );
   await page.check('[data-edge-limit][value="none"]');
   hold((await kept(page)).conditions?.edge_limit === "none", "the edge limit: the limit picked is kept");
-  await toStep(page, 4);
+  await toStep(page, 5);
   await settled(page);
   await eventShown(page);
   const after = (await page.textContent("#pwm .ev")) ?? "";
@@ -794,7 +794,7 @@ async function typedWhileAsked(page) {
 async function washerDuty() {
   const page = await fresh(browser, url);
   await bring(page, high);
-  await toStep(page, 3);
+  await toStep(page, 4);
   await page.waitForSelector('[data-load][value="drum"]', { timeout: 300000 });
   await page.check('[data-load][value="drum"]');
   // The motor such products have is offered under "About this load", a fold that starts shut.
@@ -807,7 +807,7 @@ async function washerDuty() {
   await page.waitForFunction(() => document.querySelector("table.phases"), null, { timeout: 300000 });
   const state = await kept(page);
   hold(state.motors?.pmsm?.pole_pairs === 24, "the washer: its usual motor, 48 poles, is put in");
-  await toStep(page, 4);
+  await toStep(page, 5);
   await page.click('[data-tab="motion"]');
   await page.waitForSelector("#tab-body [data-motion-full]", { timeout: 600000 });
   await settled(page);

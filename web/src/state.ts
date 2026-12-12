@@ -1,9 +1,13 @@
 // What the user has entered. Kept in the browser so a reload loses nothing.
 
+import { turning } from "./turning";
 import type { Phase, Segment, Setup } from "./api";
-import { freshEntry } from "./motorentry";
-import type { MotorEntry } from "./motorentry";
+import { freshEntry, motorSent, type MotorEntry } from "./motorentry";
 import { numberOr } from "./parse";
+import { walkStart } from "./steps";
+import { freshLink, freshRails, type LinkChoices, type RailOwn, type RailValues, type RailWays } from "./link";
+import { freshUnit, type UnitHeld } from "./unit/types";
+import type { Asked } from "./asked";
 
 export type Tab = "proposal" | "losses" | "motion" | "limits";
 
@@ -42,7 +46,8 @@ export interface Point {
 }
 export const POINT_KEYS = ["v_dc", "rpm", "torque", "f_khz", "pwm"] as const;
 
-export interface State {
+export interface State extends UnitHeld, Asked {
+  walk: number; // the walk the steps below are numbered in (steps.ts WALK)
   step: number;
   reached: number; // furthest step the user has opened
   visited: number[]; // every step the user has opened: one skipped on the way is not among them
@@ -81,6 +86,16 @@ export interface State {
     miller_clamp: "" | "1"; // the user's gate driver has a Miller clamp
     trip_short: "" | "1"; // the drive's trip shorts the motor through its lower switches
     v_charged: string; // a battery's voltage at full charge; empty for 4.2 V a cell
+    // The battery, judged through the motion once its capacity is given: its chemistry, its
+    // capacity (Ah), what its BMS lets it give and take (A), its temperature (°C), and what takes
+    // the braking it cannot ("" nothing, a braking resistor, or the product's own brakes).
+    pack_chemistry: "li-ion" | "lfp";
+    pack_capacity: string;
+    pack_i_discharge: string;
+    pack_i_charge: string;
+    pack_temperature: string;
+    pack_absorber: "" | "resistor" | "brakes";
+    pack_put: string; // the pack figures an application last put in, to tell them from the user's
     // A drive fed from the mains (supply "mains"): the mains, the stage in front of the link
     // ("" is the one the tool recommends), its switching frequency, and whether the link's
     // voltage is the user's own figure or the one that stage holds.
@@ -88,6 +103,7 @@ export interface State {
     mains_f: string;
     mains_phases: "1" | "3";
     front_end: string;
+    fe_device: string; // the front end's switch, or empty for the inverter's part
     fe_f_khz: string;
     fe_used: string; // the stage the last answer worked out: the user's, or the one recommended
     link_own: "" | "1";
@@ -158,6 +174,11 @@ export interface State {
   /** What only the switching event uses: the board's other inductances, the driver's low
    *  level, and a layout file's text with its name. Empty: assumed, and said so. */
   event: EventDetail;
+  link: LinkChoices; // the DC link's parts, each on, off or as usual, and their figures
+  railWays: RailWays; // the way a control-supply rail is made, where the user chose one
+  rails: RailValues; // a buck rail's inductance and capacitance, where the user entered them
+  railOwn: RailOwn; // a supply of the user's own for a control-supply rail, and the logic rail's voltage
+  stageOwn: Record<string, string[]>; // parts brought for a stage, each joining its ranking
 }
 
 export interface EventDetail {
@@ -212,10 +233,18 @@ function freshConditions(start: Setup["motors"][string]["start"]): State["condit
     miller_clamp: "",
     trip_short: "",
     v_charged: "",
+    pack_chemistry: "li-ion",
+    pack_capacity: "",
+    pack_i_discharge: "",
+    pack_i_charge: "",
+    pack_temperature: "",
+    pack_absorber: "",
+    pack_put: "",
     mains_v: "230",
     mains_f: "50",
     mains_phases: "1",
     front_end: "",
+    fe_device: "",
     fe_f_khz: "",
     fe_used: "",
     link_own: "",
@@ -254,9 +283,7 @@ function freshLoad(setup: Setup): State["load"] {
 export function initial(setup: Setup): State {
   const kind = "pmsm";
   return {
-    step: 0,
-    reached: 0,
-    visited: [0],
+    ...walkStart(),
     kind,
     motors: Object.fromEntries(Object.entries(setup.motors).map(([k, m]) => [k, { ...m.values }])),
     motorEntry: freshEntry(),
@@ -296,6 +323,11 @@ export function initial(setup: Setup): State {
     metric: "loss",
     map: { rpm_max: "", torque_max: "" },
     event: { l_cs_nh: "", l_g_nh: "", v_off: "", layout: "", layout_name: "" },
+    link: freshLink(),
+    railWays: {},
+    ...freshRails(),
+    stageOwn: {},
+    ...freshUnit(),
   };
 }
 
@@ -349,7 +381,7 @@ export function request(state: State) {
   return {
     motor: {
       type: state.kind,
-      ...Object.fromEntries(Object.entries(state.motors[state.kind]).filter(([, v]) => v !== "")),
+      ...Object.fromEntries(Object.entries(motorSent(state.motors[state.kind])).filter(([, v]) => v !== "")),
       t_motor: number(c.t_motor),
     },
     conditions: {
@@ -373,6 +405,7 @@ export function request(state: State) {
       trip_short: c.trip_short === "1",
       // A battery is held to its voltage at full charge: the user's figure, or 4.2 V a cell.
       v_charged: state.supply === "battery" ? number(c.v_charged) : null,
+      pack: state.supply === "battery" ? packOf(c) : null,
       cooling: c.cooling,
       t_ambient: c.t_ambient,
       rth_sink: number(c.rth_sink),
@@ -389,6 +422,20 @@ export function request(state: State) {
     },
     supply: state.supply,
     ...(state.supply === "mains" ? fromMains(state) : {}),
+  };
+}
+
+/** The battery as the engine takes it: its chemistry always (it sets the full charge), and its
+ *  figures as typed, so that a slip is refused at its own box. */
+function packOf(c: State["conditions"]) {
+  const typed = (v: string) => (v.trim() === "" ? null : v.trim());
+  return {
+    chemistry: c.pack_chemistry,
+    capacity: typed(c.pack_capacity),
+    i_discharge: typed(c.pack_i_discharge),
+    i_charge: typed(c.pack_i_charge),
+    temperature: typed(c.pack_temperature),
+    absorber: c.pack_absorber || null,
   };
 }
 
@@ -415,6 +462,7 @@ function fromMains(state: State) {
     mains: { v: number(c.mains_v), f: number(c.mains_f) ?? 50, phases: Number(c.mains_phases) || 1 },
     front_end: {
       topology: c.front_end || c.fe_used || null,
+      device: c.fe_device || null, // its own switch, else the inverter's part
       f_sw: number(c.fe_f_khz, 1000),
       // The link's voltage is sent as the stage's set point only where the user typed it.
       v_dc: c.link_own ? c.v_dc : null,
@@ -435,23 +483,6 @@ export function sizingKey(state: State, figure: "rth_sink" | "board_area", devic
 export function sizedEarlier(state: State): boolean {
   const c = state.conditions;
   return !!c.sized && !!c.sizedFor && c.sizedFor !== sizingKey(state, c.sized, state.lead);
-}
-
-/** What a load adds as it turns, where it has it: a tumbling wash, a pulse once a turn, a
- *  break-away torque at standstill. */
-function turning(l: State["load"]) {
-  return {
-    // Left out where it is nought, which is how a load without it says so. A figure below
-    // nought is sent as typed: the engine refuses it by name, where leaving it out would
-    // change the answer without a word.
-    ...(Number(l.tumble_mass) !== 0 && Number(l.tumble_radius) !== 0
-      ? { tumble: { mass: l.tumble_mass, radius: l.tumble_radius } }
-      : {}),
-    ...(Number(l.pulsation_torque) !== 0 ? { pulsation: { torque: l.pulsation_torque, per_turn: 1 } } : {}),
-    ...(Number(l.breakaway_torque) !== 0 && Number(l.breakaway_rpm) !== 0
-      ? { breakaway: { torque: l.breakaway_torque, rpm: l.breakaway_rpm } }
-      : {}),
-  };
 }
 
 /** A duty's phases written out as the stretches they are, each repeat in turn. */

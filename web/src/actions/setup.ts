@@ -2,6 +2,7 @@
 // opened from one, and kept in step with the page open in another tab.
 
 import { api, partsOf } from "../api";
+import { forgetUnit, unitOn, usualNow } from "../unit/journey";
 import { carry } from "../control/carry";
 import type { KeptPart } from "../api";
 import { dropInFlight, schedule } from "../engine";
@@ -14,16 +15,22 @@ import { resetUndo } from "../events/undo";
 import { fromSetupFile, restore, SETUP_VERSION } from "../restore";
 import { DEVICES_KEY, holdSaving, initial, KEY, save, STALE_KEYS } from "../state";
 import type { State } from "../state";
-import { LOAD, MOTOR } from "../steps";
+import { DESIGN, MOTOR, WALK } from "../steps";
 import { app, draw, invalidate, res, ui } from "../store";
 import { $, say } from "../views/html";
 import { download, partsMoved } from "./reports";
+import { forgetPath } from "./path";
+import { stagePartIds, stagePartsRenamed } from "../stagekeep";
+import { forgetRankings } from "../stageparts";
 
 /** Put a whole state in place of the one on the page, as a reload would, but with the page
  *  and its engine kept running: in the browser the engine is not started a second time. */
 export function applyState(next: State): void {
   // Nothing on its way for the state before lands on this one.
   dropInFlight();
+  forgetPath();
+  forgetRankings();
+  ui.partsStage = ui.stageOwnFor = "";
   resetEvent();
   resetUndo();
   resetColumns();
@@ -50,13 +57,17 @@ export function applyState(next: State): void {
   res.stage = null;
   res.proposal = null;
   invalidate("all");
-  history.replaceState({ step: next.step }, "");
+  history.replaceState({ walk: WALK, step: next.step }, "");
   draw.rail();
   draw.panel();
   draw.stage();
-  void suggestFor();
-  if (next.step >= LOAD) void presetsFor();
-  if (next.step === MOTOR) fitFor(true);
+  // A unit put in place has its answer asked again on its own step, and no drive worked out.
+  forgetUnit();
+  if (!unitOn()) {
+    void suggestFor();
+    if (next.step >= DESIGN) void presetsFor();
+    if (next.step === MOTOR) fitFor(true);
+  }
   schedule();
 }
 
@@ -82,7 +93,8 @@ export function keepEverything(): void {
  *  load and every figure. Only what this page kept is cleared. */
 export function clearEverything(): void {
   document.querySelector<HTMLElement>("#reset-confirm")?.hidePopover?.();
-  for (const id of app.state.added) api.forget(id);
+  // The parts on the page, and those only a stage holds or was brought for.
+  for (const id of new Set([...app.state.added, ...stagePartIds(app.state)])) api.forget(id);
   try {
     // Only what this page kept: other pages served from the same address keep their own.
     for (const key of [KEY, DEVICES_KEY, ...STALE_KEYS]) localStorage.removeItem(key);
@@ -95,9 +107,12 @@ export function clearEverything(): void {
   // Cleared is new: the page asks the application again, as a first visit does, with no reload.
   ui.firstRun = true;
   ui.firstPick = "";
+  ui.tiles = false;
+  ui.linkOpen = false;
+  ui.door = null;
   ui.yourPart = false;
   applyState(initial(app.setup));
-  say("Everything entered was cleared: step 1 is open.");
+  say("Everything entered was cleared: the application is open.");
   $("#panel").querySelector<HTMLElement>("h2")?.focus();
 }
 
@@ -173,6 +188,7 @@ function withParts(state: State, renamed: Map<string, string>): { state: State; 
   const focus = state.focus ? to(state.focus) : null;
   const next = {
     ...state,
+    ...stagePartsRenamed(state, to, known, usualNow()),
     devices: devices.filter((id) => known.has(id)),
     added: state.added.map(to).filter((id) => known.has(id)),
     focus: focus && known.has(focus) ? focus : null,
@@ -196,7 +212,7 @@ function openedNote(name: string, missing: string[], carried: Carried): { bad: b
   const failed = carried.failed.length ? ` (${carried.failed.join(", ")})` : "";
   const said =
     `${name} is open. It names ${part} it does not carry, or that could not be brought again${failed}: ` +
-    `add ${it} again in step 1. The rest of the setup is in place.`;
+    `add ${it} again under Parts. The rest of the setup is in place.`;
   return { bad: true, text: [said, ...lines].join(" ") };
 }
 
@@ -238,7 +254,8 @@ export async function openSetup(file: File): Promise<void> {
 export async function saveSetup(): Promise<void> {
   const parts = (
     await Promise.all(
-      app.state.added.map(async (id) => {
+      // The parts on the page, and those a stage holds or was brought for, each carried once.
+      [...new Set([...app.state.added, ...stagePartIds(app.state)])].map(async (id) => {
         try {
           const { file } = await api.reading(id);
           return file ? [{ id, route: "/api/device", body: { name: file.name, text: file.text } }] : [];

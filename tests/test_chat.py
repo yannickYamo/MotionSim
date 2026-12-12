@@ -202,3 +202,53 @@ def test_it_says_it_is_ready_where_a_client_can_be_made_without_asking_a_model(b
         "ready": False,
         "why": "The chat needs a key: set an Anthropic key under Settings.",
     }
+
+
+# Describe it: a recorded reply of the model, as it calls its one tool with the draft.
+WASHER_DRAFT = {
+    "product": "example",
+    "why": "a direct-drive washer",
+    "requirements": [
+        {"id": "load", "value": 8, "words": "an 8 kg drum"},
+        {"id": "spin", "value": 2400, "words": "spins at 2400 rpm"},
+        {"id": "made_up", "value": 1, "words": "nothing"},
+    ],
+}
+
+
+def test_describe_it_drafts_once_with_haiku_and_keeps_only_figures_said_inside_their_bounds(bench) -> None:
+    chat, service = talking(bench, {ANSWER_MODEL: [calls((chat_mod.DRAFT, WASHER_DRAFT))]})
+    before = bench.session.current()
+    answer = chat.draft("A washing machine with an 8 kg drum that spins at 2400 rpm, on 230 V.")
+    asked = service.asked[0]
+    assert len(service.asked) == 1 and asked["model"] == ANSWER_MODEL
+    assert asked["tool_choice"] == {"type": "tool", "name": chat_mod.DRAFT}
+    assert [t["name"] for t in asked["tools"]] == [chat_mod.DRAFT]
+    draft = answer["draft"]
+    assert draft["product"] == "example" and draft["label"] == "washing machine"
+    rows = {r["key"]: r for r in draft["requirements"]}
+    # Said and inside its bounds: kept with its words. Said outside them: proposed, said to be outside.
+    assert rows["drum.load"] == {**rows["drum.load"], "value": 8.0, "prov": "said", "words": "an 8 kg drum"}
+    assert rows["drum.spin"]["prov"] == "proposed" and rows["drum.spin"]["value"] is None
+    assert rows["drum.spin"]["outside"] is True
+    # Not said: proposed. Not a requirement of ours: dropped.
+    assert rows["drum.wash"]["prov"] == "proposed" and not rows["drum.wash"]["outside"]
+    assert set(rows) == {"drum.load", "drum.spin", "drum.wash", "drum.mains"}
+    assert answer["cost"] > 0
+    # Nothing is written to the session: the page builds it.
+    assert bench.session.current() == before
+
+
+def test_a_draft_naming_no_product_of_ours_names_none() -> None:
+    assert chat_mod.draft_of({"product": "toaster", "requirements": []})["product"] is None
+    assert chat_mod.draft_of({"product": "none", "why": "x"})["product"] is None
+    unit = chat_mod.draft_of({"product": "home_battery", "requirements": [{"id": "battery", "value": 10}]})
+    assert {r["key"]: r["prov"] for r in unit["requirements"]}["home_battery.battery"] == "said"
+
+
+def test_describe_it_without_a_key_says_where_to_set_one(bench) -> None:
+    def none() -> Any:
+        raise ChatUnavailable("the chat needs a key: set an Anthropic key under Settings")
+
+    answer = Chat(bench, client=none).draft("A drone")
+    assert answer["draft"] is None and "Settings" in answer["reply"]

@@ -329,7 +329,7 @@ def test_a_point_held_as_a_motion_is_the_steady_solution(tmp_path, kind, rpm, to
     from motionsim.drivers import at_speed_and_torque
     from motionsim.engine.solver import OperatingPoint
     from motionsim.motor.machines import ADAPTER
-    from motionsim.transient import follow
+    from motionsim.transient import Travel, follow
 
     values = page.setup(page.Workspace(tmp_path))["motors"][kind]["values"]
     motor = ADAPTER.validate_python({"type": kind, **values})
@@ -350,7 +350,7 @@ def test_a_point_held_as_a_motion_is_the_steady_solution(tmp_path, kind, rpm, to
     )
     steady = hottest(at_speed_and_torque(device, motor, rpm, torque, op).result)
     samples = page._mission({"time": [0, 30, 60], "rpm": [rpm] * 3, "torque": [torque] * 3})
-    cycle, trace = follow(device, motor, None, None, op, samples=samples)
+    cycle, trace = follow(device, motor, op, Travel(samples=samples))
     assert cycle.solved and steady > 45.0
     assert trace.peak == pytest.approx(steady, abs=1.0)
 
@@ -358,7 +358,7 @@ def test_a_point_held_as_a_motion_is_the_steady_solution(tmp_path, kind, rpm, to
 def test_a_motion_that_cannot_settle_in_air_says_so(tmp_path) -> None:
     from motionsim.engine.solver import OperatingPoint, ThermalRunaway
     from motionsim.motor.machines import ADAPTER
-    from motionsim.transient import follow
+    from motionsim.transient import Travel, follow
 
     values = page.setup(page.Workspace(tmp_path))["motors"]["pmsm"]["values"]
     motor = ADAPTER.validate_python({"type": "pmsm", **values})
@@ -379,7 +379,7 @@ def test_a_motion_that_cannot_settle_in_air_says_so(tmp_path) -> None:
     )
     samples = page._mission({"time": [0, 30, 60], "rpm": [1500.0] * 3, "torque": [3.5] * 3})
     with pytest.raises(ThermalRunaway):
-        follow(device, motor, None, None, op, samples=samples)
+        follow(device, motor, op, Travel(samples=samples))
 
 
 def test_the_dead_time_chosen_is_never_under_the_rule() -> None:

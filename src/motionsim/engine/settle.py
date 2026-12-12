@@ -163,6 +163,7 @@ class _Mounting:
                 # The most any response can give: the junction follows its loss at once.
                 own[name] = harmonics([network.rth], [0.0], samples, float("inf"))
             else:
+                assert network.tau is not None  # thermal_network gives every network its times
                 own[name] = harmonics(network.r, network.tau, samples, period)
         tau = shared_time(device, self.op, self.variant) if self.alone else 0.0
         return _Paths(

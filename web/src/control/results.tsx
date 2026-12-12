@@ -167,13 +167,14 @@ function Checks({ run }: { run: Run }) {
 export function Results({ name }: { presets: Presets; name: string }) {
   const status = useLab((s) => s.run.status);
   const run = useLab((s) => s.run.answer);
+  // Before a run the chosen tab is never a blank band: it says what comes here, and what makes it.
   if (!run) {
     return (
       <p className="empty">
         <Icon name="heart-rate-monitor" />
         {status === "running"
           ? "The cost is worked out once the run ends."
-          : "Nothing has run yet. Run the test to see what this control costs the power stage, and its checks."}
+          : "The cost comes here once the test has run."}
       </p>
     );
   }

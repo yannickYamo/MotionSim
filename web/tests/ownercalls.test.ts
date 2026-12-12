@@ -27,7 +27,7 @@ beforeEach(() => {
   res.cycle = structuredClone(answers.cycle) as never;
   res.advised = structuredClone(answers.recommend.items) as never;
   const ids = res.proposal!.candidates.map((c) => c.id);
-  Object.assign(app.state, { step: 4, reached: 4, tab: "proposal", devices: ids, added: ids, lead: ids[0] });
+  Object.assign(app.state, { step: 7, reached: 7, tab: "proposal", devices: ids, added: ids, lead: ids[0] });
 });
 
 const text = (selector: string) => document.querySelector(selector)?.textContent?.replace(/\s+/g, " ") ?? "";
@@ -37,11 +37,13 @@ describe("the headline among several parts", () => {
     const [first, second] = res.proposal!.candidates;
     Object.assign(app.state, { focus: second.id, focusPicked: true });
     renderPanel();
-    expect(text("#panel .verdict-line")).toContain(`${second.name}: `);
-    expect(text("#panel .verdict-line")).not.toContain(`${first.name}: `);
+    // Named as the part is, its first letter set as a headline's.
+    const named = (name: string) => `${name.charAt(0).toUpperCase()}${name.slice(1)}: `;
+    expect(text("#panel .verdict-line")).toContain(named(second.name));
+    expect(text("#panel .verdict-line")).not.toContain(named(first.name));
     Object.assign(app.state, { focus: first.id });
     renderPanel(true);
-    expect(text("#panel .verdict-line")).toContain(`${first.name}: `);
+    expect(text("#panel .verdict-line")).toContain(named(first.name));
   });
 });
 
@@ -112,23 +114,24 @@ describe("a made-up part on an assumed drive", () => {
 
   it("has its verdict said as an example's, and its pass not drawn as one", () => {
     const line = alone(true);
-    expect(line.textContent).toContain("Example: ");
-    expect(line.textContent).toContain("on an assumed drive");
+    // The part is named, and said to be an example's under its word.
+    expect(line.textContent).toMatch(/^Made-up .+: Passes/);
+    expect(line.textContent).toContain("on an assumed drive · example part");
     expect(line.classList.contains("is-example")).toBe(true);
   });
 
   it("is an example no longer once the part is the user's own, or the whole drive is", () => {
-    expect(alone(false).textContent).not.toContain("Example");
+    expect(alone(false).textContent).not.toContain("example part");
     // The load alone confirmed, or the motor alone, leaves the rest assumed: still an example,
     // and its pass still not drawn in the pass colour.
     app.state.loadTouched = true;
     expect(alone(true).classList.contains("is-example")).toBe(true);
     app.state.loadTouched = false;
     app.state.kindPicked = true;
-    expect(alone(true).textContent).toContain("Example");
+    expect(alone(true).textContent).toContain("example part");
     app.state.loadTouched = true;
     const line = alone(true);
-    expect(line.textContent).not.toContain("Example");
+    expect(line.textContent).not.toContain("example part");
     expect(line.classList.contains("is-example")).toBe(false);
   });
 });
@@ -137,7 +140,7 @@ describe("a part of one's own on an application chosen", () => {
   it("is said to be outside the application's voltage class where the part is chosen", () => {
     const [made, mine] = app.setup.devices;
     Object.assign(made, { use: "washing machine", practice: { icon: "wash-machine", rows: [] } });
-    Object.assign(app.state, { step: 0, application: made.id, devices: [mine.id], added: [mine.id], lead: mine.id });
+    Object.assign(app.state, { step: 3, application: made.id, devices: [mine.id], added: [mine.id], lead: mine.id });
     const application = { id: "drum", label: "Washing machine", start: "sensor", supply: "one-way" as const };
     const misfit = "It is rated 100 V, and a drive for a washing machine runs from about 325 V";
     res.suggestion = { id: mine.id, data: { v_supply: 48, motors: {}, application: { ...application, misfit } } };
@@ -160,7 +163,7 @@ describe("step 4 on an application chosen", () => {
     const mine = loads[loads.length - 1];
     const [part] = app.setup.devices;
     res.presets = { key: "k", list: loads as never };
-    Object.assign(app.state, { step: 3, devices: [part.id], added: [part.id], loadKind: mine.id, loadTouched: false });
+    Object.assign(app.state, { step: 6, devices: [part.id], added: [part.id], loadKind: mine.id, loadTouched: false });
     const application = { id: mine.id, label: mine.label, start: "sensor", supply: "one-way" as const };
     res.suggestion = { id: part.id, data: { v_supply: 48, motors: {}, application } };
     renderPanel();
@@ -179,7 +182,7 @@ describe("the supply on step 3", () => {
   it("does not offer the mains to a part rated under its link, and says what the application runs from", () => {
     const [part] = app.setup.devices;
     Object.assign(part, { v_max: 100 });
-    Object.assign(app.state, { step: 2, devices: [part.id], added: [part.id], supply: "one-way" });
+    Object.assign(app.state, { step: 5, devices: [part.id], added: [part.id], supply: "one-way" });
     const application = { id: "joint", label: "Robot joint", start: "sensor", supply: "one-way" as const };
     res.suggestion = { id: part.id, data: { v_supply: 48, motors: {}, application } };
     renderPanel();
@@ -187,12 +190,12 @@ describe("the supply on step 3", () => {
     expect(mains.disabled).toBe(true);
     expect(text("#supply-kind-h")).toContain("Usual for this application.");
     expect(text("#supply-kind-h")).toContain(
-      "a 230 V mains makes a link of 325 V or more, and the part is rated 100 V",
+      "AC mains not offered: 230 V mains makes a 325 V link, over this part's 100 V.",
     );
     // A product that plugs into the wall opens on its rectified link, and is told the way to its front end.
     res.suggestion.data.application = { ...application, mains: true };
     renderPanel();
-    expect(text("#supply-kind-h")).toContain("plugs into the mains: the voltage here is its rectified link");
+    expect(text("#supply-kind-h")).toContain("plugs into the mains: a power supply here stands for its rectified link");
     res.suggestion.data.application = application;
     // On another kind of supply, the application's own is named.
     app.state.supply = "battery";

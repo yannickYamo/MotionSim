@@ -94,3 +94,10 @@ export function cellsOf(text: string): string[] {
 export function onPasteBox(el: HTMLTextAreaElement): void {
   ui.pasted = el.value;
 }
+
+/** The part's Add press held at the table's foot while every box of the part is empty; once a
+ *  figure is typed or pasted it rides the phone's foot again (style.css `[data-held]`). */
+export function heldUntilTyped(path: Element): void {
+  const boxes = [...path.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("input[data-typed], textarea")];
+  path.querySelector(".quick-actions")?.toggleAttribute("data-held", !boxes.some((b) => b.value.trim()));
+}

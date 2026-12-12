@@ -84,7 +84,7 @@ export async function toStep(page, k) {
 
 /** Walk the steps in order by the button at the foot of each, to the results. */
 export async function walkToResults(page) {
-  for (const k of [1, 2, 3, 4]) {
+  for (const k of [1, 2, 7]) {
     await page.click(`#panel .actions [data-step="${k}"]`);
     await page.waitForFunction((n) => document.body.dataset.at === String(n), k);
   }

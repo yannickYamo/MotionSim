@@ -12,6 +12,7 @@ import { control } from "./client";
 import type { ExportC } from "./exportc";
 import { lab } from "./store";
 import { Icon } from "./ui";
+import { got, Line } from "../requests";
 import "./port.css";
 
 /** A chip of the curated list, as the export answers it. */
@@ -80,11 +81,12 @@ function usePort(): Doing {
   );
 }
 
-let stopping: AbortController | null = null;
+/** The port's request: one at a time, and Stop lets it go. */
+const porting = new Line();
 
 /** Stop the port under way: the reader pressed Stop, or it took past PORT_WAIT_S. */
 export function stopPort(): void {
-  stopping?.abort();
+  porting.letGo();
 }
 
 export async function makePort(chip: string): Promise<void> {
@@ -102,27 +104,27 @@ export async function makePort(chip: string): Promise<void> {
     said: `Writing the port to the ${chip.trim()} and compiling it`,
   });
   const asked = changes;
-  const mine = (stopping = new AbortController());
   let late = false;
   const timer = window.setTimeout(() => {
     late = true;
-    mine.abort();
+    porting.letGo();
   }, PORT_WAIT_S * 1000);
-  try {
-    const answer = await control.exportPort<Ported>({ ...runRequest(lab.get()), chip: chip.trim() }, mine.signal);
-    put(changes === asked ? { ported: answer, said: "" } : { said: "" });
-  } catch (e) {
-    const why = late
-      ? `no answer came in ${PORT_WAIT_S} s, so it was stopped. Try again, or save the C alone`
-      : mine.signal.aborted
-        ? "stopped"
-        : e instanceof Refused && e.fix
-          ? `${e.reason}. ${e.fix.charAt(0).toUpperCase()}${e.fix.slice(1)}`
-          : String((e as Error)?.message ?? e);
+  const notMade = (why: string) =>
     put({ said: changes === asked ? `The port could not be made: ${why}.` : "", failed: changes === asked });
+  try {
+    const body = { ...runRequest(lab.get()), chip: chip.trim() };
+    const answer = await porting.ask((stop) => control.exportPort<Ported>(body, stop));
+    if (got(answer)) put(changes === asked ? { ported: answer, said: "" } : { said: "" });
+    else if (late) notMade(`no answer came in ${PORT_WAIT_S} s, so it was stopped. Try again, or save the C alone`);
+    else notMade("stopped");
+  } catch (e) {
+    notMade(
+      e instanceof Refused && e.fix
+        ? `${e.reason}. ${e.fix.charAt(0).toUpperCase()}${e.fix.slice(1)}`
+        : String((e as Error)?.message ?? e),
+    );
   } finally {
     window.clearTimeout(timer);
-    if (stopping === mine) stopping = null;
     put({ busy: false });
   }
 }

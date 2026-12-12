@@ -50,3 +50,51 @@ describe("the largest load's search", () => {
     expect(margin).toMatch(/^var\(--s[1-7]\)$/);
   });
 });
+
+describe("the answer's verdict and the doors' edge", () => {
+  const design = readFileSync(new URL("../src/views/design.css", import.meta.url), "utf8");
+  it("keeps the verdict's word with its count on a desk, and says the design action whole at every width", () => {
+    expect(css).toMatch(/@media \(min-width: 601px\) \{\s*#panel \.verdict-line \.v-says \{\s*white-space: nowrap;/);
+    const action = css.match(/\n\.first-line > span \{([^}]*)\}/)![1];
+    expect(action).not.toMatch(/line-clamp|ellipsis/);
+  });
+  it("starts an open door's words, its In and Out and its mark line on its name's edge", () => {
+    expect(css).toMatch(/\.door-body \{[^}]*padding: 0 var\(--s3\) var\(--s4\) calc\(var\(--s7\) \+ var\(--s1\)\);/);
+    expect(design).toMatch(
+      /\.block-mark,\s*\.block-since \{[^}]*padding: 0 var\(--s3\) 0 calc\(var\(--s3\) \+ 28px \+ var\(--s3\)\);/,
+    );
+    // In and Out: one tight group, their words a column only as wide as "Out", 8 px between lines.
+    expect(design).toMatch(
+      /\.blocks \.block-flow \{[^}]*grid-template-columns: max-content minmax\(0, 1fr\);[^}]*gap: var\(--s2\);/,
+    );
+    // Inside an open door: 8 within a group, 16 between groups.
+    expect(design).toMatch(/\.block-acts \{[^}]*margin-top: var\(--s2\);/);
+    expect(design).toMatch(/\.block-act-body > :first-child \{\s*margin-top: var\(--s4\);/);
+    // No way on inside a door: the footer is the one (D402).
+    expect(design).not.toContain(".door-next");
+  });
+});
+
+describe("the loss tiles", () => {
+  it("keep their figures on one line across the row when a name wraps", () => {
+    const design = readFileSync(new URL("../src/views/design.css", import.meta.url), "utf8");
+    expect(design).toMatch(/\.journey-tile \{\s*display: grid;\s*grid-template-rows: 1fr auto;/);
+  });
+});
+
+describe("the design's doors", () => {
+  it("stand apart by a step of the scale, the bus drawn across the whole gap", () => {
+    expect(css).toMatch(/\.path-line\.is-doors \{[^}]*gap: var\(--s4\);/);
+    expect(css).toMatch(/\.path-stage \+ \.path-stage::before \{[^}]*height: var\(--s4\);/);
+  });
+  it("keep a heading straight under its parent's close to it", () => {
+    expect(css).toMatch(/h2 \+ h3 \{\s*margin-top: var\(--s3\);/);
+  });
+});
+
+describe("an open door's lines", () => {
+  it("each span the door to one right edge", () => {
+    const design = readFileSync(new URL("../src/views/design.css", import.meta.url), "utf8");
+    expect(design).toMatch(/\.blocks \.block-body,\s*\.block-mark,\s*\.block-since \{\s*justify-self: stretch;/);
+  });
+});

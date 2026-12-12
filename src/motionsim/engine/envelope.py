@@ -3,13 +3,15 @@ result rests on inside it: each said in a note, with how much of the term is in 
 
 from __future__ import annotations
 
-from motionsim.device.schema import Basis, Chip, ChipKind, Device
+from motionsim.device.schema import Basis, Chip, ChipKind, ConductionModel, Device, SwitchingEnergy
 from motionsim.engine import lookup
 from motionsim.engine.mosfet import recovery_note
 from motionsim.engine.notes import Code, Note
 from motionsim.engine.point import OperatingPoint
 from motionsim.package.materials import body_drop, risen
 from motionsim.text import written
+
+_Table = ConductionModel | SwitchingEnergy
 
 # The terms that are a voltage across a chip: past its last point such a table is bounded
 # both ways, where an energy is not.
@@ -93,7 +95,7 @@ def _loss_tables(device: Device, op: OperatingPoint, tj_switch: float, tj_diode:
     return tables
 
 
-def _current_notes(notes: _Notes, name: str, table, i_pk: float) -> None:
+def _current_notes(notes: _Notes, name: str, table: _Table, i_pk: float) -> None:
     """Where the peak current lies outside the currents a table holds."""
     curves = table.curves
     i_min, i_max = lookup.current_range(curves)
@@ -155,7 +157,7 @@ def _current_notes(notes: _Notes, name: str, table, i_pk: float) -> None:
         )
 
 
-def _rise_notes(notes: _Notes, name: str, table, tj: float) -> bool:
+def _rise_notes(notes: _Notes, name: str, table: _Table, tj: float) -> bool:
     """A drop whose rise with temperature is the technology's usual one and not the
     datasheet's: said, with how far the spread between parts of its kind could move it at
     this temperature. True where the table is of that kind."""
@@ -205,9 +207,10 @@ def _temperature_notes(notes: _Notes, name: str, curves: list, tj: float) -> Non
         )
 
 
-def _voltage_notes(notes: _Notes, name: str, table, v_ref: float | None, v_dc: float) -> None:
+def _voltage_notes(notes: _Notes, name: str, table: _Table, v_ref: float | None, v_dc: float) -> None:
     """Where an energy is used away from the voltage it was measured at."""
-    if v_ref is None or abs(v_dc - v_ref) <= 0.01 * v_ref:
+    # Only an energy has a voltage it was measured at.
+    if v_ref is None or not isinstance(table, SwitchingEnergy) or abs(v_dc - v_ref) <= 0.01 * v_ref:
         return
     followed = table.v_values and table.v_values[0] <= v_dc <= table.v_values[-1]
     if followed:

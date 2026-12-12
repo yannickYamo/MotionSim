@@ -32,7 +32,10 @@ def _position_losses(
     p_cond_sw = role.d_switch * conducted(lambda at: voltage(sw, at, tj_switch), role)
     i_on = i if role.current_on is None else role.current_on
     i_off = i if role.current_off is None else role.current_off
-    p_on = role.switch_events * energy(sw.e_on, i_on, tj_switch, op.v_dc, op.rg_on) * op.f_sw
+    i_on = i_on if role.i_turn_on is None else role.i_turn_on
+    i_off = i_off if role.i_turn_off is None else role.i_turn_off
+    hard = 1.0 if role.soft_on is None else 1.0 - role.soft_on
+    p_on = role.switch_events * hard * energy(sw.e_on, i_on, tj_switch, op.v_dc, op.rg_on) * op.f_sw
     p_off = role.switch_events * energy(sw.e_off, i_off, tj_switch, op.v_dc, op.rg_off) * op.f_sw
 
     p_cond_d = role.d_reverse * conducted(lambda at: voltage(d, at, tj_diode), role)

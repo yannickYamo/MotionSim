@@ -146,38 +146,78 @@ def layout_text(figures: dict, name: str, leg: str) -> str:
     return "\n".join(" ".join(line.splitlines()) for line in lines) + "\n"
 
 
-def describe(board: Board, choose: dict | None = None) -> dict:
-    """The whole answer for a board already read."""
-    choose = _checked(choose)
-    found = find(board, choose)
-    warnings = [*board.warnings, *found.said]
-    if len(found.legs) > MOST_LEGS:
-        left = ", ".join(leg.switch_node for leg in found.legs[MOST_LEGS:])
-        warnings.append(
-            Hint(
-                f"{len(found.legs)} legs were found and {MOST_LEGS} are worked out at once. Choose the legs "
-                f"wanted to have the others worked out: {left}",
-                "switch_nodes",
-            )
+def _left_out(found: Found) -> list[Hint]:
+    """The caution that more legs were found than are worked out at once, where it is so."""
+    if len(found.legs) <= MOST_LEGS:
+        return []
+    left = ", ".join(leg.switch_node for leg in found.legs[MOST_LEGS:])
+    return [
+        Hint(
+            f"{len(found.legs)} legs were found and {MOST_LEGS} are worked out at once. Choose the legs "
+            f"wanted to have the others worked out: {left}",
+            "switch_nodes",
         )
+    ]
+
+
+def _bridges(board: Board, found: Found, choose: dict) -> tuple[list[dict], list[str]]:
+    """Each leg worked out, as many as one request takes, and what was said of them."""
     clock = Clock(3 * min(len(found.legs), MOST_LEGS))
-    bridges = []
+    bridges: list[dict] = []
+    warnings: list[str] = []
     for leg in found.legs[:MOST_LEGS]:
         bridge, said = _bridge(board, found, leg, choose, clock)
         bridges.append(bridge)
         warnings += said
-    wanted = choose.get("leg")
+    return bridges, warnings
+
+
+def _taken(bridges: list[dict], wanted: str | None) -> dict:
+    """The leg whose figures go into the layout: the one chosen, else the one whose loop
+    inductance is the largest."""
     if wanted is not None and wanted not in [b["leg"] for b in bridges]:
         raise Refusal(
             f"there is no leg at {shown(wanted)}",
             f"the legs found are at {', '.join(b['leg'] for b in bridges)}",
             "choose.leg",
         )
-    taken = (
-        next(b for b in bridges if b["leg"] == wanted)
-        if wanted
-        else max(bridges, key=lambda b: round(b["figures"]["l_loop_nh"]["value"] or 0.0, 1))
-    )
+    if wanted:
+        return next(b for b in bridges if b["leg"] == wanted)
+    return max(bridges, key=lambda b: round(b["figures"]["l_loop_nh"]["value"] or 0.0, 1))
+
+
+def _stackup_out(board: Board) -> dict:
+    """The board's layers as the answer says them."""
+    return {
+        "assumed": board.stackup.assumed,
+        "said": board.stackup.said,
+        "layers": [
+            {"name": layer.name, "copper_um": round(layer.thickness * 1000, 3), "depth_mm": round(layer.z, 4)}
+            for layer in board.stackup.layers
+        ],
+    }
+
+
+def _nets_out(board: Board, found: Found) -> dict:
+    """The board's nets as the answer says them: how many, the supply's two, and the largest."""
+    nets = board.nets()
+    return {
+        "count": len(nets),
+        "dc_plus": found.dc_plus,
+        "dc_minus": found.dc_minus,
+        "largest": [{"name": net, "pads": pads} for net, pads in sorted(nets.items(), key=lambda item: -item[1])[:12]],
+    }
+
+
+def describe(board: Board, choose: dict | None = None) -> dict:
+    """The whole answer for a board already read."""
+    choose = _checked(choose)
+    found = find(board, choose)
+    warnings = [*board.warnings, *found.said, *_left_out(found)]
+    bridges, said_of_legs = _bridges(board, found, choose)
+    warnings += said_of_legs
+    wanted = choose.get("leg")
+    taken = _taken(bridges, wanted)
     if len(bridges) > 1 and not wanted:
         warnings.append(
             Hint(
@@ -186,27 +226,12 @@ def describe(board: Board, choose: dict | None = None) -> dict:
                 "leg",
             )
         )
-    nets = board.nets()
     said = list(dict.fromkeys(w for w in warnings if w))
     return {
         "format": board.format,
         "name": board.name,
-        "stackup": {
-            "assumed": board.stackup.assumed,
-            "said": board.stackup.said,
-            "layers": [
-                {"name": layer.name, "copper_um": round(layer.thickness * 1000, 3), "depth_mm": round(layer.z, 4)}
-                for layer in board.stackup.layers
-            ],
-        },
-        "nets": {
-            "count": len(nets),
-            "dc_plus": found.dc_plus,
-            "dc_minus": found.dc_minus,
-            "largest": [
-                {"name": net, "pads": pads} for net, pads in sorted(nets.items(), key=lambda item: -item[1])[:12]
-            ],
-        },
+        "stackup": _stackup_out(board),
+        "nets": _nets_out(board, found),
         "parts": len(board.components),
         "bridges": bridges,
         "candidates": found.candidates,

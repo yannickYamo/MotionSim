@@ -426,3 +426,19 @@ describe("the scale of a temperature chart", () => {
     expect(temperatureRange([])).toBeNull();
   });
 });
+
+describe("the switching chart's current", () => {
+  it("draws a pulse in every period, unfilled, over a quiet zero, even at a high duty", async () => {
+    const { pwmSvg, pwmFrame } = await import("../src/charts/pwm");
+    const hot = { current: 1.66, duty: 0.94, p_on: 1.5, e_on: 4e-5, e_off: 3e-5, f_sw: 16000 } as SwitchingPeriod;
+    const svg = pwmSvg(hot, 5, null, pwmFrame(700));
+    const d = svg.match(/class="series current" d="([^"]+)"/)?.[1] ?? "";
+    // One rise to the current and one fall to zero in each of the five periods.
+    const ys = [...d.matchAll(/V([\d.]+)/g)].map((m) => Number(m[1]));
+    expect(ys.length).toBe(10);
+    const [top, zero] = [Math.min(...ys), Math.max(...ys)];
+    expect(zero - top).toBeGreaterThan(40);
+    expect(ys.filter((y) => y === top).length).toBe(5);
+    expect(svg).toContain('class="grid zero current-zero"');
+  });
+});

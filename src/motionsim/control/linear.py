@@ -21,6 +21,7 @@ sensor's steps and a controller with no transfer function at all are outside it.
 from __future__ import annotations
 
 import math
+from dataclasses import dataclass
 
 import numpy as np
 
@@ -126,6 +127,24 @@ def margins(f: np.ndarray, open_loop: np.ndarray) -> dict:
     }
 
 
+def inside_circle(poly: np.ndarray) -> bool:
+    """Whether every root of a polynomial in z lies strictly inside the unit circle, decided
+    exactly from its coefficients (the Schur-Cohn test, in rational arithmetic): the same answer
+    on every machine. Roots found numerically are not: a cluster of slow poles near z = 1 is
+    only found to about the cube root of the rounding, enough to put one outside on one
+    machine's eigenvalue solver and inside on another's."""
+    from fractions import Fraction
+
+    a = [Fraction(float(c)) for c in np.trim_zeros(np.asarray(poly, dtype=float), "f")]
+    while len(a) > 1:
+        k = a[-1] / a[0]
+        if abs(k) >= 1:
+            return False
+        # (a(z) − k·zⁿ·a(1/z)) / z: one degree lower, with the same roots inside the circle.
+        a = [x - k * y for x, y in zip(a, reversed(a), strict=True)][:-1]
+    return True
+
+
 def _roots(poly: np.ndarray, ts: float) -> list[dict]:
     """The roots of a polynomial in z, each also as the frequency and damping it stands for."""
     out = []
@@ -200,21 +219,29 @@ def fraction(name: str, num: np.ndarray, den: np.ndarray) -> str:
     return f"{name}(z) = \\frac{{{_poly(num)}}}{{{_poly(den)}}}"
 
 
+@dataclass(frozen=True)
+class Told:
+    """How a loop's transfer functions are told: line by line in words, and the same in LaTeX."""
+
+    said: list[str]
+    latex: list[str]
+
+
 def _loop(
     name: str,
-    num: np.ndarray,
-    den: np.ndarray,
+    open_loop: tuple[np.ndarray, np.ndarray],
     ts: float,
-    said: list[str],
-    latex: list[str],
+    told: Told,
     lower: int = 0,
     closed_by: tuple[np.ndarray, np.ndarray] | None = None,
 ) -> dict:
-    """One loop, open and closed: Bode data, margins, poles and zeros, and its step. `lower` takes
-    the plot that many decades further down, at the same density, for a loop much slower than its
-    sampling (the speed loop, sampled at the current loop's rate)."""
-    from motionsim.control.metrics import step_response
+    """One loop, open (`open_loop`: its numerator and denominator in z) and closed: Bode data,
+    margins, poles and zeros, and its step. `lower` takes the plot that many decades further
+    down, at the same density, for a loop much slower than its sampling (the speed loop, sampled
+    at the current loop's rate)."""
+    from motionsim.control.metrics import Step, step_response
 
+    num, den = open_loop
     f = np.geomspace(0.5 / (ts * 2000.0) / 10.0**lower, 0.4999 / ts, POINTS + round(POINTS * lower / 3.3))
     opened = _response(num, den, f, ts)
     # The closed loop from the reference: L/(1 + L) where the reference passes through the
@@ -223,9 +250,9 @@ def _loop(
     closed = _response(c_num, c_den, f, ts)
     closed_db = 20.0 * np.log10(np.abs(closed))
     poles = _roots(c_den, ts)
-    stable = all(p["stable"] for p in poles)
+    stable = inside_circle(c_den)
     t, y = step(c_num, c_den, ts)
-    figures = step_response(t, y, 0.0, 0.0, 1.0)
+    figures = step_response(t, y, Step(0.0, 0.0, 1.0))
     if not stable:
         # A loop that does not settle has no settling, overshoot or bandwidth to say; its step
         # is handed over up to where it has left ten times the step asked.
@@ -255,9 +282,9 @@ def _loop(
         "zeros": _roots(c_num, ts),
         "stable": stable,
         "step": {"t": t.tolist(), "y": y.tolist(), **figures},
-        "transfer": said,
+        "transfer": told.said,
         # The same in LaTeX, then the open and the closed loop with this design's numbers.
-        "transfer_latex": [*latex, fraction("L", num, den), fraction("T", c_num, c_den)],
+        "transfer_latex": [*told.latex, fraction("L", num, den), fraction("T", c_num, c_den)],
     }
 
 
@@ -335,7 +362,7 @@ def loops(compiled: Compiled, ctx: Context, coupling: Coupling | None = None) ->
             r"C(z) = K_p + K_i T_s \frac{z}{z - 1}",
             rf"L(z) = C(z)\,{'z^{-1}' if ctx.delay else ''}\,\frac{{1 - a}}{{R\,(z - a)}},\quad a = e^{{-R T_s / L_{axis}}}",
         ]
-        out[f"current_{axis}"] = _loop(f"current loop, {axis} axis", num, den, ctx.ts, said, latex)
+        out[f"current_{axis}"] = _loop(f"current loop, {axis} axis", (num, den), ctx.ts, Told(said, latex))
     _speed_loop(compiled, ctx, inner, coupling, out)
     return out
 
@@ -408,4 +435,4 @@ def _speed_loop(compiled: Compiled, ctx: Context, inner: Block, coupling: Coupli
             f"the shaft twists: Ts/(J·(z − 1)) is the two-mass shaft in its place, its torque held over each period, "
             f"swinging at {hz:.4g} Hz (its play left out); the speed read is the motor's"
         )
-    out["speed"] = _loop("speed loop", num, den, ctx.ts, said, latex, lower=3, closed_by=closed_by)
+    out["speed"] = _loop("speed loop", (num, den), ctx.ts, Told(said, latex), lower=3, closed_by=closed_by)

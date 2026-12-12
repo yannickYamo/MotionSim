@@ -14,7 +14,7 @@ from test_mosfet import fet
 
 from motionsim import page, server
 from motionsim.device import save_device
-from motionsim.service.workspace import EXAMPLES
+from motionsim.service.workspace import MADE_UP
 
 EXAMPLE = Path(__file__).parent.parent / "examples" / "synthetic_igbt_600v_30a.yaml"
 
@@ -36,7 +36,7 @@ def request(workspace: server.Workspace, kind: str = "pmsm", **changes) -> dict:
 def test_setup_offers_every_motor_with_values_that_run(workspace) -> None:
     info = server.setup(workspace)
     assert set(info["motors"]) == {"pmsm", "bldc", "synrm", "induction", "dc", "dc_series", "stepper"}
-    assert [d["id"] for d in info["devices"]] == [*EXAMPLES, "transistor"]
+    assert [d["id"] for d in info["devices"]] == [*MADE_UP, "transistor"]
     for kind, motor in info["motors"].items():
         assert {f["key"] for f in motor["fields"]} <= set(motor["values"]) | {"drive"}
         answer = server.stage(request(workspace, kind))  # the first screen is never an error

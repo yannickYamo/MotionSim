@@ -51,7 +51,7 @@ function drawEverything(): void {
     renderPanel();
     renderStage();
   }
-  app.state.step = 4;
+  app.state.step = 7;
   for (const tab of TABS) {
     app.state.tab = tab;
     renderPanel();
@@ -68,7 +68,7 @@ beforeEach(() => {
   app.setup = structuredClone(setup);
   app.state = initial(setup);
   Object.assign(app.state, { devices: ["example-mosfet", "example"], added: ["example-mosfet", "example"] });
-  Object.assign(app.state, { reached: 4, focus: "example-mosfet", loadKind: "joint" });
+  Object.assign(app.state, { reached: 7, focus: "example-mosfet", loadKind: "joint" });
   ui.notes.clear();
   ui.followed = null;
   fill(answers);
@@ -82,7 +82,7 @@ describe("the page drawn from the engine's answers", () => {
   });
   it("has one heading of the page, and no id twice", () => {
     for (const tab of TABS) {
-      app.state.step = 4;
+      app.state.step = 7;
       app.state.tab = tab;
       renderPanel();
       renderStage();
@@ -120,7 +120,7 @@ describe("the page drawn from the engine's answers", () => {
 describe("a box as it is drawn", () => {
   const box = (path: string) => document.querySelector<HTMLInputElement>(`[data-bind="${path}"]`)!;
   it("says under itself that it could not be read, and is marked for a screen reader", () => {
-    app.state.step = 2;
+    app.state.step = 5;
     renderPanel();
     setPath("conditions.rpm", "1,500");
     renderPanel(true);
@@ -134,7 +134,7 @@ describe("a box as it is drawn", () => {
     expect(said.join(" ")).toMatch(/can be read two ways.*2000 is still in use/);
   });
   it("keeps the very node, the typed text and its note through any number of redraws", () => {
-    app.state.step = 2;
+    app.state.step = 5;
     renderPanel();
     const input = box("conditions.torque");
     input.focus();
@@ -147,7 +147,7 @@ describe("a box as it is drawn", () => {
     expect(input.closest(".field")!.querySelectorAll(".unread")).toHaveLength(1);
   });
   it("marks a load figure that cannot be, at the box, before the engine is asked", () => {
-    app.state.step = 3;
+    app.state.step = 6;
     ui.folds.set("load-figures", true);
     renderPanel();
     const path = [...document.querySelectorAll<HTMLInputElement>("[data-bind^='load.']")][0].dataset.bind!;
@@ -158,7 +158,7 @@ describe("a box as it is drawn", () => {
     expect(box("segments.0.duration").closest("td")!.textContent).toContain("A stretch has to be above 0 s.");
   });
   it("asks for the figure the chosen cooling needs, at its box, without calling anything wrong", () => {
-    app.state.step = 2;
+    app.state.step = 5;
     app.state.conditions.cooling = "heatsink";
     res.waiting = new Refused("the heatsink's thermal resistance is needed", "give it under Cooling", "rth_sink");
     res.proposal = null;
@@ -176,7 +176,7 @@ describe("a box as it is drawn", () => {
 
 describe("a fold", () => {
   it("stays as the user left it through redraws and when they come back to the step", () => {
-    app.state.step = 2;
+    app.state.step = 5;
     renderPanel();
     const folds = [...document.querySelectorAll<HTMLDetailsElement>("#panel details")];
     expect(folds.length).toBeGreaterThan(1);
@@ -185,9 +185,9 @@ describe("a fold", () => {
     ui.folds.set(fold.dataset.fold!, true); // what the toggle handler records on a press
     renderPanel(true);
     expect(fold.open).toBe(true);
-    app.state.step = 1;
+    app.state.step = 4;
     renderPanel();
-    app.state.step = 2;
+    app.state.step = 5;
     renderPanel();
     expect(document.querySelector<HTMLDetailsElement>(`[data-fold="${fold.dataset.fold}"]`)!.open).toBe(true);
   });
@@ -195,7 +195,7 @@ describe("a fold", () => {
 
 describe("the verdict where the motion cannot be followed", () => {
   it("is not Passes, on the strip, in the table and in the sentence", () => {
-    app.state.step = 4;
+    app.state.step = 7;
     app.state.tab = "proposal";
     app.state.devices = ["example-mosfet"];
     const one = structuredClone(answers.proposal) as { candidates: { id: string; level: string }[] };
@@ -212,7 +212,9 @@ describe("the verdict where the motion cannot be followed", () => {
     // A part alone: its figures lead, and the headline says it fails, and where.
     expect(document.querySelector(".candidate.alone")!.classList.contains("fail")).toBe(true);
     expect(document.querySelector("#panel .verdict-line")!.classList.contains("fail")).toBe(true);
-    expect(document.querySelector("#panel .verdict-line")!.textContent).toMatch(/^Ruled out · over the motion/);
+    expect(document.querySelector("#panel .verdict-line")!.textContent).toMatch(
+      /^Made-up [^:]+: Ruled out · over the motion/,
+    );
     expect(document.querySelector("#panel .verdict-line")!.textContent).not.toContain("Passes");
     expect(document.querySelector(".cand-body")!.textContent).toContain("cannot follow part of this motion");
     expect(document.querySelector("#announce")!.textContent).toMatch(/Ruled out/);
@@ -221,7 +223,7 @@ describe("the verdict where the motion cannot be followed", () => {
 
 describe("a fold the user has just moved", () => {
   it("is not moved back by a redraw that comes before the fold has said so", () => {
-    app.state.step = 2;
+    app.state.step = 5;
     renderPanel();
     const fold = [...document.querySelectorAll<HTMLDetailsElement>("#panel details")].find((f) => !f.open)!;
     fold.open = true; // the press; the fold's own event has not been handled yet

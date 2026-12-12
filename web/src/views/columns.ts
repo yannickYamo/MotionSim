@@ -88,7 +88,7 @@ function loadItems(full: boolean): string {
     (p) => p.id !== state.loadKind && !(state.compare === "loads" && state.loadSet.some((x) => x.id === p.id)),
   );
   const kinds = offered.map((p) => item(`data-adding="load" data-preset="${escape(p.id)}"`, escape(p.label), full));
-  const own = item('data-adding="load" data-preset="own"', "Your load of step 4, kept as it is now", full);
+  const own = item('data-adding="load" data-preset="own"', "Your load, kept as it is now", full);
   return (
     `<div role="group" aria-labelledby="add-loads" class="menu-group">` +
     `<p class="menu-title" id="add-loads">Another load</p>${kinds.join("")}${own}</div>`
@@ -110,7 +110,8 @@ export function addMenu(): string {
   ].join("");
   return (
     `<button type="button" class="ghost add-button" id="add-button" data-add-menu popovertarget="add-menu" ` +
-    `aria-haspopup="menu" aria-expanded="false">${icon("plus")}<span class="add-word">Add</span></button>` +
+    `aria-haspopup="menu" aria-expanded="false" aria-label="Add">` +
+    `${icon("plus")}<span class="add-word">Add</span></button>` +
     `<div id="add-menu" class="menu" popover="auto" role="menu" aria-labelledby="add-button">${items}</div>`
   );
 }

@@ -40,8 +40,12 @@ beforeEach(() => {
 });
 
 describe("arriving at a step", () => {
-  it("on a phone, at the results, brings the verdict to the top", () => {
-    expect(arrive(RESULTS, true)).toBe("verdict-strip");
+  it("on a phone, at the results, brings the answer to the top, not the strip hidden there", () => {
+    expect(arrive(RESULTS, true)).toBe("panel");
+    // The strip is hidden on a phone at the results: scrolling to it would leave the page where
+    // the step before was scrolled, the answer's head above the screen.
+    const css = readFileSync("src/style.css", "utf8");
+    expect(css).toMatch(/body\[data-at="7"\] \.verdict-strip \{\s*display: none;/);
   });
   it("on a wide screen, or at a form, brings the step's heading to the top", () => {
     expect(arrive(RESULTS, false)).toBe("h2");

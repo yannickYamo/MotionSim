@@ -29,7 +29,7 @@ beforeEach(() => {
   connect();
   app.setup = structuredClone(setup);
   app.state = initial(setup);
-  app.state.step = 0;
+  app.state.step = 3;
   Object.assign(ui, { typedWrong: {}, typedNotes: {}, typedRefused: null, typedBusy: false, starting: null });
   res.stale = false;
   addTypedMock.mockReset();

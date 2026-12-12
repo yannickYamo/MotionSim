@@ -4,6 +4,8 @@ sine, and what the junction does), and the figures a step response is judged on.
 
 from __future__ import annotations
 
+from dataclasses import dataclass
+
 import numpy as np
 
 from motionsim.control.kernel import Trace
@@ -138,16 +140,17 @@ TAIL = 0.25  # share of the stretch after the step, at its end, that the ripple 
 WIDEST_BAND = 0.25  # of the step: a ripple wider than this leaves nothing to call settled
 
 
-def step_response(
-    t: np.ndarray,
-    y: np.ndarray,
-    t_step: float,
-    start: float,
-    target: float,
-    band: float = 0.02,
-    window: float | None = None,
-) -> dict:
-    """The classic figures of a step from `start` to `target` asked at t_step: the 10 to
+@dataclass(frozen=True)
+class Step:
+    """A step asked of a signal: when, from what value, and to what."""
+
+    at: float  # s
+    start: float
+    target: float
+
+
+def step_response(t: np.ndarray, y: np.ndarray, step: Step, band: float = 0.02, window: float | None = None) -> dict:
+    """The classic figures of a step from `start` to `target` asked at `at`: the 10 to
     90% rise time, the overshoot as a share of the step, the time after which the response
     stays within `band` of the step about the target, and the error it is left with.
 
@@ -159,6 +162,7 @@ def step_response(
     the step; one that only enters it at the end is not settled (None). `reached` says whether
     it rose through 90% of the way and ends within the band; `reach_time` is when it first came
     within the band of the target."""
+    t_step, start, target = step.at, step.start, step.target
     size = target - start
     after = t >= t_step
     ts, raw = t[after] - t_step, (y[after] - start) / size if size else np.zeros(int(after.sum()))

@@ -55,7 +55,7 @@ describe("the results' code that does not come", () => {
     net.down = true;
     app.state.step = RESULTS;
     renderPanel();
-    expect(panel().textContent).toContain("Opening the results.");
+    expect(panel().textContent).toContain("Opening the answer.");
     await settle();
     expect(panel().textContent).toContain("The results could not be fetched");
     const again = panel().querySelector<HTMLElement>("[data-retry-results]")!;
@@ -63,7 +63,7 @@ describe("the results' code that does not come", () => {
     expect(panel().querySelector('[role="tab"]')).toBeNull();
     // Still down: said again, with the keyboard on Try again.
     press(again);
-    expect(panel().textContent).toContain("Opening the results.");
+    expect(panel().textContent).toContain("Opening the answer.");
     await settle();
     expect(panel().textContent).toContain("The results could not be fetched");
     expect(document.activeElement).toBe(panel().querySelector("[data-retry-results]"));
@@ -78,7 +78,7 @@ describe("the results' code that does not come", () => {
 describe("the equations' code that does not come", () => {
   it("is said, with Try again, which opens them once the network is back", async () => {
     net.down = true;
-    app.state.step = 0;
+    app.state.step = 3;
     renderPanel();
     const dialog = document.querySelector<HTMLDialogElement>("#equations")!;
     dialog.showModal = vi.fn();

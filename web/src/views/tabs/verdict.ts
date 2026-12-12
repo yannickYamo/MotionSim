@@ -1,8 +1,10 @@
+import { landing } from "../landing";
+import { FIGURE_OPENS, opening } from "../nextaction";
 import { frontEndLine } from "../frontend";
+import { answerFolds } from "../partspress";
 import { Refused } from "../../api";
 import { deltaTag } from "../../pin";
 import { recommendBlock } from "../choice";
-import { labLead } from "./lab";
 import type { Candidate, Check, GateUsed } from "../../api";
 import { degrees, eng, escape, num, percent, ratio, sentence, watts } from "../../format";
 import { casesSaid, worstJunction } from "../junction";
@@ -11,9 +13,12 @@ import { icon } from "../../icons";
 import { SUPPLY } from "../../steps";
 import { app, focused, res, underTest, verdictOf } from "../../store";
 import { motorSet } from "../../drive";
-import { checkList, findingList, isAction, levelClass, readout, verdict } from "../html";
+import { checkList, findingList, isAction, levelClass, NOTE_TOPICS, readout, tip, verdict } from "../html";
+import { since } from "../../elapsed";
+import { comparing, pathAboveParts, pathFindingList, pathJudged, pathStates } from "../pathanswer";
+import type { PathFinding } from "../pathanswer";
 import { verdictShort } from "../../verdictwords";
-import { motionCautions, wordsOf } from "../verdictline";
+import { motionCautions, verdictFinal, wordsOf } from "../verdictline";
 import { notReady } from "./ready";
 import { limitedBy, resultsLoadLine } from "../proposed";
 
@@ -31,7 +36,7 @@ function passedFold(c: Candidate, passed: Check[]): string {
   const count = open
     ? `${passed.length} of ${passed.length + open} checks pass${where} · ${open} undecided`
     : `${passed.length} ${passed.length === 1 ? "check passes" : "checks pass"}${where}`;
-  const topics = `<span class="quiet">${escape(passed.map((x) => x.topic).join(", "))}</span>`;
+  const topics = `<span class="quiet">${escape([...new Set(passed.map((x) => x.topic))].join(", "))}</span>`;
   const summary = `<summary>${icon("circle-check")}${count}${topics}</summary>`;
   return `<details class="more" data-fold="${escape(id)}">${summary}${checkList(passed)}${noTrip(c)}</details>`;
 }
@@ -68,18 +73,32 @@ function mountingButton(c: Candidate, raised: Check[]): string {
  *  on. One line each; why and what to change open in place. The checks that pass are counted
  *  and folded. */
 function checksBlock(c: Candidate): string {
-  if (!c.checks.length) return "";
+  // Among several parts the path is said once above them, not under each.
+  const path = comparing() ? [] : (pathJudged(c)?.findings ?? []);
+  const pathActs = (f: PathFinding) => f.check.level !== "fail" && !NOTE_TOPICS.has(f.check.topic);
+  const pathFails = path.filter((f) => f.check.level === "fail");
+  const pathActions = path.filter(pathActs);
+  const pathNotes = path.filter((f) => f.check.level !== "fail" && !pathActs(f));
+  const line = comparing() ? "" : pathStates(c);
+  if (!c.checks.length && !path.length) return line;
   const failed = c.checks.filter((x) => x.level === "fail");
   const actions = c.checks.filter((x) => x.level !== "fail" && isAction(x));
   const notes = c.checks.filter((x) => x.level !== "ok" && !isAction(x));
   const passed = c.checks.filter((x) => x.level === "ok");
   const mount = mountingButton(c, actions);
-  const group = (title: string, list: Check[], id: string, extra = "") =>
-    list.length ? `<section class="finding-group"><h3>${title}</h3>${findingList(list, id)}${extra}</section>` : "";
+  // The drive's findings, then the path's, in each group: one list of what to act on.
+  const group = (title: string, list: Check[], id: string, more: PathFinding[], extra = "") =>
+    list.length || more.length
+      ? `<section class="finding-group"><h3>${title}</h3>${list.length ? findingList(list, id) : ""}` +
+        `${pathFindingList(more, `path-${id}`)}${extra}</section>`
+      : "";
+  const acts = actions.length + pathActions.length;
+  const said = notes.length + pathNotes.length;
   return (
-    group("Does not pass", failed, `fails-${c.id}`) +
-    group(actions.length === 1 ? "Design action" : "Design actions", actions, `acts-${c.id}`, mount) +
-    group(notes.length === 1 ? "Note" : "Notes", notes, `notes-${c.id}`) +
+    line +
+    group("Does not pass", failed, `fails-${c.id}`, pathFails) +
+    group(acts === 1 ? "Design action" : "Design actions", actions, `acts-${c.id}`, pathActions, mount) +
+    group(said === 1 ? "Note" : "Notes", notes, `notes-${c.id}`, pathNotes) +
     passedFold(c, passed)
   );
 }
@@ -123,7 +142,8 @@ function gateBlock(c: Candidate): string {
   const lines = `<ul class="plain small">${g.lines.map((l) => `<li>${escape(sentence(l))}</li>`).join("")}</ul>`;
   const own =
     g.kind === "chosen"
-      ? '<p class="quiet small">To use your own, give them under Supply and point, Gate drive.</p>'
+      ? '<p class="quiet small">To use your own, <button type="button" class="link" data-edge-limit-go>' +
+        "set them in the gate drive</button>.</p>"
       : "";
   return `<details class="more" data-fold="${escape(id)}">${summary}${used}${lines}${own}</details>`;
 }
@@ -152,7 +172,8 @@ function candidateSummary(c: Candidate, k: number, alone: boolean): string {
     cell("still", "Standstill", c.stall_tj != null ? degrees(c.stall_tj) : "–");
   // A rank says how a part stands among others: with one part there is none to give.
   const rank = alone ? '<span class="rank is-alone" aria-hidden="true"></span>' : `<span class="rank">${k + 1}</span>`;
-  const said = verdict("", verdictShort(wordsOf(c)));
+  // Each part's word is said once its own answer is final: a word that could still change is not given.
+  const said = verdictFinal(c) ? verdict("", verdictShort(wordsOf(c))) : `<span class="verdict waiting-word">…</span>`;
   return `<summary data-focus="${escape(c.id)}">${rank}${name}${cells}${said}</summary>`;
 }
 
@@ -187,15 +208,36 @@ function candidateRow(c: Candidate, k: number, all: Candidate[]): string {
   return `<details class="candidate ${level}"${open}>${candidateSummary(c, k, false)}\n${body}</details>`;
 }
 
-/** The first answer's figures come in once, after the headline; never again on a redraw. */
-let figuresShown = false;
-
 /** The third figure: how far the design is from its limit, as the load the part carries
  *  against the usual one, limited by what it names; where no such load is asked for (the
  *  user's own, a mission), the efficiency. */
 function marginCell(c: Candidate): { html: string; efficiency: boolean } {
   const html = marginOf(c);
-  return { html, efficiency: html.includes(">Efficiency<") };
+  const efficiency = html.includes(">Efficiency<");
+  // The load margin found opens the limits it was found against; one still being found does not.
+  const found = !efficiency && !html.includes('aria-busy="true"');
+  return { html: found ? opening(html, "margin") : html, efficiency };
+}
+
+/** A limit's words without what they add in brackets or after a comma. */
+const inShort = (words: string): string =>
+  words
+    .replace(/\s*\([^)]*\)/g, "")
+    .split(",")[0]
+    .trim();
+
+/** The load margin while it is found: a spinner, how many loads were tried so far, and the time it
+ *  has taken. The search runs once the verdict is in, many motions one after another. */
+function marginFinding(tried: number, at: number): string {
+  const said = tried ? `${tried} ${tried === 1 ? "load" : "loads"} tried` : "finding the load it carries";
+  const head = tip("Load margin", "How many times the usual load this part carries.");
+  return (
+    `<div class="readout working" aria-busy="true"><dt>${head}</dt><dd><span class="figure words">` +
+    `<span class="spinner" aria-hidden="true"></span></span>` +
+    `<span class="note">${said} <span class="quiet" aria-hidden="true">${since(at)}</span></span>` +
+    // The press to its limits keeps its room while the margin is found: nothing under it moves when it comes.
+    `<span class="figure-open is-held" aria-hidden="true">${FIGURE_OPENS.margin[1]}</span></dd></div>`
+  );
 }
 
 function marginOf(c: Candidate): string {
@@ -204,23 +246,19 @@ function marginOf(c: Candidate): string {
   const now = own ? null : proposalNow();
   if (now) {
     const p = now.answer instanceof Refused ? null : now.answer;
-    if (!now.answer)
-      return readout(
-        "Load margin",
-        "…",
-        "finding the load it carries",
-        "working",
-        "How many times the usual load this part carries.",
-      );
+    if (!now.answer) return marginFinding(now.probes.length, now.at);
     // Undecided on its data, the design has no load found for it: that is not a load that fails.
     if (now.answer instanceof Refused && /^no load can be proposed/i.test(now.answer.reason))
       return readout("Load margin", "not decided", "the data leaves this design undecided", "caution");
     if (!p) return readout("Load margin", "under 1×", "no load of this kind passes", "fail");
+    // The line under the figure names the limit in a few words and stays on two lines, as the
+    // other two do: what is in brackets, and whose motor it is, are said in full on the name.
     // Against a motor the page sized to the part, the margin is partly the page's own choice: said so.
-    const whose = motorSet(state) ? "" : ", on an assumed motor";
+    const whose = motorSet(state) ? "" : " The motor is an assumed one, sized to the part.";
     const limit =
-      (p.open || p.binding.limit === "none" ? "nothing limits it within 16×" : `limit: ${p.binding.words}`) + whose;
-    const why = `This part carries up to ${ratio(p.scale)}× the usual ${p.label.toLowerCase()} load: ${limitedBy(p)}.`;
+      p.open || p.binding.limit === "none" ? "nothing limits it within 16×" : `limit: ${inShort(p.binding.words)}`;
+    const usual = `the usual ${p.label.toLowerCase()} load`;
+    const why = `This part carries up to ${ratio(p.scale)}× ${usual}: ${limitedBy(p)}.${whose}`;
     const delta = deltaTag("load", p.scale);
     return readout("Load margin", `${ratio(p.scale)}×`, limit, p.scale < 1.2 ? "caution" : "", why, delta);
   }
@@ -236,38 +274,59 @@ function marginOf(c: Candidate): string {
 
 /** A part's three figures: what it loses, the hottest its junction gets in any case against
  *  its rating (with where), and how far the design is from its limit. The line that explains
- *  each is on its name; each figure is on the screen once. */
-function keyFigures(c: Candidate): string {
+ *  each is on its name; each figure is on the screen once: the one the verdict rests on heads
+ *  the answer (heroFigure), and the two others say why, a press under it. */
+function figureCells(c: Candidate): { loss: string; tj: string; third: { html: string; efficiency: boolean } } | null {
   const r = c.result;
   const w = worstJunction(c);
-  if (!r || !w) return "";
-  const enters = figuresShown || verdictOf(c).motion === "pending" ? "" : " enters";
-  figuresShown ||= !enters;
+  if (!r || !w) return null;
   const left = Math.round(w.rating) - Math.round(w.value);
   const tone = w.value > w.rating ? "fail" : left < 25 ? "caution" : "";
   const third = marginCell(c);
   const efficiency =
     c.efficiency != null && !third.efficiency ? ` Efficiency ${percent(c.efficiency)}, motor windings included.` : "";
-  const cells =
-    readout(
-      "Loss",
-      watts(r.loss),
-      `${watts(r.conduction)} conducting, ${watts(r.switching)} switching`,
-      "",
-      `The power stage's loss at the design point, every switch.${efficiency}`,
-      deltaTag("loss", r.loss),
-    ) +
-    readout(
-      "Tj max",
-      degrees(w.value),
-      `${left >= 0 ? `${left} K under` : `${-left} K over`} ${degrees(w.rating)} · ${w.where}` +
-        (w.settled ? "" : " · motion …"),
-      tone,
-      casesSaid(w),
-      w.settled ? deltaTag("tjmax", w.value) : "",
-    ) +
-    third.html;
-  return `<dl class="key-figures${enters}">${cells}</dl>`;
+  const loss = readout(
+    "Loss",
+    watts(r.loss),
+    `${watts(r.conduction)} conducting, ${watts(r.switching)} switching`,
+    "",
+    `The power stage's loss at the design point, every switch.${efficiency}`,
+    deltaTag("loss", r.loss),
+  );
+  const tj = readout(
+    "Tj max",
+    degrees(w.value),
+    // While the motion is followed the hottest place is not known yet: the line says so in
+    // its place, and stays on the two lines it has once it is.
+    `${left >= 0 ? `${left} K under` : `${-left} K over`} ${degrees(w.rating)} · ${w.settled ? w.where : "motion …"}`,
+    tone,
+    casesSaid(w),
+    w.settled ? deltaTag("tjmax", w.value) : "",
+  );
+  return { loss: opening(loss, "loss"), tj: w.settled ? opening(tj, "tj") : tj, third };
+}
+
+/** The figure the verdict rests on: how far the design is from its limit, the load margin;
+ *  where no such load is asked for (the user's own, a mission), the hottest junction against
+ *  its rating. A part among several has its figures in the table. */
+function heroIsMargin(c: Candidate): boolean {
+  return !figureCells(c)?.third.efficiency;
+}
+
+export function heroFigure(c: Candidate | null): string {
+  if (!c || comparing()) return "";
+  const cells = figureCells(c);
+  if (!cells) return "";
+  const hero = heroIsMargin(c) ? cells.third.html : cells.tj;
+  return `<dl class="key-figures hero-figure">${hero}</dl>`;
+}
+
+function keyFigures(c: Candidate): string {
+  const cells = figureCells(c);
+  if (!cells) return "";
+  const enters = landing("figures"); // they come in when they first take the skeleton's place
+  const rest = heroIsMargin(c) ? cells.loss + cells.tj : cells.loss + cells.third.html;
+  return `<dl class="key-figures${enters}">${rest}</dl>`;
 }
 
 /** What following the motion added to the verdict at the design point: the reason it is
@@ -284,7 +343,11 @@ function motionLine(c: Candidate): string {
   if (v.motion === "pending") return acts ? `<p class="quiet small motion-note">Following the motion…</p>` : "";
   // What the headline counts is listed here: the motion's own cautions, each in a line.
   const asked = motionCautions(c)
-    .map((x) => `<p class="fix"><b>Over the motion.</b> ${escape(sentence(x.message))}. ${see}</p>`)
+    .map(
+      (x, k) =>
+        `<p class="fix"${k ? "" : ` data-finding="motion-${escape(c.id)}" tabindex="-1"`}><b>Over the motion.</b> ` +
+        `${escape(sentence(x.message))}. ${see}</p>`,
+    )
     .join("");
   if (!v.why && v.motion === "followed")
     return asked || (acts ? `<p class="quiet small motion-note">Holds over the whole motion.</p>` : "");
@@ -316,7 +379,7 @@ const said = (lines: string[]): string => lines.map((l) => `<p>${escape(l)}</p>`
 
 export function proposalTab(): string {
   if (!app.state.devices.length) {
-    const said = "No device is chosen. Go back to step 1 and tick the part you want to test.";
+    const said = "No device is chosen. Go back to Parts and tick the part you want to test.";
     return `<p class="empty">${icon("cpu")}${said}</p>`;
   }
   const proposal = res.proposal;
@@ -340,5 +403,8 @@ export function proposalTab(): string {
   const load = single && !own ? "" : resultsLoadLine(cycle);
   const head = single ? "" : CAND_HEAD;
   const loadBlock = load ? `<div class="results-load">${load}</div>` : "";
-  return `${lead}${recommendBlock()}${loadBlock}${head}${rows}${still}${frontEndLine()}${adviceBlock()}${labLead()}`;
+  // The path is the link's, the same under every part: said once, above them.
+  const path = single ? "" : pathAboveParts(proposal.candidates.find((x) => x.id === underTest()));
+  const after = `${still}${frontEndLine()}${answerFolds.frontEnd()}${adviceBlock()}`;
+  return `${lead}${recommendBlock()}${loadBlock}${path}${head}${rows}${after}`;
 }

@@ -133,7 +133,11 @@ interface Props {
 
 /** What a block's press says of itself: what it is, how it is drawn, and what pressing does. */
 function headLabel(node: LNode, selected: boolean, changed: boolean): string {
-  const what = node.role === "block" ? node.title : `${node.title}: ${ROLE_WORDS[node.role]}`;
+  // The short name drawn under the symbol leads, so the name said is the one seen (and spoken to
+  // a voice control); the block's full name follows where it says more.
+  const shown = node.symbol.caption.replace(/\s+/g, " ");
+  const full = node.role === "block" ? node.title : `${node.title}: ${ROLE_WORDS[node.role]}`;
+  const what = shown && shown !== node.title ? `${shown}, ${full}` : full;
   const drawn = `Drawn as ${symbolWords(node.symbol)}.`;
   const edited = changed ? " Its figures have been changed." : "";
   return `${what}. ${drawn}${edited} ${selected ? "Its inspector is open." : "Opens its inspector."}`;

@@ -151,9 +151,15 @@ def _least_current_id(motor: Motor, torque: float, floor: float, held: float | N
 WEAKENING_HEADROOM = 0.95
 
 
-def _weakened_id(motor: Motor, w: float, rpm: float, torque: float, v_max: float, floor: float, i_d: float) -> float:
+def _electrical_speed(motor: Motor, rpm: float) -> float:
+    """rad/s, electrical, at a shaft speed."""
+    return motor.pole_pairs * 2 * np.pi * rpm / 60
+
+
+def _weakened_id(motor: Motor, rpm: float, torque: float, v_max: float, floor: float, i_d: float) -> float:
     """The d-axis current that brings the voltage down to what the supply gives, along the
     line of constant torque."""
+    w = _electrical_speed(motor, rpm)
 
     def excess(x: float) -> float:
         return float(np.hypot(*_voltages(motor, w, x, _iq_for(motor, torque, x))) - v_max)
@@ -177,7 +183,7 @@ def _weakened_id(motor: Motor, w: float, rpm: float, torque: float, v_max: float
 
 def _state(motor: Motor, rpm: float, torque: float, v_max: float, held: float | None = None) -> DriveState:
     """The point for inductances taken as they stand."""
-    w = motor.pole_pairs * 2 * np.pi * rpm / 60
+    w = _electrical_speed(motor, rpm)
     # Most negative id that keeps flux positive: beyond it the magnet is fully opposed.
     floor = -0.999 * motor.flux_linkage / motor.ld
     i_d = _least_current_id(motor, torque, floor, held)
@@ -193,7 +199,7 @@ def _state(motor: Motor, rpm: float, torque: float, v_max: float, held: float | 
         )
     if np.hypot(v_d, v_q) > v_max:
         weakening = True
-        i_d = _weakened_id(motor, w, rpm, torque, v_max, floor, i_d)
+        i_d = _weakened_id(motor, rpm, torque, v_max, floor, i_d)
         i_q = _iq_for(motor, torque, i_d)
         v_d, v_q = _voltages(motor, w, i_d, i_q)
 

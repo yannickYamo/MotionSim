@@ -48,7 +48,7 @@ def legs_of(roles: list[Role]) -> list[tuple[np.ndarray, np.ndarray]] | None:
     return [(np.roll(duty, k * n // 3), np.roll(current, k * n // 3)) for k in range(3)]
 
 
-def _sequence(legs: list[tuple[np.ndarray, np.ndarray]]):
+def _sequence(legs: list[tuple[np.ndarray, np.ndarray]]) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """On-times and currents with the legs put in switching order at every instant: the
     longest on-time first."""
     duty = np.stack([d for d, _ in legs])

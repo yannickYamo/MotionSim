@@ -228,7 +228,7 @@ function loadKinds(list: LoadPreset[]): string {
   // The application's own load comes first: it is the one the steps were filled in for.
   const ordered = [...list.filter((p) => p.id === chosen), ...list.filter((p) => p.id !== chosen)];
   return (
-    `<fieldset class="kinds loads compact"><legend>Kind of load</legend>` +
+    `<fieldset class="kinds loads compact"><legend>Which kind of load?</legend>` +
     `<div class="family">${ordered.map(kind).join("")}</div></fieldset>`
   );
 }

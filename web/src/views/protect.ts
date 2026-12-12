@@ -8,8 +8,12 @@ import { field } from "./html";
 
 type Conditions = State["conditions"];
 
-/** V, a battery's voltage at full charge by lithium-ion cells' share: 4.2 V a cell over 3.6. */
-export const charged = (v: number): number => Math.round(((v * 4.2) / 3.6) * 10) / 10;
+/** A cell's voltage at full charge and the one a pack is named by, for each chemistry. */
+const CELLS = { "li-ion": [4.2, 3.6], lfp: [3.65, 3.2] } as const;
+
+/** V, a battery's voltage at full charge by its cells' share: 4.2 V a cell over 3.6 for lithium-ion. */
+export const charged = (v: number, chemistry: keyof typeof CELLS = "li-ion"): number =>
+  Math.round(((v * CELLS[chemistry][0]) / CELLS[chemistry][1]) * 10) / 10;
 
 /** A yes or no of the drive, as a tick: path names the condition it sets. */
 function tick(path: string, label: string, on: boolean, help: string): string {
@@ -28,7 +32,7 @@ export const chargedField = (c: Conditions): string =>
     "Battery at full charge",
     c.v_charged,
     "V",
-    `Empty: ${num(charged(Number(c.v_dc) || 0), 3)} V, 4.2 V a cell over 3.6 V named. ` +
+    `Empty: ${num(charged(Number(c.v_dc) || 0, c.pack_chemistry), 3)} V, by the cells' own share. ` +
       "The voltage the switches stand is checked here; the loss at the supply above.",
   );
 

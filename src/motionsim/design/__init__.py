@@ -25,6 +25,7 @@ from motionsim.design.setup_file import (
     MOST,
     SETUP_HEAD,
     assumed_of,
+    bring_front_end,
     load_setup,
     normalise_setup,
     report_date,
@@ -57,6 +58,7 @@ __all__ = [
     "WORD",
     "Refusal",
     "bring_device",
+    "bring_front_end",
     "csv_text",
     "load_setup",
     "markdown",
@@ -81,7 +83,7 @@ __all__ = [
 log = logging.getLogger("motionsim")
 
 
-STEPS = ("fit", "verdict", "motion", "build", "drive")
+STEPS = ("fit", "verdict", "motion", "path", "build", "drive")
 
 
 def _in_a_design(fix: str) -> str:
@@ -177,7 +179,7 @@ def outcome_of(verdict: dict, follow=None) -> tuple[str, str, list[dict]]:
     return outcome, chosen, ran
 
 
-BRIEF = ("summary", "checks", "start", "life", "sink_name", "refused", "fix", "field", "level")
+BRIEF = ("summary", "checks", "start", "life", "sink_name", "refused", "fix", "field", "level", "drawn")
 
 
 def run_motion(setup: dict, workspace: Workspace, device: str, traces: bool = False) -> dict:
@@ -189,6 +191,7 @@ def run_motion(setup: dict, workspace: Workspace, device: str, traces: bool = Fa
         "profile": setup["profile"],
         "heatsink": setup.get("heatsink"),
         "c_link": setup.get("c_link"),
+        "precharge": setup.get("precharge"),
         "repeats": setup.get("repeats", 1),
         "start": setup.get("start"),
     }
@@ -206,6 +209,17 @@ def _after_motion(outcome: str, motion: dict) -> str:
     if "caution" in levels and outcome == "passes":
         return "passes with cautions"
     return outcome
+
+
+def run_path(setup: dict, workspace: Workspace, device: str, drawn: dict | None = None) -> dict:
+    """The power path from the source to the shaft, its link's parts judged."""
+    from motionsim.service.path import path
+
+    request = {
+        **_base(setup), "device": device, "c_link": setup.get("c_link"), "link": setup.get("link"),
+        "precharge": setup.get("precharge"), "drawn": drawn, "supplies": setup.get("supplies"),
+    }  # fmt: skip
+    return _step(lambda: path(request, workspace), "path")
 
 
 def run_build(setup: dict, workspace: Workspace, device: str) -> dict:
@@ -281,11 +295,22 @@ def run(
         except Exception as exc:
             if refusal_of(exc) is None:
                 raise
-    if "build" in steps:
-        out["build"] = run_build(setup, workspace, chosen)
-    if "drive" in steps:
-        out["drive"] = run_drive(setup, workspace, chosen)
+    out |= _sheets(setup, workspace, chosen, steps, out)
+    if isinstance(out.get("path"), dict) and "level" in out["path"]:
+        # The whole power path answers with the part: a link part that fails fails the design.
+        out["outcome"] = _after_motion(out["outcome"], {"level": out["path"]["level"]})
     return _refusals(out)
+
+
+def _sheets(setup: dict, workspace: Workspace, chosen: str, steps: tuple[str, ...], sheets_of: dict) -> dict:
+    """The steps that follow the part chosen: its power path, its build sheet, its drive."""
+    out: dict = {}
+    if "path" in steps:
+        motion = sheets_of.get("motion")
+        drawn = motion.get("drawn") if isinstance(motion, dict) else None
+        out["path"] = run_path(setup, workspace, chosen, drawn)
+    work = {"build": run_build, "drive": run_drive}
+    return out | {name: run_step(setup, workspace, chosen) for name, run_step in work.items() if name in steps}
 
 
 def _refusals(out: dict) -> dict:
@@ -306,7 +331,7 @@ def _refusals(out: dict) -> dict:
     return out
 
 
-STEP_NAMES = ("front_end", "fit", "stage", "verdict", "motion", "build", "drive")
+STEP_NAMES = ("front_end", "fit", "stage", "verdict", "motion", "build", "drive", "path")
 
 
 def _one_motor(motor: dict, index: int, device: str, setup: dict, workspace: Workspace) -> dict:

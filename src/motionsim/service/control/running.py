@@ -5,16 +5,16 @@ design without running it (the presets and the linear analysis)."""
 from __future__ import annotations
 
 import math
-from collections.abc import Generator
+from collections.abc import Callable, Generator
 from dataclasses import dataclass, replace
 from typing import Any
 
 import numpy as np
 
 from motionsim import guard
-from motionsim.control import linear, report, scenario, verdict
+from motionsim.control import linear, mcu, report, scenario, verdict
 from motionsim.control.blocks import BLOCKS, Context, describe
-from motionsim.control.kernel import FIDELITIES, MOST_STEPS, Inverter, Kernel, Trace, Unstable
+from motionsim.control.kernel import FIDELITIES, MOST_STEPS, Inverter, Kernel, Trace, Trial, Unstable
 from motionsim.control.losses import Cost, cost
 from motionsim.control.metrics import ripple
 from motionsim.control.plant import Coupling, Machine, Plant
@@ -387,6 +387,8 @@ class Ready:
     linear: dict | None = None
     motion: Motion | None = None  # the design's own motion, where the request gives one
     coupling: Coupling | None = None  # the shaft that twists, where the request gives one
+    # What steps the run: the engine's own blocks, or a controller of the user's (codegen/own_loop.py).
+    kernel: Callable[..., Kernel] = Kernel
 
     @property
     def instants(self) -> int:
@@ -463,6 +465,57 @@ def _late(params: dict, hz: float, zeta: float) -> float:
     return 0.5 * period if params.get("shape") == "zv" else period
 
 
+def _probed(scheme: Scheme) -> frozenset[str]:
+    """What a probe carries of the controller as the run goes: the first output of every block.
+    (A kind there is no block of is refused where the scheme is compiled.)"""
+    known = [b for b in scheme.blocks if b.kind in BLOCKS and BLOCKS[b.kind].outputs]
+    return frozenset(f"{b.name}.{BLOCKS[b.kind].outputs[0].name}" for b in known)
+
+
+def _averaged_slices_said(scheme: Scheme, inverter: Inverter) -> list[str]:
+    """What is said of a scheme updated several times a carrier period on the averaged stage."""
+    if not (scheme.timing["update"] == "multi" and inverter.fidelity == "averaged"):
+        return []
+    return [
+        "updated several times a carrier period, the averaged stage gives each slice the mean voltage the "
+        "carrier lets through in it, not the edges themselves: close to the switched stage at four updates a "
+        "period, and at eight it overshoots further than the switched stage does. Run it switched to see the "
+        "compare values reloaded mid-slope as they fall"
+    ]
+
+
+def _idle_seed_said(data: dict, seed: int, compiled: Compiled) -> list[str]:
+    """What is said of a seed given to a scheme with no noise for it to seed."""
+    if data.get("seed") in (None, "", 0) or any(b.p.get("noise") for b in compiled.blocks):
+        return []
+    return [
+        f"the seed {seed} has nothing to seed: no block of this scheme has noise on what it samples (the "
+        "`noise` of `current_sampling` is nought), and the run is the same under every seed"
+    ]
+
+
+def _switched_for(test: Trial, inverter: Inverter, taken: list[str]) -> Inverter:
+    """The stage a test is run on: switched, and said so, where the test opens a switch."""
+    if test.fault is None or test.fault[1] != "open_switch" or inverter.fidelity == "switched":
+        return inverter
+    taken.append("an open switch has edges for the diodes to take over at: the stage is run switched")
+    return replace(inverter, fidelity="switched")
+
+
+def _short_enough(kind: str, asked: dict, design: Design, scheme: Scheme, duration: float) -> None:
+    """A test longer than a test may last is refused. A start with no encoder whose open-loop
+    run-up outlasts a run is given longer (scenario.MOST_START)."""
+    long_start = kind == "start" and scenario.open_loop_time(scheme) > 0.0
+    most = scenario.most_start(design, scheme) if long_start else scenario.MOST_DURATION
+    most = max(most, scenario.MOST_DURATION)
+    if duration > most:
+        raise Refusal(
+            f"the test would last {written(duration, 3)} s, and {written(most, 3)} s is the most",
+            "shorten the test",
+            "scenario.duration" if "duration" in asked else "scenario.settle",
+        )
+
+
 def prepared(data: dict, workspace: Workspace) -> Ready:
     """The request read, the scheme compiled and the test planned: all that is refused by
     name is refused here, before a single instant is simulated."""
@@ -477,24 +530,11 @@ def prepared(data: dict, workspace: Workspace) -> Ready:
     taken = rest["taken"]
     scheme = _notched(data, scheme, taken)
     machine = _mismatch(data, design, taken)
-    # What a probe carries of the controller as the run goes: the first output of every block.
-    # (A kind there is no block of is refused where the scheme is compiled, below.)
-    known = [b for b in scheme.blocks if b.kind in BLOCKS and BLOCKS[b.kind].outputs]
-    first = frozenset(f"{b.name}.{BLOCKS[b.kind].outputs[0].name}" for b in known)
+    first = _probed(scheme)
     ctx = context(design, scheme, seed)
     compiled = compile_scheme(scheme, ctx)
-    if scheme.timing["update"] == "multi" and inverter.fidelity == "averaged":
-        taken.append(
-            "updated several times a carrier period, the averaged stage gives each slice the mean voltage the "
-            "carrier lets through in it, not the edges themselves: close to the switched stage at four updates a "
-            "period, and at eight it overshoots further than the switched stage does. Run it switched to see the "
-            "compare values reloaded mid-slope as they fall"
-        )
-    if data.get("seed") not in (None, "", 0) and not any(b.p.get("noise") for b in compiled.blocks):
-        taken.append(
-            f"the seed {seed} has nothing to seed: no block of this scheme has noise on what it samples (the "
-            "`noise` of `current_sampling` is nought), and the run is the same under every seed"
-        )
+    taken += _averaged_slices_said(scheme, inverter)
+    taken += _idle_seed_said(data, seed, compiled)
     shaft = scenario.Shaft(design.shaft_inertia, _load_torque(rest["load"], design, taken))
     coupling = coupling_of(data, shaft.inertia, taken)
     # The linear analysis is of the shaft simulated: a twisting one where the run has one.
@@ -509,21 +549,10 @@ def prepared(data: dict, workspace: Workspace) -> Ready:
     if kind == "motion" and motion is not None:
         stretch, said = window_of(motion, asked["span"], asked["pick"])
         taken += said
-    planned = scenario.plan(kind, asked, design, scheme, shaft, None, stretch)
+    planned = scenario.plan(scenario.Asked(kind, asked), design, scheme, shaft, None, stretch)
     test = planned.test
-    if test.fault is not None and test.fault[1] == "open_switch" and inverter.fidelity != "switched":
-        inverter = replace(inverter, fidelity="switched")
-        taken.append("an open switch has edges for the diodes to take over at: the stage is run switched")
-    # A start with no encoder whose open-loop run-up outlasts a run is given longer (scenario.MOST_START).
-    long_start = kind == "start" and scenario.open_loop_time(scheme) > 0.0
-    most = scenario.most_start(design, scheme) if long_start else scenario.MOST_DURATION
-    most = max(most, scenario.MOST_DURATION)
-    if test.duration > most:
-        raise Refusal(
-            f"the test would last {written(test.duration, 3)} s, and {written(most, 3)} s is the most",
-            "shorten the test",
-            "scenario.duration" if "duration" in asked else "scenario.settle",
-        )
+    inverter = _switched_for(test, inverter, taken)
+    _short_enough(kind, asked, design, scheme, test.duration)
     window = _window(data, test.duration)
     if window is not None:
         test.detail = window
@@ -546,6 +575,29 @@ def prepared(data: dict, workspace: Workspace) -> Ready:
     )
 
 
+def _traced(ready: Ready, plant: Plant) -> Generator[dict, None, Trace]:
+    """The run through the kernel, each stretch said as it finishes: what it leaves behind."""
+    kernel = ready.kernel(ready.compiled, ready.ctx, plant, ready.inverter, ready.planned.test)
+    try:
+        for share in kernel.steps():
+            yield {
+                "progress": share,
+                "t": plant.time,
+                "series": report.series(kernel.so_far(), 200, ("plant.", "cmd."), ready.first),
+            }
+    except Unstable as ran_away:
+        # A loop that runs away after its observer lost the rotor is not a matter of gains.
+        why = lost(ready.compiled, kernel.so_far())
+        if not why:
+            raise
+        raise Refusal(
+            f"{ran_away.reason}, after {why[0]['message']}",
+            "keep the test above that speed, or take a scheme with an encoder for it",
+            "scenario",
+        ) from None
+    return kernel.trace()
+
+
 def execute(data: dict, workspace: Workspace, ready: Ready | None = None) -> Generator[dict, None, Ran]:
     """A test run under a scheme, as far as the losses: each stretch said as it finishes. A
     run that would take longer than a run may is refused before it starts, by the sampling
@@ -556,32 +608,14 @@ def execute(data: dict, workspace: Workspace, ready: Ready | None = None) -> Gen
     ready = ready or prepared(data, workspace)
     design, rest, scheme, kind, asked = ready.design, ready.rest, ready.scheme, ready.kind, ready.asked
     ctx, compiled, inverter, planned = ready.ctx, ready.compiled, ready.inverter, ready.planned
-    stable, machine, first, test = ready.stable, ready.machine, ready.first, ready.planned.test
+    stable, machine = ready.stable, ready.machine
     # A start given longer than a run for its open-loop run-up (scenario.MOST_START) is held by
     # the sampling instants a run may have, not by the seconds the other tests are sized to.
     long_start = kind == "start" and scenario.open_loop_time(scheme) >= scenario.longest(design, scheme)
     if ready.instants <= MOST_STEPS and ready.seconds > RUN_BUDGET and not long_start:
         raise over(ready.seconds, RUN_BUDGET, ready.instants, "the run goes through")
     plant = Plant(machine, planned.shaft.inertia, planned.shaft.load, planned.held, inverter.r_on, ready.coupling)
-    kernel = Kernel(compiled, ctx, plant, inverter, test)
-    try:
-        for share in kernel.steps():
-            yield {
-                "progress": share,
-                "t": plant.time,
-                "series": report.series(kernel.so_far(), 200, ("plant.", "cmd."), first),
-            }
-    except Unstable as ran_away:
-        # A loop that runs away after its observer lost the rotor is not a matter of gains.
-        why = lost(compiled, kernel.so_far())
-        if not why:
-            raise
-        raise Refusal(
-            f"{ran_away.reason}, after {why[0]['message']}",
-            "keep the test above that speed, or take a scheme with an encoder for it",
-            "scenario",
-        ) from None
-    trace = kernel.trace()
+    trace = yield from _traced(ready, plant)
     device, op = rest["device"], rest["op"]
     found = cost(device, trace, op)
     _sound(found.result)
@@ -589,11 +623,12 @@ def execute(data: dict, workspace: Workspace, ready: Ready | None = None) -> Gen
     own = trace.time[:: 2 if scheme.timing["update"] == "double" else 1] if scheme.actuation.get("period") else None
     rippled = ripple(trace, design.pole_pairs, planned.window, own)
     pulsed, held = _pulsed(device, found.op, trace, planned, design, inverter.fidelity)
-    checks = _checks(guard.check(device, found.op, found.result, **held))
+    drive = guard.DriveCurrent(**{k: v for k, v in held.items() if k != "i_peak"})
+    checks = _checks(guard.check(device, found.op, found.result, held["i_peak"], drive=drive))
     if not stable["linear_stable"]:
         checks.append({"level": "caution", "topic": "stability", "message": stable["said"], "field": "scheme"})
     floor = _floor(ready, rest)
-    checks += tracking(kind, design, planned, trace, rippled, compiled, floor)
+    checks += tracking(kind, design, planned, trace, rippled) + lost(compiled, trace, floor)
     return Ran(
         design,
         rest,
@@ -622,14 +657,12 @@ def _floor(ready: Ready, rest: dict) -> dict | None:
     """The floor of the scheme's observer (control/floor.py) for this run and for a real stage,
     with where the design point, the open-loop start and the design's motion sit against it.
     None for a scheme that measures its angle."""
-    from motionsim.control.floor import observer_floor, stage_error, uncompensated
+    from motionsim.control.floor import StageLoss, observer_floor, stage_error, uncompensated
 
     design, inverter, op = ready.design, ready.inverter, rest["op"]
     stage = stage_error(
-        inverter.t_dead,
-        inverter.v_drop,
-        op.t_dead,
-        design.v_drop,
+        StageLoss(inverter.t_dead, inverter.v_drop),
+        StageLoss(op.t_dead, design.v_drop),
         design.f_sw,
         design.v_dc,
         uncompensated(ready.compiled),
@@ -879,13 +912,15 @@ def _start(ran: Ran) -> dict:
     return still | {"omega_m": float(test.initial.get("omega_m", 0.0))}
 
 
-def run_steps(data: dict, workspace: Workspace) -> Generator[dict, None, dict]:
-    """A test run under a scheme: each stretch said as it finishes, and the answer returned."""
+def run_steps(data: dict, workspace: Workspace, ready: Ready | None = None) -> Generator[dict, None, dict]:
+    """A test run under a scheme: each stretch said as it finishes, and the answer returned. A
+    run already made `ready` is taken as it is."""
     from motionsim.service.shapes import _result, level_of
 
     notes = shape("run", data)
     points = _count(data.get("points", 500), "points", low=10, high=MOST_POINTS, field="points")
-    ran = yield from execute(data, workspace)
+    controller = mcu.carried(data.get("controller"))  # refused here, before a run, where it cannot be one
+    ran = yield from execute(data, workspace, ready)
     ran.rest["taken"] += notes
     design, rest, trace, found, test = ran.design, ran.rest, ran.trace, ran.found, ran.planned.test
     device, op = rest["device"], rest["op"]
@@ -932,6 +967,8 @@ def run_steps(data: dict, workspace: Workspace) -> Generator[dict, None, dict]:
         "trip": _tripped(ran),
     }
     answer["quality"] = quality(ran, answer)
+    if controller is not None:  # the made-up controller is carried by no key: its verdict is today's
+        answer["quality"]["controller"] = controller
     link = linking.linked(ran, data, workspace)
     if link is not None:
         linking.with_link(answer, link.through, report.thinned(trace.time.size, points))

@@ -185,7 +185,7 @@ for (let walk = 0; walk < walks; walk++) {
   await page.waitForSelector(".read-result, #panel .refusal", { timeout: 300000 });
   if (!(await page.$(".read-result")))
     throw new Error(`the first part was refused: ${await page.textContent("#panel .refusal")}`);
-  for (const step of [1, 2, 3, 4]) {
+  for (const step of [1, 2, 7]) {
     await page.click(`#panel .actions [data-step="${step}"]`);
     await page.waitForFunction((n) => document.body.dataset.at === String(n), step);
   }

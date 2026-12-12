@@ -57,7 +57,9 @@ export function pwmLayout(p: SwitchingPeriod, periods: number, { top, box }: Pwm
   const yMax = Math.max(p.p_on, peakOn, peakOff, 1e-9) * 1.08;
   const sx = (t: number) => box.x + (t / periods) * box.w; // t in periods
   const sy = (v: number) => box.y + box.h - (v / yMax) * box.h;
-  const iy = (v: number) => top.y + top.h - (v / Math.max(p.current, 1e-9)) * (top.h - 6);
+  // The current's pulses stand at two thirds of their band, under its level said at the right,
+  // so they read as a wave over its baseline rather than as frames round an empty box.
+  const iy = (v: number) => top.y + top.h - (v / Math.max(p.current, 1e-9)) * (top.h * 0.66);
   return { on, peakOn, peakOff, yMax, sx, sy, iy };
 }
 
@@ -198,7 +200,8 @@ export function pwmSvg(
       spikeControl(box, "off", [off, at.off, at.on], shown === "off");
   return `<svg class="chart pwm" ${size} role="group" aria-label="${said}">
 ${head}
-<path class="grid zero" d="M${top.x} ${m.iy(0)}h${top.w}"/><path class="series current" d="${current}"/>
+<path class="grid zero current-zero" d="M${top.x} ${m.iy(0)}h${top.w}"/><path class="series current" d="${current}"/>
+<text class="tick level" x="${top.x + top.w}" y="${m.iy(p.current) - 6}" text-anchor="end">${sig(p.current)} A</text>
 <text class="axis" x="${box.x}" y="${box.y - 10}">power lost in the switch, W</text>
 ${rules}
 ${plotRect(box)}

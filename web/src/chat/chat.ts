@@ -147,7 +147,8 @@ function redraw(): void {
   if (forget) forget.hidden = chat.absent;
 }
 
-async function posted(method: "POST" | "DELETE", body?: unknown): Promise<Record<string, unknown>> {
+/** A request to the chat: a message, the conversation forgotten, or (Describe it) a draft asked. */
+export async function posted(method: "POST" | "DELETE", body?: unknown): Promise<Record<string, unknown>> {
   const build = built();
   const headers: Record<string, string> = { "Content-Type": "application/json", ...(build ? { [HEADER]: build } : {}) };
   const response = await fetch(CHAT_PATH, {

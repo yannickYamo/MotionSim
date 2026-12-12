@@ -80,6 +80,11 @@ export default defineConfig({
         find: /^\.\/presetsask$/,
         replacement: fileURLToPath(new URL("./tests/control.quiet.ts", import.meta.url)),
       },
+      // A page test is answered the power path at once (see tests/pathask.quiet.ts).
+      {
+        find: /^\.\/pathask$/,
+        replacement: fileURLToPath(new URL("./tests/pathask.quiet.ts", import.meta.url)),
+      },
       {
         find: /^\.\/resultsload$/,
         replacement: fileURLToPath(new URL("./tests/resultsload.eager.ts", import.meta.url)),

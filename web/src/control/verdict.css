@@ -48,7 +48,7 @@
   display: inline-flex;
   align-items: center;
   gap: var(--s1);
-  min-height: 32px;
+  min-height: 40px;
   color: var(--ink-2);
   white-space: nowrap;
 }
@@ -112,7 +112,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-height: 32px;
+  min-height: 40px;
   padding: 0 var(--s3) 0 var(--s2);
   border: 1px solid var(--edge);
   border-radius: var(--r-sm);
@@ -135,6 +135,12 @@
   .lab-chip:hover {
     border-color: var(--edge);
     background: var(--surface);
+  }
+}
+/* On a phone a chip is a 44 px press, the probes' chips along the chain as much as the verdict's. */
+@media (max-width: 700px) {
+  .lab-chip {
+    min-height: 44px;
   }
 }
 .lab-chip[aria-expanded="true"] {

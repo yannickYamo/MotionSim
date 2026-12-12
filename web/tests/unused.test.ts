@@ -24,9 +24,9 @@ beforeEach(() => {
   Object.assign(app.state, {
     devices: ["example-mosfet"],
     added: ["example-mosfet"],
-    reached: 4,
-    step: 4,
-    visited: [0, 1, 2, 3, 4],
+    reached: 7,
+    step: 7,
+    visited: [0, 2, 3, 4, 5, 6, 7],
   });
   Object.assign(res, { stage: answers.stage.stage, advice: null, proposal: answers.proposal, cycle: null });
   res.blocked = res.fault = res.waiting = null;
@@ -45,12 +45,12 @@ describe("an entry that was not used", () => {
     expect(banner.textContent).toContain("Speed: 1,500 was not used; 2000 rpm is in use.");
     const back = banner.querySelector<HTMLElement>("[data-box]")!;
     expect(back.dataset.box).toBe("conditions.rpm");
-    expect(back.dataset.step).toBe("2");
+    expect(back.dataset.step).toBe("5");
   });
   it("keeps its step from being ticked as done", () => {
-    app.state.step = 4;
+    app.state.step = 7;
     renderRail();
-    const supply = () => document.querySelector('#rail [data-step="2"]')!.closest("li")!;
+    const supply = () => document.querySelector('#rail [data-station="2"]')!.closest("li")!;
     expect(supply().className).toContain("done");
     setPath("conditions.v_dc", "48 V");
     renderRail();

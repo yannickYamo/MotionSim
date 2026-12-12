@@ -648,47 +648,69 @@ def foc_compensated(design: Design) -> Scheme:
     )
 
 
-def thermal_guard(design: Design) -> Scheme:
+def _thermal_supervisor(design: Design) -> BlockSpec:
+    """The supervisor of the junction temperatures, set under the device's rating (150 °C where
+    no device is known): it clamps first, then lowers the frequency, then folds the current back."""
     stage = design.stage
     limit = (stage.tj_max if stage is not None else 150.0) - 10.0
+    return BlockSpec(
+        "thermal",
+        "thermal_supervisor",
+        {
+            **CURRENTS,
+            "d_a": "modulator.d_a",
+            "d_b": "modulator.d_b",
+            "d_c": "modulator.d_c",
+            "f_sw": "frequency.f_sw",
+        },
+        {
+            "actuators": "all",
+            "limit": limit,
+            "t_clamp": limit - 45.0,
+            "t_frequency": limit - 30.0,
+            "t_derate": limit - 15.0,
+            "hysteresis": 15.0,
+            "f_step": 0.25,
+            "f_floor": 0.5,
+        },
+        {
+            "limit": "10 K under the device's rated junction temperature, for the estimate's own error"
+            if stage is not None
+            else "140 °C: no device is known",
+            "t_clamp": "45 K under the limit: the clamp costs only ripple and comes first (a clamp "
+            "above 140 °C with a 150 °C limit and back below 110 °C is reported for an induction drive)",
+            "t_frequency": "30 K under the limit",
+            "t_derate": "15 K under the limit: the current is given up last",
+            "f_step": "a quarter of the design's frequency a step, down to a half (8 to 6 to 4 kHz is "
+            "reported for a truck inverter)",
+        },
+    )
+
+
+def _supervised_frequency() -> BlockSpec:
+    """The switching frequency as the supervisor scales it: the design's, times its factor."""
+    return BlockSpec(
+        "frequency",
+        "variable_frequency",
+        {
+            "d_a": "modulator.d_a",
+            "d_b": "modulator.d_b",
+            "d_c": "modulator.d_c",
+            "v_dc": "plant.v_dc",
+            "scale": "thermal.f_scale",
+            "omega_e": "position.omega_e",
+        },
+        {"mode": "fixed"},
+        {"mode": "the design's frequency, times the supervisor's factor"},
+    )
+
+
+def thermal_guard(design: Design) -> Scheme:
     scheme = foc_torque(design)
     blocks = []
     for b in scheme.blocks:
         if b.name == "current_ref":
-            blocks.append(
-                BlockSpec(
-                    "thermal",
-                    "thermal_supervisor",
-                    {
-                        **CURRENTS,
-                        "d_a": "modulator.d_a",
-                        "d_b": "modulator.d_b",
-                        "d_c": "modulator.d_c",
-                        "f_sw": "frequency.f_sw",
-                    },
-                    {
-                        "actuators": "all",
-                        "limit": limit,
-                        "t_clamp": limit - 45.0,
-                        "t_frequency": limit - 30.0,
-                        "t_derate": limit - 15.0,
-                        "hysteresis": 15.0,
-                        "f_step": 0.25,
-                        "f_floor": 0.5,
-                    },
-                    {
-                        "limit": "10 K under the device's rated junction temperature, for the estimate's own error"
-                        if stage is not None
-                        else "140 °C: no device is known",
-                        "t_clamp": "45 K under the limit: the clamp costs only ripple and comes first (a clamp "
-                        "above 140 °C with a 150 °C limit and back below 110 °C is reported for an induction drive)",
-                        "t_frequency": "30 K under the limit",
-                        "t_derate": "15 K under the limit: the current is given up last",
-                        "f_step": "a quarter of the design's frequency a step, down to a half (8 to 6 to 4 kHz is "
-                        "reported for a truck inverter)",
-                    },
-                )
-            )
+            blocks.append(_thermal_supervisor(design))
             b = replace(b, inputs=b.inputs | {"derate": "thermal.i_scale"})
         if b.name == "modulator":
             b = replace(
@@ -699,22 +721,7 @@ def thermal_guard(design: Design) -> Scheme:
                 | {"advance": "the delay around the loop in sampling periods, as the angle is advanced"},
             )
         blocks.append(b)
-    blocks.append(
-        BlockSpec(
-            "frequency",
-            "variable_frequency",
-            {
-                "d_a": "modulator.d_a",
-                "d_b": "modulator.d_b",
-                "d_c": "modulator.d_c",
-                "v_dc": "plant.v_dc",
-                "scale": "thermal.f_scale",
-                "omega_e": "position.omega_e",
-            },
-            {"mode": "fixed"},
-            {"mode": "the design's frequency, times the supervisor's factor"},
-        )
-    )
+    blocks.append(_supervised_frequency())
     return _named(
         replace(scheme, blocks=blocks, actuation=FROM_FREQUENCY),
         "thermal_guard",

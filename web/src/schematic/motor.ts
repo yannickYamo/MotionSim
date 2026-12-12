@@ -191,13 +191,15 @@ const STATOR = `<circle class="stator" cx="${MOTOR_X}" cy="${MID}" r="${R_STATOR
 const MOTOR_MARK = `<text class="motor-mark" x="${MOTOR_X}" y="${MID + 9}" text-anchor="middle">M</text>`;
 
 export function motor(m: Rotor, rpm: number, legs: number[], known: boolean): string {
-  const taps = legs
+  // The motor's phase wires, from each leg's tap to the stator: the motor's own, lit with it.
+  const wires = legs
     .map((x, k) => {
       const y = tapY(k, legs.length);
       const end = MOTOR_X - Math.sqrt(R_STATOR * R_STATOR - (y - MID) ** 2);
       return `<path class="wire" d="M${x} ${y}H${end.toFixed(1)}"/>`;
     })
     .join("");
+  const taps = `<g class="phases">${wires}</g>`;
   // Until the user has said what the motor is, it is drawn as the plain symbol for one.
   if (!known) return `${taps}<g class="motor">${STATOR}${MOTOR_MARK}</g>`;
   const r = rotor(m);

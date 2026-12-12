@@ -2,18 +2,22 @@
 // touches the page; what has to be redrawn is asked of `draw`.
 
 import { api, Refused, Unreachable } from "./api";
+import { unitOn } from "./unit/journey";
 import { deep, newState } from "./engine/deep";
 import { proposeAgain } from "./engine/loads";
 import { feedbackFor, forgetProposal } from "./engine/proposed";
 import { stopFit } from "./engine/fit";
 import { suggestFor } from "./engine/suggest";
+import { linkAwaited } from "./actions/frontend";
 import { latest } from "./guard";
+import { got, Line } from "./requests";
 import { request, save } from "./state";
-import { app, chosenDevices, conditionsGiven, draw, invalidate, res, ui, underTest } from "./store";
+import { app, chosenDevices, draw, invalidate, pointJudged, res, rework, ui, underTest } from "./store";
 import { LOAD } from "./steps";
 import { plainRefusal } from "./wording";
 
-let pending: AbortController | null = null;
+/** The design point's requests: the one asked last is the one wanted. */
+const pending = new Line();
 let timer: ReturnType<typeof setTimeout> | undefined;
 // The slower results wait on a timer of their own: a change of the map's range must not
 // take the place of an answer that a design figure has just asked for.
@@ -21,6 +25,8 @@ let deepTimer: ReturnType<typeof setTimeout> | undefined;
 
 /** From this moment the figures on screen are not those of the inputs, and are marked so. */
 function markStale(): void {
+  // The unit's answer says its own wait on its own step: no drive's figures are waited for.
+  if (unitOn()) return;
   if (!res.stale) res.staleSince = Date.now();
   res.stale = true;
   draw.stale();
@@ -31,9 +37,22 @@ function markStale(): void {
 export function schedule(): void {
   ui.unsaved = !save(app.state);
   markStale();
+  // An answer on its way is for the inputs as they were: it is not drawn when it comes.
+  latest("compute");
+  pending.letGo();
   clearTimeout(timer);
   timer = setTimeout(() => void compute(), 240);
 }
+
+/** The design moved by something other than typing (an application's own figures put in when
+ *  its loads land): worked out again at once, with no wait for a next keystroke. */
+export function reworkNow(): void {
+  ui.unsaved = !save(app.state);
+  clearTimeout(timer);
+  void compute();
+}
+
+rework.now = reworkNow;
 
 /** The slower results again, a moment after the map's own range stops changing. */
 export function scheduleDeep(): void {
@@ -94,7 +113,7 @@ async function askPoint(signal: AbortSignal): Promise<PointAnswer> {
   const { state } = app;
   const req = request(state);
   const answer = await api.stage(req, signal);
-  if (!conditionsGiven()) return { ...answer, proposal: null };
+  if (!pointJudged()) return { ...answer, proposal: null };
   return { ...answer, proposal: await api.proposal({ ...req, devices: state.devices }, signal) };
 }
 
@@ -117,23 +136,36 @@ function keepPoint(answer: PointAnswer): void {
  * about to be changed. A failure leaves no earlier answer standing: what was on screen was
  * for other inputs.
  */
-export async function compute(): Promise<void> {
+/** Work the design out. The battery power unit has its own answer, asked on its own step: no
+ *  drive is worked out for it. */
+export const compute = (): Promise<void> => (unitOn() ? Promise.resolve(settled()) : computeDrive());
+
+/** Nothing of a drive is on its way: a drive's answer asked before the unit was taken is dropped. */
+function settled(): void {
+  pending.letGo();
+  if (!res.stale) return;
+  res.stale = false;
+  draw.stale();
+}
+
+async function computeDrive(): Promise<void> {
   const current = latest("compute");
   markStale();
-  pending?.abort();
-  const mine = (pending = new AbortController());
+  pending.letGo();
   await suggestFor();
   if (!current()) return;
+  // On the mains the bus is the front end's: nothing is asked at the one that stood before it.
+  if (linkAwaited(true)) return;
   res.fault = null;
   res.waiting = needed();
   try {
-    const answer = res.waiting ? null : await askPoint(mine.signal);
-    if (!current()) return;
+    const answer = res.waiting ? null : await pending.ask(askPoint);
+    if (!current() || !got(answer)) return;
     if (answer) keepPoint(answer);
     else dropAnswers();
     res.blocked = null;
   } catch (error) {
-    if (!current() || mine.signal.aborted) return;
+    if (!current()) return;
     // A refusal is an answer: what was worked out before goes. No answer at all says
     // nothing of the design, so the last figures stay, shown as from before.
     if (error instanceof Refused) dropAnswers();
@@ -193,8 +225,7 @@ function askAgain(): void {
 export function dropInFlight(): void {
   newState();
   forgetProposal();
-  pending?.abort();
-  pending = null;
+  pending.letGo();
   clearTimeout(timer);
   stopFit();
   for (const key of ["compute", "suggest", "presets", "fit", "review", "report", "print"]) latest(key);

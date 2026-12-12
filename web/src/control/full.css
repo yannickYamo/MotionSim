@@ -29,11 +29,17 @@
   width: 18px;
   height: 18px;
 }
-.chart-box .chart-full:hover,
 .chart-box .chart-full:focus-visible {
   color: var(--ink);
   border-color: var(--edge);
   background: var(--raised);
+}
+@media (hover: hover) and (pointer: fine) {
+  .chart-box .chart-full:hover {
+    color: var(--ink);
+    border-color: var(--edge);
+    background: var(--raised);
+  }
 }
 .chart-box .chart-full:focus-visible {
   outline: 2px solid var(--focus);
@@ -74,11 +80,17 @@
   width: 16px;
   height: 16px;
 }
-.scope-full:hover,
 .scope-full:focus-visible {
   color: var(--ink);
   border-color: var(--edge);
   background: var(--raised);
+}
+@media (hover: hover) and (pointer: fine) {
+  .scope-full:hover {
+    color: var(--ink);
+    border-color: var(--edge);
+    background: var(--raised);
+  }
 }
 .scope-full:focus-visible {
   outline: 2px solid var(--focus);
@@ -105,10 +117,15 @@
   width: 16px;
   height: 16px;
 }
-.lab-face-open:hover,
 .lab-face-open:focus-visible {
   color: var(--ink);
   border-color: var(--edge);
+}
+@media (hover: hover) and (pointer: fine) {
+  .lab-face-open:hover {
+    color: var(--ink);
+    border-color: var(--edge);
+  }
 }
 .lab-face-open:focus-visible {
   outline: 2px solid var(--focus);

@@ -13,6 +13,8 @@ export interface Around {
   curves: Point[][];
   uprights: number[];
   taken: Box[];
+  /** Every mark a figure could be read as belonging to: it stands nearer its own than any other. */
+  marks?: Point[];
 }
 
 /** A figure placed: its box, and the leader from its mark to the box. */
@@ -104,7 +106,10 @@ export function placeNote(at: Point, label: string, around: Around, off = 5): No
       const box = { x: at[0] + dx, y: at[1] + dy, w, h: TALL };
       const far = apart(at, box);
       if (far < OFF || far > REACH) continue;
-      const c = cost(box, around) + far;
+      // Read by its middle: a name centred over another mark reads as that mark's.
+      const mid = (m: Point) => Math.hypot(m[0] - box.x - box.w / 2, m[1] - box.y - box.h / 2);
+      const others = (around.marks ?? []).filter((m) => (m[0] !== at[0] || m[1] !== at[1]) && mid(m) < mid(at));
+      const c = cost(box, around) + far + others.length * 500;
       if (c < least) [best, least] = [box, c];
     }
   }

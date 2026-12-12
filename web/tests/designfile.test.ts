@@ -80,6 +80,15 @@ describe("a design file from the page", () => {
     state.supply = "battery";
     expect(designFile(state, new Set(["example"]), "example")).not.toContain("mains:");
   });
+  it("writes the application and what the product must do, and nothing where none was entered", () => {
+    const state = { ...initial(setup), devices: ["example"] };
+    expect(designFile(state, new Set(["example"]), "example")).not.toContain("requirements:");
+    state.application = "example";
+    state.requirements = { "washer.load_kg": 9, "washer.spin_rpm": 1400 };
+    const text = designFile(state, new Set(["example"]), "example");
+    expect(text).toContain('\napplication: "example"\n');
+    expect(text).toMatch(/\nrequirements:\n {2}washer\.load_kg: 9\n {2}washer\.spin_rpm: 1400(\n|$)/);
+  });
   it("names what of the drive is still assumed, and nothing once the drive is the user's", () => {
     const state = { ...initial(setup), devices: ["example"] };
     expect(designFile(state, new Set(["example"]), "example")).toMatch(/\nassumed:\n {2}- "motor"\n {2}- "load"\n/);

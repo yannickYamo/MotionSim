@@ -19,6 +19,9 @@ Common additions to the request, all optional:
     "shaft":       in place of `load`, at the motor's shaft:
                    {"inertia": kg·m², "constant": N·m, "viscous": N·m·s/rad, "quadratic": N·m·s²/rad²}
     "application": the application's id where the page knows it ("joint", "vehicle", "vacuum", ...)
+    "controller":  the controller the design runs on (control/mcu.py): {"family": id} of the library,
+                   or {"family": "own", "own": {core, clock_mhz, fpu, ...}}; left out, the made-up
+                   controller the control step is measured on. Read by the verdict's step alone
     "scheme":      a preset's id ("foc_servo", "foc_torque", "foc_high_speed", "mpc_torque", and the
                    ones by application and by method /api/control/presets lists after them:
                    "servo_joint", "servo_adrc", "torque_fw_feedback", "compressor_smooth", "servo_notch", "servo_shaped", "traction_dpwm", "discrete_high_speed", "discrete_torque", "sensorless_flux",
@@ -239,7 +242,7 @@ POST /api/control/run          needs motor, conditions, device; takes scheme and
     datasheet scaled past its data); eight at most. Every number is in `said` as
     written. The thresholds (phase margin 45 to 70°, gain margin 6 dB, the current loop's
     crossover between fs/40 and fs/8, the speed loop at least 5 times below it, 10% overshoot,
-    5% THD, 25 K below the junction's rating, 40 K of swing, ...) are cited in control/verdict.py.
+    5% THD, 25 K below the junction's rating, 40 K of swing, ...) are cited in the control/verdict modules, family by family.
 
 A check of topic "tracking" (a caution) says in words where the run did not do what was
 asked: a hold whose mean torque is more than 2 % off the torque asked, whose speed ends more
@@ -297,6 +300,23 @@ POST /api/control/export_c     needs motor, conditions, device; takes scheme and
     "curated"}, "status", "files": [{"path", "lines"}], "compiled": {"compiled": bool | null,
     "said", "compiler", "warnings", "errors", "size"}, "checks": [{"what", "ok", "said"}],
     "not_checked", "boundary", "rate", "replay", "bundle"}. Only this page may ask it.
+
+POST /api/control/own          needs motor, conditions, device, files; takes scheme and scenario as
+                               a run does
+    {"files": {name: text}}: the user's own control law in C (.c and .h), keeping the interface
+    of the C export_c gives for the scheme (motionsim_ctrl.h is added where it is left out). It
+    is compiled on this machine and run closed loop in a process of its own, in double
+    precision, against the same plant and test as the lab's own control, and judged alike
+    (service/control/own.py, control/codegen/own_loop.py)
+    -> {"scheme", "label", "test",
+        "ours" | "theirs": {"level", "verdict", "checks", "series", "timing"}
+                           ("theirs" is {"refused": {...}, "series"} where the loop ran away under it),
+        "first_difference": {"wire", "unit", "t", "ours", "theirs", "share", "scale"} | null,
+        "agree": the share of full scale past which a wire differs, "compared": [wire],
+        "said": str, "taken"}. The C that does not compile is refused with the compiler's first
+    error, field "files"; one that lacks a call of the interface, crashes, does not answer a
+    step within 2 s or reaches past its files and the C library's arithmetic headers is
+    refused in words. The engine in the browser refuses it: it needs the app on your machine.
 
 POST /api/control/explorations  needs motor, conditions (device optional)
     -> {"explorations": [{"id", "title", "question", "about",

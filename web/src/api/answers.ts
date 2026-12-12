@@ -69,6 +69,7 @@ const HOLDS: [RegExp, string[]][] = [
   [/^\/api\/map$/, ["rpm", "torque", "loss", "tj"]],
   [/^\/api\/recommend$/, ["items"]],
   [/^\/api\/loads$/, ["loads"]],
+  [/^\/api\/requirements$/, ["application", "requirements"]],
   [/^\/api\/suggest$/, ["motors"]],
   [/^\/api\/fit$/, ["level", "lines"]],
   [/^\/api\/capability$/, ["rpm", "edge", "design"]],

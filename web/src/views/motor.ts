@@ -7,6 +7,7 @@ import { icon } from "../icons";
 import { constantOf, fieldsOf, hasConstant, hasWiring, shownAs, shownText } from "../motorentry";
 import { MOTOR } from "../steps";
 import { app, res, underTest } from "../store";
+import { unusualFlag } from "./supplies";
 import { field, select, together } from "./html";
 import { nextButton } from "./rail";
 
@@ -76,7 +77,10 @@ function kindList(fits: Fits): string {
   const summary = `<summary>${icon("adjustments")}Other kinds of motor${note}</summary>`;
   const open = unusual(state.kind) ? " open" : "";
   const others = `<details class="more other-kinds"${open}>${summary}${kindGroups(rest, fits)}</details>`;
-  return kindGroups(usual, fits) + others;
+  // Taken anyway: accepted and judged, said once with the usual kind.
+  const best = usual.find(([k]) => fits?.[k]?.fit === "recommended") ?? usual[0];
+  const flag = open && best ? unusualFlag(fits?.[state.kind]?.why ?? "", best[1].label.toLowerCase()) : "";
+  return kindGroups(usual, fits) + others + flag;
 }
 
 /** One catalogue figure of the motor, in the datasheet's terms where the engine takes it otherwise. */
@@ -118,13 +122,13 @@ function entrySwitch(name: string, legend: string, now: string, options: [string
 function entrySwitches(kind: string): string {
   const e = app.state.motorEntry;
   const wiring = hasWiring(kind)
-    ? entrySwitch("wiring", "Resistance and inductance are given", e.wiring, [
+    ? entrySwitch("wiring", "How are resistance and inductance given?", e.wiring, [
         ["line", "line to line"],
         ["phase", "per phase"],
       ])
     : "";
   const constant = hasConstant(kind)
-    ? entrySwitch("constant", "The motor's constant is given as", constantOf(kind, e) ?? "", [
+    ? entrySwitch("constant", "Which motor constant is given?", constantOf(kind, e) ?? "", [
         ["kv", "speed constant Kv"],
         ["kt", "torque constant Kt"],
       ])
@@ -161,10 +165,11 @@ export function motorPanel(): string {
       ? ` The example is wound for your ${Math.round(device.v_max)} V device, ` +
         `on about ${Math.round(suggestion.data.v_supply)} V.`
       : "";
-  const lead = `<p class="lead">Pick the motor and put in its catalogue figures.${suits}</p>`;
+  // The choice first: the kind of motor, then its figures; what the example is wound for under it.
+  const wound = suits ? `<p class="small quiet motor-wound">${suits.trim()}</p>` : "";
   return (
-    `<h2 tabindex="-1">The motor it drives</h2>${lead}\n` +
-    `<fieldset class="kinds"><legend>Kind of motor</legend>${kindList(fits)}</fieldset>\n` +
+    `<h2 tabindex="-1">The motor it drives</h2>\n` +
+    `<fieldset class="kinds"><legend>Which kind of motor?</legend>${kindList(fits)}</fieldset>${wound}\n` +
     `${entrySwitches(state.kind)}<div class="fields">${motorFields(m, v)}</div>\n` +
     `<div id="motor-fit" aria-live="polite">${fitBlock()}</div>\n` +
     `${optionalFold(m, v)}${nextButton(MOTOR)}`

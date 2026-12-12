@@ -175,9 +175,11 @@ def _low_speed_hold(a: dict) -> None:
 def _observer_choice(a: dict) -> None:
     # At the design speed the back-EMF is large: each observer reads the angle to well under
     # a degree, and the drive loses what it loses with an encoder.
+    # The scheme a design is proposed samples once a period where its step asks it (D364): on the
+    # vacuum the back-EMF observer's then reads to 0.98 degree, and its loss is within 1.5 %.
     errors, loss = column(a, "sensing.angle_error_rms"), column(a, "losses.loss")
     assert errors[0] is None and all(e < 1.0 for e in errors[1:])
-    assert all(x == pytest.approx(loss[0], rel=0.01) for x in loss[1:])
+    assert all(x == pytest.approx(loss[0], rel=0.015) for x in loss[1:])
 
 
 def _observer_discretisation(a: dict) -> None:

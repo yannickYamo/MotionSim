@@ -11,6 +11,7 @@ import sys
 import tempfile
 from pathlib import Path
 
+from motionsim import workers
 from motionsim.app import available, keys
 from motionsim.app.home import HOME, devices, home, made
 from motionsim.errors import Refusal
@@ -215,7 +216,8 @@ def serve(
     a Refusal where MotionSim's folder cannot be written."""
     workspace = writable(Path(folder) if folder else None)
     keys.use_saved()  # a key saved from the page is read with, whichever server answers
-    if available():
-        _serve_asgi(host, port, workspace, open_browser, log_level)
-    else:
-        _serve_builtin(host, port, workspace, open_browser)
+    with workers.running():  # the processes a motion's instants are solved on (workers.py)
+        if available():
+            _serve_asgi(host, port, workspace, open_browser, log_level)
+        else:
+            _serve_builtin(host, port, workspace, open_browser)

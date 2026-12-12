@@ -5,9 +5,11 @@
 import { api, notRefused, Refused } from "../api";
 import type { FrontEndAnswer } from "../api";
 import { schedule } from "../engine";
+import { deep } from "../engine/deep";
+import { settlingFor } from "../engine/suggest";
 import { offTheLink, settle } from "../follow";
 import { request, save } from "../state";
-import { RESULTS, SUPPLY } from "../steps";
+import { DESIGN, RESULTS, SUPPLY } from "../steps";
 import { app, draw, res, ui, underTest } from "../store";
 
 /** A motion gives energy back where what it returns is more than this share of what it takes. */
@@ -16,10 +18,13 @@ const BRAKES_FROM = 0.02;
 /** What the front end is worked out from: the design, its mains, the part, and whether the
  *  motion brakes. The link's voltage is part of the question only where the user typed it,
  *  and the stage only where the user chose it. */
-function asked(): { key: string; body: unknown } | null {
+export function asked(): { key: string; body: Record<string, unknown> } | null {
   const { state } = app;
   const device = underTest();
   if (state.supply !== "mains" || !device) return null;
+  // A part just put under test: its drive may not be on the mains at all (the robot joint's 100 V
+  // part, after the washer). Asked once its suggestion has settled the supply and the point.
+  if (settlingFor() === device) return null;
   const c = state.conditions;
   const req = request(state);
   const s = notRefused(res.cycle)?.summary;
@@ -41,7 +46,7 @@ export function frontEndNow(): FrontEndAnswer | Refused | "asking" | null {
   if (res.frontEnd?.key === now.key) return res.frontEnd.answer;
   // The last answer stays in view while the next is worked out, so the card does not blink.
   const before = res.frontEnd?.answer;
-  res.frontEnd = { key: now.key, answer: before && before !== "asking" ? before : "asking" };
+  res.frontEnd = { key: now.key, answer: before && before !== "asking" ? before : "asking", asking: true };
   const key = now.key;
   pending = key;
   void api.frontEnd(now.body).then(
@@ -54,22 +59,56 @@ export function frontEndNow(): FrontEndAnswer | Refused | "asking" | null {
 /** The question last sent: an answer to an earlier one is dropped. */
 let pending = "";
 
+/** The drive's figures were held back for the link: asked again once the front end has answered. */
+const held = { back: false };
+
+/** On the mains, the link's voltage is the front end's answer (unless the user typed their own):
+ *  until it has come for the inputs as they stand, the drive's figures and its path are not asked
+ *  at the bus that stood before (the 48 V default sent once on picking the washer was refused).
+ *  `hold`: the asker that waits is asked again when the answer lands. */
+export function linkAwaited(hold = false): boolean {
+  const { state } = app;
+  if (state.supply !== "mains" || state.conditions.link_own) return false;
+  const waits = settlingFor() === underTest() || frontEndNow() === "asking" || !!res.frontEnd?.asking;
+  if (waits && hold) held.back = true;
+  return waits;
+}
+
+/** The part's suggestion has settled the drive: what was held back for the link is asked, now or
+ *  when the front end it waits for answers (landed). */
+export function releaseHeld(): void {
+  if (!held.back || linkAwaited()) return;
+  held.back = false;
+  schedule();
+}
+
 function landed(key: string, answer: FrontEndAnswer | Refused): void {
   if (pending !== key) return;
   res.frontEnd = { key, answer };
   const { state } = app;
+  let moved = false;
   if (!(answer instanceof Refused) && state.supply === "mains") {
     const c = state.conditions;
-    const held = Math.round(answer.v_dc);
-    const moved = c.fe_used !== answer.chosen || (!c.link_own && c.v_dc !== held);
+    const link = Math.round(answer.v_dc);
+    moved = c.fe_used !== answer.chosen || (!c.link_own && c.v_dc !== link);
     c.fe_used = answer.chosen;
-    if (!c.link_own) hold(held);
+    if (!c.link_own) hold(link);
     if (moved) {
       ui.unsaved = !save(state);
       schedule();
     }
   }
-  if (state.step === SUPPLY) draw.panel(true);
+  // What waited for the link is asked now, whatever the answer (a refusal included).
+  if (held.back && !moved) {
+    held.back = false;
+    schedule();
+    moved = true;
+  }
+  held.back = false;
+  // The slower results waited for this answer (deep): where it moved the design they are
+  // asked for once the design is worked out again, and where it did not, now.
+  if (!moved) void deep();
+  if (state.step === SUPPLY || state.step === DESIGN) draw.panel(true);
   if (state.step === RESULTS) draw.outputs();
 }
 
@@ -109,6 +148,8 @@ export function leaveTheMains(): void {
   const suggest = found && found.id === underTest() ? found.data : null;
   state.supply = suggest?.application?.supply ?? "one-way";
   state.supplyOwn = false;
+  // Off the mains, no front end: the part chosen for one is let go.
+  state.conditions.fe_device = "";
   offTheLink(state);
   settle(state, setup, suggest);
   after('input[name="supply-kind"]:checked');

@@ -42,19 +42,26 @@ const words = (html: string) => {
 };
 
 describe("the first visit", () => {
-  it("asks for the application: each a tile, another way in for one not listed, and nothing else", () => {
+  // The board's way in is shown on this machine's engine.
+  it("asks how to start: the ways in, the application's tiles under them, and nothing else", () => {
     ui.firstRun = true;
     expect(firstRunShown()).toBe(true);
     const d = document.createElement("div");
     d.innerHTML = firstRunPanel();
     // The applications are tiles in view; nothing is chosen from a list.
     const tiles = [...d.querySelectorAll(".app-tiles [data-first-app]")];
-    expect(tiles).toHaveLength(app.setup.devices.filter((x) => x.example).length);
+    // One tile for each drive's application, one for the battery power unit and three for the solar products.
+    expect(tiles).toHaveLength(app.setup.devices.filter((x) => x.example).length + 4);
     expect(d.querySelector("[role=combobox]")).toBeNull();
-    expect(d.querySelectorAll(".app-tiles .app-tile.is-other[data-first-own]")).toHaveLength(1);
+    expect([...d.querySelectorAll<HTMLElement>(".ways-in [data-way]")].map((w) => w.dataset.way)).toEqual([
+      "app",
+      "part",
+      "describe",
+      "board",
+    ]);
     expect(d.querySelector("[data-first-leave]")).toBeNull();
-    // Outside the tiles the screen says one thing: what to choose.
-    d.querySelectorAll(".app-tile").forEach((t) => t.remove());
+    // Outside the tiles and the ways in the screen says one thing: how to start.
+    d.querySelectorAll(".app-tile, .ways-in").forEach((t) => t.remove());
     expect(words(d.innerHTML)).toBeLessThanOrEqual(5);
   });
   it("gives your part as a drop, a paste box and a short table, within a decision screen's budget", () => {
@@ -141,17 +148,20 @@ describe("the panel's order on results", () => {
       added: ["example"],
       lead: "example",
       focus: "example",
-      reached: 4,
+      reached: 7,
     });
     const proposal = structuredClone(answers.proposal) as { candidates: { id: string }[] };
     proposal.candidates = proposal.candidates.filter((c) => c.id === "example");
     Object.assign(res, { stage: answers.stage.stage, advice: answers.stage.advice, proposal, cycle: answers.cycle });
     res.blocked = res.fault = res.waiting = null;
     res.stale = false;
-    Object.assign(app.state, { step: 4, tab: "proposal" });
+    Object.assign(app.state, { step: 7, tab: "proposal" });
     renderPanel();
     const line = document.querySelector("#panel h2 + .verdict-head > .verdict-line");
     expect(line).not.toBeNull();
-    expect(line!.parentElement!.nextElementSibling!.classList.contains("tabs")).toBe(true);
+    // The box ends the verdict's part; what it opens leads the next.
+    const depth = line!.parentElement!.parentElement!.nextElementSibling!.firstElementChild!;
+    expect(depth.id).toBe("answer-depth");
+    expect(depth.querySelector(".tabs + #tab-body #what-if, .tabs + #tab-body")).not.toBeNull();
   });
 });

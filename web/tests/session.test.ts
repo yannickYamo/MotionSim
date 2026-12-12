@@ -227,7 +227,7 @@ describe("the user's view, which is this tab's alone", () => {
   const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
   it("is never written to the session", async () => {
-    app.state.step = 3;
+    app.state.step = 6;
     app.state.tab = "losses";
     await startShared();
     await settled();
@@ -236,13 +236,13 @@ describe("the user's view, which is this tab's alone", () => {
   });
 
   it("stays where it is when the session it takes up at start was left at another step", async () => {
-    app.state.step = 2;
+    app.state.step = 5;
     app.state.tab = "motion";
-    server.doc.design = theirs({ step: 4, reached: 4, tab: "limits", metric: "tj" });
+    server.doc.design = theirs({ step: 7, reached: 7, tab: "limits", metric: "tj" });
     server.version = 3;
     await startShared();
     await settled();
-    expect([app.state.step, app.state.tab, app.state.metric]).toEqual([2, "motion", "loss"]);
+    expect([app.state.step, app.state.tab, app.state.metric]).toEqual([5, "motion", "loss"]);
   });
 
   it("stays where it is when an update comes at a different step, and the design still changes", async () => {
@@ -250,17 +250,17 @@ describe("the user's view, which is this tab's alone", () => {
     server.version = 1;
     await startShared();
     await settled();
-    app.state.step = 3;
+    app.state.step = 6;
     app.state.tab = "losses";
     // Another tab (or the agent) is on the first step, on another results tab, and sets a figure.
-    const other = theirs({ step: 0, reached: 0, tab: "limits", metric: "efficiency" });
+    const other = theirs({ step: 3, reached: 3, tab: "limits", metric: "efficiency" });
     other.conditions.v_dc = 60;
     server.doc.design = other;
     server.version = 2;
     Socket.open[0].say({ type: "session", version: 2, source: "page", client: "another-tab", change: null });
     await settled();
     expect(app.state.conditions.v_dc).toBe(60);
-    expect([app.state.step, app.state.tab, app.state.metric]).toEqual([3, "losses", "loss"]);
+    expect([app.state.step, app.state.tab, app.state.metric]).toEqual([6, "losses", "loss"]);
   });
 
   it("takes up the agent's lab without writing it straight back", async () => {

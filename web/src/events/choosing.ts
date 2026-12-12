@@ -1,5 +1,6 @@
 // A choice from a list, a tick or a file: what follows from it depends on what was chosen.
 
+import { setUnitField } from "../unit/journey";
 import { pickTypedKind } from "../actions/figures";
 import { addPart } from "../actions/parts";
 import { addMission } from "../actions";
@@ -21,6 +22,10 @@ import { sweepKeyChosen } from "./columns";
 import { shutMenu } from "./menus";
 import { takeLayout } from "../eventask";
 import { chooseOnBoard } from "../board/reading";
+import { droppedIn, importFile } from "../actions/blockacts";
+import { takeBoard } from "../actions/boardfirst";
+import { isBoardFile } from "../board/kind";
+import type { BlockId } from "../views/blocks";
 
 /** A kind of load picked from the list: it is sized to the motor, and is the load of step 4. */
 function pickLoad(el: HTMLInputElement): void {
@@ -154,8 +159,9 @@ function tickToCompare(el: HTMLInputElement): void {
 function pickedSupply(bind: string): void {
   const stage = bind === "conditions.front_end";
   if (bind !== "supply" && bind !== "conditions.mains_phases" && !stage) return;
-  // Three phases have their own stages: one picked for one phase is let go.
-  if (!stage) app.state.conditions.front_end = "";
+  // Three phases have their own stages: one picked for one phase is let go, and the part chosen
+  // for it with it (the front end runs on the inverter's part again).
+  if (!stage) Object.assign(app.state.conditions, { front_end: "", fe_device: "" });
   if (bind === "conditions.mains_phases") usualMains(app.state);
   draw.panel(true);
   at(`[data-bind="${bind}"]${stage ? ":checked" : ""}`)?.focus();
@@ -206,15 +212,44 @@ function pickOption(el: HTMLInputElement): void {
   schedule();
 }
 
+/** A pick from one of the step's lists: true where it was one. */
+function picked(el: HTMLInputElement): boolean {
+  if (el.matches("[data-load]")) pickLoad(el);
+  else if (el.matches("[data-kind]")) pickKind(el);
+  else if (el.matches("[data-typed-kind]")) pickTypedKind(el);
+  else if (el.matches("[data-entry]")) pickEntry(el);
+  else if (el.matches("[data-device]")) (el.closest("#device-dialog") ? tickToCompare : tickDevice)(el);
+  else return false;
+  return true;
+}
+
+/** A file chosen in a block's door: a motor's or supplies' file read here (true: taken), else the
+ *  block held as ours, said imported once the page's own reader has moved it. */
+function inDoor(el: HTMLInputElement, file: File | undefined): boolean {
+  // A board file, in any block's door: the block takes its own part from it.
+  const door = el.closest<HTMLElement>("[data-act-of]")?.dataset.actOf as BlockId | undefined;
+  if (file && door && el.closest(".block-drop") && isBoardFile(file.name)) {
+    el.value = "";
+    takeBoard(file, door);
+    return true;
+  }
+  if (el.dataset.blockImport !== undefined && file) {
+    void importFile(el, file);
+    return true;
+  }
+  if (file && el.closest(".block-drop")) droppedIn(el, file);
+  return false;
+}
+
 export function onChange(e: Event): void {
   const el = e.target as HTMLInputElement;
   const data = el.dataset;
   const file = el.files?.[0];
-  if (el.matches("[data-load]")) return pickLoad(el);
-  if (el.matches("[data-kind]")) return pickKind(el);
-  if (el.matches("[data-typed-kind]")) return pickTypedKind(el);
-  if (el.matches("[data-entry]")) return pickEntry(el);
-  if (el.matches("[data-device]")) return el.closest("#device-dialog") ? tickToCompare(el) : tickDevice(el);
+  if (inDoor(el, file) || picked(el)) return;
+  if (data.boardFirst !== undefined && file) {
+    el.value = "";
+    return takeBoard(file);
+  }
   if ((el.id === "part-file" || data.partFile !== undefined) && file) return void addPart(file);
   if (data.missionFile !== undefined && file) return void addMission(file);
   if (data.eventLayout !== undefined && file) {
@@ -237,6 +272,7 @@ function pickTick(el: HTMLInputElement): void {
 /** A change to what is compared, a setup file chosen, or a choice in a list. */
 function changedOther(el: HTMLInputElement, file: File | undefined): void {
   const data = el.dataset;
+  if (data.unitChoice) return setUnitField(el);
   if (el.matches("[data-edge-limit]")) return pickEdgeLimit(el);
   if (data.tick !== undefined) return pickTick(el);
   if (data.boardChoose !== undefined) return chooseOnBoard(el);

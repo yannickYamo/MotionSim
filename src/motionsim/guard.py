@@ -58,6 +58,28 @@ NARROWS = {
 OVERSHOOT = 0.15
 
 
+@dataclass(frozen=True)
+class Margins:
+    """The room a design is asked to leave under a device's ratings."""
+
+    voltage_share: float = 0.8  # largest share of the voltage rating the DC supply should use
+    junction_margin: float = 25.0  # K, smallest comfortable gap to the junction temperature rating
+
+
+@dataclass(frozen=True)
+class DriveCurrent:
+    """What is known of the current a drive puts through a switch beyond its settled peak."""
+
+    i_limit: float | None = None  # A peak, the most the drive lets a switch position carry, where known
+    ripple_pp: float | None = None  # A peak to peak at the switching frequency, where known
+    overshoot: float = OVERSHOOT  # share a current loop passes its reference by on a step
+    overshoot_from: str | None = None  # the simulated run the overshoot was read from; None: the allowance
+
+
+ROOM = Margins()
+SETTLED = DriveCurrent()
+
+
 def current_limit(motor, ripple_pp: float | None = None) -> float | None:
     """The most current the drive lets a switch position carry, A peak: the motor's own
     limit, which a drive is set to, with half the switching ripple on top. None where the
@@ -480,10 +502,7 @@ def current_checks(
     device: Device,
     op: OperatingPoint,
     i_peak: float,
-    overshoot: float,
-    i_limit: float | None,
-    ripple_pp: float | None = None,
-    overshoot_from: str | None = None,
+    drive: DriveCurrent = SETTLED,
 ) -> list[Check]:
     """The peak current of one device against its continuous and its pulsed rating.
 
@@ -496,7 +515,7 @@ def current_checks(
     r = device.ratings
     shared = max(int(op.parallel), 1)
     share = hot_share(device, shared)  # of the one that carries most
-    half = (ripple_pp or 0.0) / 2
+    half = (drive.ripple_pp or 0.0) / 2
     each = (i_peak + half) * share
     said = f"{written(each, 3)} A" if shared == 1 else f"{written(each, 3)} A a device"
     if half > 0:
@@ -515,7 +534,7 @@ def current_checks(
         ]
     else:
         out = [Check(Level.ok, "current", f"peak current {said} against the device's {r.i_nominal:g} A rating")]
-    pulsed = pulsed_check(device, i_peak * share, half * share, shared, overshoot, i_limit, overshoot_from)
+    pulsed = pulsed_check(device, i_peak * share, half * share, shared, drive)
     return out if pulsed is None else [*out, pulsed]
 
 
@@ -535,17 +554,16 @@ def pulsed_check(
     settled: float,
     half: float,
     shared: int,
-    overshoot: float,
-    i_limit: float | None,
-    overshoot_from: str | None = None,
+    drive: DriveCurrent = SETTLED,
 ) -> Check | None:
     """The current one device carries against its pulsed rating, where it has one: the
     settled current, the most the drive's limit lets through, or, with no limit known, the
     settled current with what a current loop overshoots by. settled is the fundamental's peak
     in one device, and half is half the switching ripple that rides on it, peak to peak: nought
-    where none is known. overshoot_from names the run the overshoot was read from, or is None
-    for the fixed allowance. None where nothing is to be said."""
+    where none is known. Of the drive, its limit and its overshoot are used here: the ripple is
+    already in half. None where nothing is to be said."""
     r = device.ratings
+    i_limit, overshoot, overshoot_from = drive.i_limit, drive.overshoot, drive.overshoot_from
     if r.i_pulsed is None:
         return None
     each = settled + half
@@ -722,30 +740,22 @@ def check(
     result: Result,
     i_peak: float,
     *,
-    voltage_share: float = 0.8,
-    junction_margin: float = 25.0,
-    overshoot: float = OVERSHOOT,
-    i_limit: float | None = None,
-    ripple_pp: float | None = None,
-    overshoot_from: str | None = None,
+    margins: Margins = ROOM,
+    drive: DriveCurrent = SETTLED,
 ) -> list[Check]:
     """Checks on one solved operating point.
 
-    voltage_share: largest share of the voltage rating the DC supply should use.
-    junction_margin: smallest comfortable gap to the junction temperature rating, in K.
-    overshoot: how far a current loop is taken to pass its reference on a step, as a share.
-        Used only where no limit is given.
-    overshoot_from: the simulated run the overshoot was read from, said in the check; None
-        where it is the fixed allowance, OVERSHOOT, which the check then says it is.
-    i_limit: the most the drive lets a switch position carry, A peak, where it is known.
-    ripple_pp: the ripple on the current at the switching frequency, A peak to peak, where it is
-        known: half of it is added to the peak held against the current ratings.
+    margins: the room asked for under the voltage and the junction temperature ratings.
+    drive: what is known of the drive's current beyond the settled peak. Its overshoot is used
+        only where no limit is given, and said as the fixed allowance, OVERSHOOT, unless it
+        names the run it was read from. Half its ripple is added to the peak held against the
+        current ratings.
     """
     return [
-        *voltage_checks(device, op, result, voltage_share),
-        temperature_check(device, op, result, junction_margin),
+        *voltage_checks(device, op, result, margins.voltage_share),
+        temperature_check(device, op, result, margins.junction_margin),
         *speed_checks(device, op),
-        *current_checks(device, op, i_peak, overshoot, i_limit, ripple_pp, overshoot_from),
+        *current_checks(device, op, i_peak, drive),
         *protection_checks(device),
         data_check(result),
         *left_out_checks(result),

@@ -44,7 +44,7 @@ describe("the chips", () => {
       ["PM", "68.5°", "good"],
       ["THD", "1.45 %", "good"],
       ["Tj", "≤ 64.7 °C", "good"],
-      ["✓", "6", "good"],
+      ["Passes", "6", "good"],
     ]);
     // Each check with a trace points at it.
     expect(chips.find((c) => c.label === "PM")!.target).toEqual({ kind: "laplace", loop: "current_q" });
@@ -94,7 +94,7 @@ describe("the chips", () => {
     const chips = chipsOf(run);
     expect(chips[0]).toMatchObject({ label: "Tj", tone: "fail" });
     expect(chips.filter((c) => c.label === "Tj")).toHaveLength(1);
-    expect(chips.at(-1)).toMatchObject({ label: "✓", figure: "5" });
+    expect(chips.at(-1)).toMatchObject({ label: "Passes", figure: "5" });
   });
 
   it("reads a figure from a finding's own words where the engine sends no number", () => {

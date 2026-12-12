@@ -2,16 +2,19 @@
 // what it loses and how hot it runs.
 
 import { keepDrawing } from "./thumb";
+import { renderModel } from "../model/view";
+import { renderUnitStage } from "../unit/stage";
 import { emptyArt } from "../emptyart";
 import { deltaTag } from "../pin";
 import { notRefused } from "../api";
 import type { Candidate, DeviceSummary, Result } from "../api";
 import { pwmChart } from "../charts";
 import { saveButton } from "../charts/frame";
-import { degrees, escape, num, percent, sentence, watts } from "../format";
+import { degrees, escape, num, percent, ratio, sentence, watts } from "../format";
 import { icon } from "../icons";
 import { schematic } from "../schematic";
-import { MOTOR, RESULTS, STEPS, SUPPLY, ZOOMS } from "../steps";
+import { APPLICATION, DESIGN, MOTOR, REQUIREMENTS, RESULTS, STEPS, SUPPLY, ZOOMS } from "../steps";
+import { journeyLine } from "./journeyline";
 import {
   app,
   blockedStep,
@@ -27,12 +30,18 @@ import {
 } from "../store";
 import { ev, eventBoxes, eventSlot, focusOnce } from "../eventask";
 import { renderCompareArea } from "./comparebar";
+import { hold } from "./held";
 import { frontEndDrawn } from "./frontend";
 import { renderBarStatus } from "./rail";
 import { put } from "./morph";
 import { $, packaging, readout, reduced } from "./html";
 import { verdictMarkup } from "../verdictwords";
-import { whereOf, wordsOf } from "./verdictline";
+import { pathRefusal } from "./pathanswer";
+import { verdictFinal, whereOf, wordsOf } from "./verdictline";
+import { lightOpen } from "./design";
+import { modifyOnStep } from "../actions/blockacts";
+import { partAlone } from "./partfirst";
+import { practiceKind } from "../model/input";
 
 /** The engine refused the inputs and the user has been far enough to be told. */
 const refusedNow = (): boolean => !!res.blocked && app.state.reached >= SUPPLY;
@@ -51,6 +60,35 @@ function sizePlate(plate: HTMLElement): void {
   }).observe(plate);
 }
 
+/** A part's class beside its name, as a rating reads: "600 V IGBT, 30 A". A made-up part's name is
+ *  its class already: said once, as made-up. */
+function rated(d: DeviceSummary): string {
+  const rating = `${ratio(d.v_max)} V ${d.technology}, ${ratio(d.i_nominal)} A`;
+  return d.example ? `Made-up ${rating}` : `${d.name} · ${rating}`;
+}
+
+type PlateInput = Partial<Parameters<typeof schematic>[0]>;
+
+/** What a draft's product is built on, read from its common practice: its bus on cells or a
+ *  supply (none named on the mains, whose link the front end holds), and its motor's kind. */
+function draftPlate(product: string, shown: DeviceSummary | undefined): PlateInput {
+  const supply = shown?.practice?.rows.find((r) => r.name === "Supply")?.what ?? "";
+  const volts = /mains/i.test(supply) ? null : Number(/(\d+(?:\.\d+)?) ?V/.exec(supply)?.[1]) || null;
+  const kind = practiceKind(product);
+  return { kind, vdc: volts, battery: /batter|cell/i.test(supply), motorKnown: true, rotor: { ...rotorDrawn(), kind } };
+}
+
+/** The plate on the first screen's Start from a part and Describe it: the power
+ *  stage, never a product. The part brought, drawn as its class with its rating; or, as a draft
+ *  lands, the stage its product is built on, its bus and its motor. */
+function firstPlate(): PlateInput | null {
+  if (app.state.step !== APPLICATION || ui.way === "app" || ui.preview) return null;
+  const product = ui.way === "describe" ? (ui.draft?.product ?? "") : "";
+  const shown = partAlone() ?? app.setup.devices.find((d) => d.id === product);
+  const base = { ...deviceDrawn(null, shown, false), stage: null, result: null, rpm: 0, motorKnown: false };
+  return { ...base, vdc: null, frontEnd: null, ...(product ? draftPlate(product, shown) : {}) };
+}
+
 function drawPlate(c: Candidate | null, shown: DeviceSummary | undefined, wait: boolean): void {
   sizePlate($("#plate"));
   // While the answer is on its way the drawing shows the inputs, and no figure of the
@@ -66,7 +104,12 @@ function drawPlate(c: Candidate | null, shown: DeviceSummary | undefined, wait: 
   // The first drawing of the visit draws its wires in, once: the bench switching on.
   const first = !wiresDrawn && !reduced();
   wiresDrawn = true;
-  const drawing = schematic({ ...deviceDrawn(c, shown, wait), ...supplyDrawn(), rotor: rotorDrawn() });
+  const drawing = schematic({
+    ...deviceDrawn(c, shown, wait),
+    ...supplyDrawn(),
+    rotor: rotorDrawn(),
+    ...firstPlate(),
+  });
   keepDrawing(drawing);
   put(
     $("#plate"),
@@ -94,9 +137,10 @@ function deviceDrawn(c: Candidate | null, shown: DeviceSummary | undefined, wait
     stage: state.reached >= SUPPLY && !wait ? stageOf(c) : null,
     result: wait ? null : (c?.result ?? null),
     fet: shown ? !shown.technology.includes("IGBT") : false,
+    gan: !!shown?.technology.includes("GaN"),
     blocked: refusedNow(),
     ruledOut: !wait && !!c?.result && verdictOf(c).level === "fail",
-    deviceName: shown?.name ?? null,
+    deviceName: shown ? rated(shown) : null,
     pack: shown ? { positions: shown.positions, driver: shown.integrated_driver } : null,
   };
 }
@@ -203,23 +247,18 @@ function junctionNote(r: Result): string {
 
 /** The junction the verdict turns on: at standstill where holding still decides it, else the
  *  hottest, with the motion's where it differs. */
+const junctionName = (c: Candidate, r: Result): string =>
+  stillDecides(c, r) ? "Junction at standstill" : motionThrough(c, r) ? "Tj peak, design point" : "Tj peak";
+
 function junctionCell(c: Candidate, r: Result): string {
   if (stillDecides(c, r))
-    return readout(
-      "Junction at standstill",
-      degrees(c.stall_tj),
-      stillNote(c, r),
-      "fail",
-      "",
-      deltaTag("still", c.stall_tj),
-    );
+    return readout(junctionName(c, r), degrees(c.stall_tj), stillNote(c, r), "fail", "", deltaTag("still", c.stall_tj));
   const hot = r.tj_peak > r.tj_max ? "fail" : r.tj_max - (r.tj_range?.[1] ?? r.tj_peak) < 25 ? "caution" : "";
   const through = motionThrough(c, r);
-  const label = through ? "Tj peak, design point" : "Tj peak";
   const left = Math.round(r.tj_max) - Math.round(r.tj_peak);
   const short = `${left >= 0 ? `${left} K under` : `${-left} K over`} ${Math.round(r.tj_max)} °C`;
   const why = `The hottest junction: ${junctionNote(r)}${through}.`;
-  return readout(label, degrees(r.tj_peak), short, hot, why, deltaTag("tj", r.tj_peak));
+  return readout(junctionName(c, r), degrees(r.tj_peak), short, hot, why, deltaTag("tj", r.tj_peak));
 }
 
 /** The motion's hottest junction, said beside the design point's where the two differ by a
@@ -244,7 +283,7 @@ function partCells(d: DeviceSummary, others: number): string {
   const { state } = app;
   const more = others > 0 ? `, and ${others} more to compare` : "";
   let cells =
-    readout("Device under test", d.name, `${d.technology}. ${packaging(d)}${more}`) +
+    readout("The part", d.name, `${d.technology}. ${packaging(d)}${more}`) +
     readout("Rated", `${num(d.v_max)} V`, `${num(d.i_nominal)} A, ${Math.round(d.tj_max)} °C junction`);
   if (state.reached >= SUPPLY && res.stage) {
     const over = res.stage.i_peak > d.i_nominal;
@@ -256,9 +295,6 @@ function partCells(d: DeviceSummary, others: number): string {
     cells +=
       readout("The motor asks for", `${num(res.stage.i_peak)} A`, note, over ? "caution" : "") +
       readout("Shaft power", watts(res.stage.p_shaft), from, high ? "caution" : "");
-  } else {
-    const next = state.reached < MOTOR ? "The motor" : "Supply and point";
-    cells += readout("Next", next, "Losses appear once the conditions are set.");
   }
   return cells;
 }
@@ -277,7 +313,7 @@ function cellsFor(
   shown: DeviceSummary | undefined,
   many: boolean,
 ): string {
-  return cellsBeforeParts(chosen) ?? cellsForParts(c, chosen, shown, many);
+  return cellsBeforeParts(chosen, c) ?? cellsForParts(c, chosen, shown, many);
 }
 
 /** What the stage says on the first visit: to choose an application, or, once one is chosen,
@@ -297,15 +333,9 @@ function firstRunSaid(): string {
 
 /** What stands beside the drawing before there is a part on the page, or while its figures
  *  are worked out; null once a part is there and nothing is being worked out. */
-function cellsBeforeParts(chosen: DeviceSummary[]): string | null {
+function cellsBeforeParts(chosen: DeviceSummary[], c: Candidate | null = null): string | null {
   const { state } = app;
-  if (pending() && chosen.length) {
-    return (
-      readout("Power stage", "Working out…", "the figures for the inputs as they now stand") +
-      readout("Power-stage loss", "–", "") +
-      readout("Hottest junction", "–", "")
-    );
-  }
+  if (pending() && chosen.length) return waitedFor(c);
   // A part kept from an earlier visit is not on the page until the engine has it again.
   if (!chosen.length && ui.starting && state.devices.length) {
     return readout("Starting the engine", ui.starting, STARTING_KEPT);
@@ -313,15 +343,30 @@ function cellsBeforeParts(chosen: DeviceSummary[]): string | null {
   if (!chosen.length) {
     // The empty place drawn: a datasheet handed to a transistor, beside what to do.
     return (
-      `<div class="readout start-empty"><dt>Step 1</dt><dd>${emptyArt("part")}` +
-      (ui.firstRun && !ui.yourPart
+      `<div class="readout start-empty"><dt>Parts</dt><dd>${emptyArt("part")}` +
+      (ui.firstRun && state.step === APPLICATION
         ? firstRunSaid()
         : `<span class="figure words">Choose the device to test</span>` +
-          `<span class="note">Step 1. Nothing is worked out until you have brought a part.</span>`) +
+          `<span class="note">Nothing is worked out until you have brought a part.</span>`) +
       `</dd></div>`
     );
   }
   return null;
+}
+
+/** The figures' places while they are worked out, cell for cell as the answer has them: a
+ *  first answer on its way, or a change being worked out (the figures of the inputs as they
+ *  were are taken away: no figure is shown that is not of the inputs). Nothing beside the
+ *  drawing changes shape when the answer comes. */
+function waitedFor(c: Candidate | null): string {
+  const junction = c?.result ? junctionName(c, c.result) : "Tj peak";
+  // Each with a line under it where the answer's has one: the efficiency has none.
+  const efficiency = !c?.result || c.efficiency != null ? readout("η DC to shaft", "–", "") : "";
+  return (
+    readout("Power-stage loss", "–", "Working out…", "working") +
+    ["Conduction", "Switching", junction].map((name) => readout(name, "–", "\u00a0")).join("") +
+    efficiency
+  );
 }
 
 /** With the engine failed or the server gone: the last figures stay, said to be from before;
@@ -349,7 +394,11 @@ function cellsForParts(
   // never as the next step to take.
   if (res.fault && state.reached >= SUPPLY) return faultCells(c, res.fault, many);
   if (res.waiting && state.reached >= SUPPLY) {
-    return readout("Power stage", "One figure needed", `${sentence(res.waiting.reason)}: step 3, under Cooling.`);
+    return readout(
+      "Power stage",
+      "One figure needed",
+      `${sentence(res.waiting.reason)}: point and supply, under Cooling.`,
+    );
   }
   if (refusedNow()) {
     const at = STEPS[blockedStep() < 0 ? SUPPLY : blockedStep()].name.toLowerCase();
@@ -402,7 +451,8 @@ function switcher(c: Candidate | null): string {
  *  with the way down to the reasons. It repeats the panel, so it is kept from screen readers. */
 function verdictStrip(c: Candidate | null, wait: boolean): string {
   if (app.state.step !== RESULTS || !c?.level || res.blocked || res.fault) return "";
-  if (wait) return `<span class="verdict waiting-word">Working out…</span>`;
+  if (pathRefusal(c)) return "";
+  if (wait || !verdictFinal(c)) return `<span class="verdict waiting-word">Working out…</span>`;
   const why = `<a class="link" href="#panel" tabindex="-1">Why${icon("chevron-down")}</a>`;
   return `${verdictMarkup(wordsOf(c), whereOf(c))}${why}`;
 }
@@ -414,10 +464,33 @@ function verdictStrip(c: Candidate | null, wait: boolean): string {
 function drawPwm(c: Candidate | null, r: Result | null, wait: boolean): void {
   const pwm = $("#pwm");
   if (r && c?.pwm && !refusedNow()) put(pwm, pwmBlock(c));
-  else if (!(wait && ev.open && pwm.childElementCount)) put(pwm, refusedNow() ? eventBoxes() : "");
+  else if (!(wait && ev.open && pwm.childElementCount)) put(pwm, refusedNow() ? eventBoxes() : wait ? PWM_PLACE : "");
+}
+
+/** The fold's place while a first answer is on its way, unseen: on a phone the fold is shut and
+ *  the panel is under it, and it would be pushed down when the answer brings the fold. */
+const PWM_PLACE =
+  `<details class="pwm-fold awaited" aria-hidden="true"><summary tabindex="-1">${icon("adjustments")}` +
+  `Where the loss comes from, period by period</summary></details>`;
+
+/** The periods under the drawing hold their place while an answer is on its way (held.ts):
+ *  the panel under them, on a narrow screen, does not go up and come back. The figures need no
+ *  holding: while they wait their cells are the answer's own (waitedFor). The
+ *  periods come after the answer they belong to, and until then they are waited for too. */
+function holdStage(wait: boolean, periodsDue: boolean): void {
+  $("#readouts").setAttribute("aria-busy", String(wait));
+  $("#pwm").setAttribute("aria-busy", String(wait || (periodsDue && !refusedNow())));
+  // By step: the figures are another shape on each, and a height is held only for its own.
+  hold($("#stage"), `stage/${app.state.step}`);
 }
 
 export function renderStage(): void {
+  if (renderUnitStage()) {
+    renderModel();
+    // A unit's design lands with its block open lit, as a drive's does (it landed with nothing).
+    lightOpen();
+    return renderBarStatus();
+  }
   const { setup } = app;
   const wait = pending();
   const c = conditionsGiven() ? focused() : null;
@@ -426,6 +499,10 @@ export function renderStage(): void {
   const shown = setup.devices.find((d) => d.id === (c?.id ?? underTest() ?? chosen[0]?.id));
   put($("#verdict-strip"), verdictStrip(c, wait));
   drawPlate(c, shown, wait);
+  renderModel();
+  // After the model is built, so the block open is lit on the product drawn for it.
+  lightOpen();
+  if (onJourney()) return journeyStage();
   const many = !wait && conditionsGiven() && (res.proposal?.candidates.filter((x) => x.result).length ?? 0) > 1;
   put($("#switcher"), many ? switcher(c) : "");
   const cells = cellsFor(c, chosen, shown, many);
@@ -435,8 +512,21 @@ export function renderStage(): void {
   put($("#readouts"), cells);
   if (app.state.step === RESULTS) renderCompareArea();
   drawPwm(c, r, wait);
+  holdStage(wait, !!r && !c?.pwm);
   focusOnce();
   marked(before);
+  renderBarStatus();
+}
+
+/** The journey's own steps: under the drawing, the step's one line and nothing of the part. A
+ *  block's own step under Modify is the design's too. */
+const JOURNEY = [APPLICATION, REQUIREMENTS, DESIGN];
+const onJourney = (): boolean => JOURNEY.includes(app.state.step) || modifyOnStep();
+function journeyStage(): void {
+  put($("#switcher"), "");
+  put($("#readouts"), journeyLine());
+  put($("#pwm"), "");
+  holdStage(false, false);
   renderBarStatus();
 }
 
@@ -446,7 +536,7 @@ export function renderStage(): void {
 function marked(before: string[]): void {
   document.querySelectorAll<HTMLElement>("#readouts [data-roll]").forEach((el, k) => {
     const was = before[k];
-    if (!was || was === el.textContent || typeof el.animate !== "function") return;
+    if (!was || was === el.textContent || typeof el.animate !== "function" || reduced()) return;
     el.animate([{ opacity: 0.6 }, { opacity: 1 }], { duration: 120, easing: "ease-out" });
   });
 }

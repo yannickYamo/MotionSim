@@ -20,7 +20,7 @@ beforeEach(() => {
   connect();
   app.setup = structuredClone(setup);
   app.state = initial(setup);
-  Object.assign(app.state, { devices: ["example-mosfet"], added: ["example-mosfet"], reached: 4, step: 4 });
+  Object.assign(app.state, { devices: ["example-mosfet"], added: ["example-mosfet"], reached: 7, step: 7 });
   Object.assign(app.state, { focus: "example-mosfet", tab: "proposal" });
   Object.assign(res, { stage: answers.stage.stage, advice: answers.stage.advice, proposal: answers.proposal });
   res.cycle = answers.cycle as never;
@@ -46,9 +46,17 @@ describe("the page while an answer is on its way", () => {
   it("takes every verdict word and figure away the moment the inputs move", () => {
     renderStage();
     renderPanel(true);
+    const names = () => [...document.querySelectorAll("#readouts .readout dt")].map((dt) => dt.textContent);
+    const before = names();
     // A figure typed: the answer on screen is now for other inputs.
     res.stale = true;
     draw.stale();
+    // The figures go and their places stay, cell for cell: nothing beside the drawing changes shape.
+    // (A name's explanation is read with it; the waiting cells carry the names alone.)
+    const waiting = names();
+    expect(waiting).toHaveLength(before.length);
+    waiting.forEach((name, k) => expect(before[k].startsWith(name), name).toBe(true));
+    expect(before.length).toBeGreaterThanOrEqual(4);
     const now = said();
     expect(now).not.toMatch(/Passes|Fails|Cautions|Undecided/);
     expect(now).not.toMatch(/\d+(\.\d+)? W\b/);
@@ -110,9 +118,9 @@ describe("the page when the engine gives no answer, with figures from before", (
         if (shown.id === "readouts") expect(shown.textContent).toContain("from before it stopped");
         expect(document.querySelector("#panel [data-retry]")).not.toBeNull();
       }
-      app.state.step = 3;
+      app.state.step = 6;
       renderPanel(true);
-      const see = document.querySelector<HTMLButtonElement>('#panel .actions .primary[data-step="4"]')!;
+      const see = document.querySelector<HTMLButtonElement>('#panel .actions .primary[data-step="7"]')!;
       expect(see.disabled).toBe(true);
       // The reason is said in the bar beside it, and the notice is named too.
       expect(see.getAttribute("aria-describedby")).toBe("need-answer fault");

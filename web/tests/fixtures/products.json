@@ -1,0 +1,428 @@
+{
+  "devices": [
+    {
+      "id": "example",
+      "technology": "Si IGBT",
+      "v_max": 600.0,
+      "i_nominal": 30.0,
+      "positions": 6,
+      "practice": {
+        "icon": "wash-machine",
+        "source": "mains",
+        "rows": [
+          {
+            "name": "Supply",
+            "what": "230 V mains, one phase, through a rectifier or a boost PFC"
+          },
+          {
+            "name": "Motor",
+            "what": "permanent-magnet, direct drive, many poles"
+          }
+        ]
+      }
+    },
+    {
+      "id": "example-mosfet",
+      "technology": "Si MOSFET",
+      "v_max": 100.0,
+      "i_nominal": 100.0,
+      "positions": 1,
+      "practice": {
+        "icon": "robot",
+        "source": "battery",
+        "rows": [
+          {
+            "name": "Supply",
+            "what": "48 V battery"
+          },
+          {
+            "name": "Motor",
+            "what": "permanent-magnet servo through a gear"
+          }
+        ]
+      }
+    },
+    {
+      "id": "example-mosfet-40v",
+      "technology": "Si MOSFET",
+      "v_max": 40.0,
+      "i_nominal": 120.0,
+      "positions": 1,
+      "practice": {
+        "icon": "hammer",
+        "source": "battery",
+        "rows": [
+          {
+            "name": "Supply",
+            "what": "18 V battery pack; 36 V in the heaviest tools"
+          },
+          {
+            "name": "Motor",
+            "what": "brushless permanent-magnet with Hall sensors"
+          }
+        ]
+      }
+    },
+    {
+      "id": "example-mosfet-80v",
+      "technology": "Si MOSFET",
+      "v_max": 80.0,
+      "i_nominal": 80.0,
+      "positions": 1,
+      "practice": {
+        "icon": "drone",
+        "source": "battery",
+        "rows": [
+          {
+            "name": "Supply",
+            "what": "battery of 6 to 12 cells, 22 to 44 V"
+          },
+          {
+            "name": "Motor",
+            "what": "brushless permanent-magnet, surface magnets"
+          }
+        ]
+      }
+    },
+    {
+      "id": "example-gan",
+      "technology": "GaN HEMT",
+      "v_max": 100.0,
+      "i_nominal": 40.0,
+      "positions": 1,
+      "practice": {
+        "icon": "vacuum-cleaner",
+        "source": "battery",
+        "rows": [
+          {
+            "name": "Supply",
+            "what": "25 V battery of seven cells"
+          },
+          {
+            "name": "Motor",
+            "what": "two-pole permanent-magnet at 80 000 to 125 000 rpm"
+          }
+        ]
+      }
+    },
+    {
+      "id": "example-sic",
+      "technology": "SiC MOSFET",
+      "v_max": 650.0,
+      "i_nominal": 20.0,
+      "positions": 1,
+      "practice": {
+        "icon": "air-conditioning",
+        "source": "mains",
+        "rows": [
+          {
+            "name": "Supply",
+            "what": "230 V mains, one phase, rectified to a link near 325 V; a PFC stage in larger units"
+          },
+          {
+            "name": "Motor",
+            "what": "permanent-magnet with buried magnets, sealed in the compressor"
+          }
+        ]
+      }
+    },
+    {
+      "id": "example-sic-module",
+      "technology": "SiC MOSFET",
+      "v_max": 1200.0,
+      "i_nominal": 300.0,
+      "positions": 2,
+      "practice": {
+        "icon": "car",
+        "source": "battery",
+        "rows": [
+          {
+            "name": "Supply",
+            "what": "800 V traction battery; 400 V in most cars on the road"
+          },
+          {
+            "name": "Motor",
+            "what": "permanent-magnet with buried magnets in most; induction or wound-rotor in some"
+          }
+        ]
+      }
+    }
+  ],
+  "units": {
+    "unit": {
+      "pack": {
+        "chemistry": "lfp",
+        "series": 128,
+        "capacity": 1000,
+        "i_discharge": 400,
+        "i_charge": 200,
+        "absorber": "resistor"
+      },
+      "output": {
+        "v_ll": 400,
+        "f": 50,
+        "rated_kva": 100
+      },
+      "load": {
+        "kw": 80,
+        "pf": 0.8,
+        "motor_kw": 15,
+        "back_kw": 20,
+        "unbalance": 100
+      },
+      "air": {
+        "rated": 40,
+        "hot": 50,
+        "sink_minutes": 5
+      },
+      "cells_cold": 0,
+      "inverter": {
+        "device": "example-sic-module",
+        "f_sw": 16000.0,
+        "rth_sink": 0.03,
+        "rth_case_sink": 0.02
+      },
+      "boost": {
+        "device": "example-sic-module",
+        "v_bus": 800,
+        "phases": 2,
+        "f_sw": 50000.0,
+        "rth_sink": 0.05,
+        "rth_case_sink": 0.02
+      },
+      "aux": {
+        "watts": 1500,
+        "device": "example-sic-1200",
+        "device_low": "example-mosfet-40v",
+        "parallel_low": 8,
+        "f_sw": 100000.0,
+        "rth_sink": 0.5,
+        "rth_case_sink": 0.02,
+        "rth_case_sink_low": 0.3,
+        "sleep_w": 1.5,
+        "battery_ah": 100
+      },
+      "chargers": {
+        "count": 2,
+        "kw": 7.4,
+        "mains_v": 230,
+        "mains_f": 50,
+        "inlet_kw": 14.8,
+        "dc_fast_kw": 150,
+        "device": "example-sic",
+        "parallel_pfc": 3,
+        "parallel_bridge": 2,
+        "rth_sink": 0.15,
+        "rth_case_sink": 0.3
+      }
+    },
+    "home_battery": {
+      "application": "home_battery",
+      "pack": {
+        "chemistry": "lfp",
+        "series": 64,
+        "capacity": 50,
+        "i_discharge": 60,
+        "i_charge": 30,
+        "absorber": "none"
+      },
+      "output": {
+        "v_ll": 400,
+        "f": 50,
+        "rated_kva": 5
+      },
+      "load": {
+        "kw": 4,
+        "pf": 0.95,
+        "unbalance": 0
+      },
+      "air": {
+        "rated": 25,
+        "hot": 40,
+        "sink_minutes": 5
+      },
+      "cells_cold": 0,
+      "inverter": {
+        "device": "example-sic-1200",
+        "f_sw": 16000.0,
+        "rth_sink": 1.0,
+        "rth_case_sink": 0.3
+      },
+      "boost": {
+        "device": "example-sic-1200",
+        "v_bus": 700,
+        "phases": 2,
+        "f_sw": 50000.0,
+        "rth_sink": 0.3,
+        "rth_case_sink": 0.3,
+        "parallel": 2
+      },
+      "aux": null,
+      "chargers": null,
+      "solar": {
+        "module": "roof_400",
+        "series": 15,
+        "strings": 1,
+        "device": "example-sic-1200",
+        "f_sw": 50000.0,
+        "parallel": 2,
+        "rth_sink": 0.3,
+        "rth_case_sink": 0.3,
+        "latitude": 50,
+        "tilt": 35,
+        "day": 172,
+        "air": 25,
+        "cold": -10,
+        "hot": 40
+      },
+      "home": {
+        "kwh": 12,
+        "shape": "evening"
+      },
+      "grid": {
+        "export_kw": 5,
+        "backup_kw": 2,
+        "outage_from": 18,
+        "outage_hours": 4,
+        "reserve": 10
+      }
+    },
+    "string_inverter": {
+      "application": "string_inverter",
+      "pack": {
+        "chemistry": "lfp",
+        "series": 96,
+        "capacity": 50,
+        "i_discharge": 80,
+        "i_charge": 40,
+        "absorber": "none"
+      },
+      "output": {
+        "v_ll": 400,
+        "f": 50,
+        "rated_kva": 10
+      },
+      "load": {
+        "kw": 8,
+        "pf": 0.95,
+        "unbalance": 0
+      },
+      "air": {
+        "rated": 25,
+        "hot": 40,
+        "sink_minutes": 5
+      },
+      "cells_cold": 0,
+      "inverter": {
+        "device": "example-sic-1200",
+        "f_sw": 16000.0,
+        "rth_sink": 0.5,
+        "rth_case_sink": 0.3,
+        "parallel": 2
+      },
+      "boost": {
+        "device": "example-sic-1200",
+        "v_bus": 750,
+        "phases": 2,
+        "f_sw": 50000.0,
+        "rth_sink": 0.2,
+        "rth_case_sink": 0.3,
+        "parallel": 3
+      },
+      "aux": null,
+      "chargers": null,
+      "solar": {
+        "module": "field_550",
+        "series": 12,
+        "strings": 2,
+        "device": "example-sic-1200",
+        "f_sw": 50000.0,
+        "parallel": 4,
+        "rth_sink": 0.1,
+        "rth_case_sink": 0.3,
+        "latitude": 50,
+        "tilt": 35,
+        "day": 172,
+        "air": 25,
+        "cold": -10,
+        "hot": 40
+      },
+      "home": {
+        "kwh": 25,
+        "shape": "evening"
+      },
+      "grid": {
+        "export_kw": 10,
+        "backup_kw": 3,
+        "outage_from": 18,
+        "outage_hours": 4,
+        "reserve": 10
+      }
+    },
+    "power_station": {
+      "application": "power_station",
+      "pack": {
+        "chemistry": "lfp",
+        "series": 16,
+        "capacity": 40,
+        "i_discharge": 40,
+        "i_charge": 20,
+        "absorber": "none"
+      },
+      "output": {
+        "v_ll": 230,
+        "f": 50,
+        "rated_kva": 1.5
+      },
+      "load": {
+        "kw": 1.2,
+        "pf": 1.0,
+        "unbalance": 0
+      },
+      "air": {
+        "rated": 25,
+        "hot": 40,
+        "sink_minutes": 5
+      },
+      "cells_cold": 0,
+      "inverter": {
+        "device": "example-sic",
+        "f_sw": 16000.0,
+        "rth_sink": 2.0,
+        "rth_case_sink": 0.5
+      },
+      "boost": {
+        "device": "example-sic",
+        "v_bus": 380,
+        "phases": 3,
+        "f_sw": 50000.0,
+        "rth_sink": 0.5,
+        "rth_case_sink": 0.5,
+        "parallel": 4
+      },
+      "aux": null,
+      "chargers": null,
+      "solar": {
+        "module": "portable_100",
+        "series": 4,
+        "strings": 1,
+        "device": "example-sic",
+        "f_sw": 50000.0,
+        "parallel": 1,
+        "rth_sink": 4.0,
+        "rth_case_sink": 0.5,
+        "latitude": 50,
+        "tilt": 30,
+        "day": 172,
+        "air": 25,
+        "cold": -10,
+        "hot": 40
+      },
+      "home": {
+        "kwh": 1.5,
+        "shape": "flat"
+      },
+      "grid": null
+    }
+  }
+}

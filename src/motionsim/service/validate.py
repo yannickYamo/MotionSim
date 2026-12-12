@@ -94,6 +94,7 @@ def _count(value, name: str, *, low: int, high: int, field: str) -> int:
 
 NEEDS = {
     "/api/stage": ("motor", "conditions"),
+    "/api/path": ("motor", "conditions"),
     "/api/proposal": ("motor", "conditions", "devices"),
     "/api/event": ("motor", "conditions", "device"),
     "/api/lab-plan": ("motor", "conditions", "device"),
@@ -117,6 +118,11 @@ NEEDS = {
     "/api/control/explorations": ("motor", "conditions"),
     "/api/control/sweep": ("motor", "conditions", "device"),
     "/api/control/export_c": ("motor", "conditions", "device"),
+    "/api/control/own": ("motor", "conditions", "device", "files"),
+    "/api/unit/own": ("stage", "files"),
+    "/api/control/pil": ("motor", "conditions", "device"),
+    "/api/control/firmware/faults": ("motor", "conditions", "device"),
+    "/api/control/live/start": ("motor", "conditions", "device"),
 }
 
 
@@ -359,7 +365,13 @@ def _charged(data: dict, v_dc: float, supply: str | None) -> float | None:
     if supply != "battery":
         return None
     if given in (None, ""):
-        return round(v_dc * CHARGED, 1)
+        # A pack of a named chemistry is held to its own cells' full charge.
+        from motionsim.pack import CHEMISTRIES
+
+        figures = data.get("pack")
+        named = figures.get("chemistry") if isinstance(figures, dict) else None
+        cells = CHEMISTRIES.get(named or "li-ion", CHEMISTRIES["li-ion"])
+        return round(v_dc * cells.v_full / cells.v_nominal, 1)
     charged = _number(given, "battery voltage at full charge", low=1, high=2000, field="v_charged")
     if charged < v_dc:
         raise Refusal(

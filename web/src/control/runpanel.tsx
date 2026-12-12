@@ -106,6 +106,12 @@ function Figure({ scenario, field, schemeId }: { scenario: Scenario; field: Port
   );
 }
 
+/** The run's press and its Cancel take each other's place: where the keyboard was on the one that
+ *  left (it falls to the page), it goes to the one that came. Never taken from a field. */
+const keepKeyboard = (el: HTMLButtonElement | null): void => {
+  if (el && document.activeElement === document.body) el.focus({ preventScroll: true });
+};
+
 /** A run going: one button in Run the test's place, filled as far as the run has come, that
  *  stops it. The head does not move as a run starts and ends. */
 function Running() {
@@ -115,6 +121,7 @@ function Running() {
     <button
       type="button"
       className="ghost lab-cancel"
+      ref={keepKeyboard}
       onClick={cancelRun}
       aria-label={`Cancel the run, ${done} % done`}
       style={{ "--done": String(Math.round(progress * 100) / 100) } as React.CSSProperties}
@@ -248,9 +255,11 @@ export function RunButton() {
   const current = useLab((s) => s.run.status === "done" && !!s.run.answer && !s.run.stale && !s.run.refused);
   const [ended, setEnded] = useState(false);
   const was = useRef(status);
+  const go = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     const from = was.current;
     was.current = status;
+    if (from === "running" && status !== "running") keepKeyboard(go.current);
     if (from !== "running" || status === "running" || refused) return;
     if (status !== "done") return;
     setEnded(true);
@@ -272,6 +281,7 @@ export function RunButton() {
       ]
         .filter(Boolean)
         .join(" ")}
+      ref={go}
       onClick={() => void runNow()}
       aria-keyshortcuts="Control+Enter"
       data-tip={refused ? "The last run was refused: the reason is said at the figure, or above the drawing" : words}

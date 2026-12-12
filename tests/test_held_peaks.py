@@ -18,7 +18,7 @@ from motionsim.engine.limits import hottest
 from motionsim.load import Load, Profile, Sample, Segment
 from motionsim.motor import BrushedDc, Pmsm
 from motionsim.starting import Start, with_start
-from motionsim.transient import Trace, follow
+from motionsim.transient import Trace, Travel, follow
 
 SRC = Source(kind="synthetic")
 BASE = OperatingPoint(v_dc=V_REF, i_rms=0.0, modulation_index=0.0, power_factor=1.0, f_sw=8000.0, t_sink=60.0)
@@ -64,7 +64,7 @@ def test_a_pulsed_motion_reports_the_top_of_the_pulse_not_its_average() -> None:
             Segment(duration=0.2, speed_start=600, speed_end=600),
         ]
     )
-    _, trace = follow(device(), DC, Load(inertia=0.01), profile, BASE)
+    _, trace = follow(device(), DC, BASE, Travel(Load(inertia=0.01), profile))
     assert trace.peak == max(trace.tj)
     assert trace.peak > trace.tj.mean() + 1.0
     assert trace.time[trace.peak_index] <= 0.02 + 1e-9  # reached while it pushes
@@ -82,7 +82,7 @@ def test_held_still_after_an_instant_it_could_not_solve_the_rotor_stands_where_i
     temperature wherever the rotor is taken to stand."""
     part = device(rth_d)
     samples = [instant(0.0, 0.01, 1e6, torque)] + [instant(0.01 + 0.05 * k, 0.05, 0.0, torque) for k in range(20)]
-    cycle, trace = follow(part, PMSM, None, None, BASE, samples=samples)
+    cycle, trace = follow(part, PMSM, BASE, Travel(samples=samples))
     assert cycle.steps[0].point is None
     assert trace.tj[0] == BASE.t_sink
     held = hottest(at_speed_and_torque(part, PMSM, 0.0, torque, BASE).result)
@@ -92,7 +92,7 @@ def test_held_still_after_an_instant_it_could_not_solve_the_rotor_stands_where_i
 def test_held_still_after_a_rest_the_rotor_stands_where_it_heats_most() -> None:
     part = device()
     samples = [instant(0.0, 0.01, 0.0, 0.0)] + [instant(0.01 + 0.05 * k, 0.05, 0.0, 4.0) for k in range(20)]
-    _, trace = follow(part, PMSM, None, None, BASE, samples=samples)
+    _, trace = follow(part, PMSM, BASE, Travel(samples=samples))
     held = hottest(at_speed_and_torque(part, PMSM, 0.0, 4.0, BASE).result)
     assert trace.peak == pytest.approx(held, abs=0.05)
 
@@ -150,7 +150,7 @@ def test_what_the_link_gives_is_the_shaft_work_and_every_loss() -> None:
     """A brushed motor at steady speed: V·I = torque·speed + R·I², and the stage's loss on top."""
     torque, rpm = 5.0, 600.0
     profile = Profile(segments=[Segment(duration=0.5, speed_start=rpm, speed_end=rpm)])
-    cycle = follow(device(), DC, Load(constant_torque=torque), profile, BASE, per_segment=2)[0]
+    cycle = follow(device(), DC, BASE, Travel(Load(constant_torque=torque), profile, per_segment=2))[0]
     shaft = torque * rpm * 2 * np.pi / 60
     copper = DC.r * (torque / DC.kt) ** 2
     stage = cycle.mean_loss

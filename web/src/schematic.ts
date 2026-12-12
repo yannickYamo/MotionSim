@@ -54,6 +54,8 @@ interface SchematicInput {
   tSink: number;
   vdc: number | null; // null until the user has given the supply
   fet: boolean;
+  /** The part is GaN: its switches are drawn without a body diode. */
+  gan?: boolean;
   blocked: boolean;
   /** The part on the drawing is ruled out at this design point. */
   ruledOut?: boolean;
@@ -131,6 +133,7 @@ function legSwitch(input: SchematicInput, legs: number[], k: number, side: "high
     text: shown,
     over,
     fet: input.fet,
+    gan: input.gan,
     pack: input.pack,
     ruledOut: failing,
   });

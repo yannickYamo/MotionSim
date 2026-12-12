@@ -262,6 +262,37 @@ class Result:
 
 # The problem of an instant of a motion whose junction has no stable temperature: the part
 # fails there.
+@dataclass(frozen=True)
+class Span:
+    """What the roles of a stage span: the time their waveforms cover and what the stage
+    delivers over it."""
+
+    period: float  # s the role waveforms span
+    p_out: float  # W the stage delivers
+    stalled: bool = False  # the output is not turning: the period stands for the rotor's places, not for time
+
+
+@dataclass(frozen=True)
+class Solving:
+    """How the temperatures of a stage are settled."""
+
+    tolerance: float = 0.01  # K between the temperatures assumed and those worked out
+    max_iterations: int = 200
+    variant: str = "typical"  # which end of the thermal assumptions: typical, low or high
+    spread: bool = True  # the range across the thermal assumptions is worked out too
+
+
+@dataclass(frozen=True)
+class Said:
+    """What the caller of a solve already has to say of the stage, carried into the result."""
+
+    notes: list[str] | None = None
+    outside: list[str] | None = None  # notes that put the point outside what is characterised
+
+
+USUAL = Solving()
+NOTHING_SAID = Said()
+
 NO_STABLE = "no stable junction temperature"
 
 

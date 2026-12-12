@@ -5,9 +5,15 @@
 
 import type { KeptPart, Phase, Segment, Setup } from "./api";
 import { EDGE_LIMITS, initial, KEY, partsHeld, POINT_KEYS, save as saveState, STALE_KEYS } from "./state";
+import { stagePartIds, stagePartsRenamed } from "./stagekeep";
+import { usualNow } from "./unit/journey";
+import { controllerOf } from "./controllerstate";
+import { BUCK_RAILS, freshRailValues, LINK_PARTS } from "./link";
+import { railOwnOf } from "./supplyown";
+import type { LinkChoices, RailValues, RailWays } from "./link";
 import type { LoadItem, Mission, MotorItem, Point, State, Tab } from "./state";
 import type { MotorEntry } from "./motorentry";
-import { MOST } from "./steps";
+import { MOST, REQUIREMENTS, STEPS, WALK } from "./steps";
 
 type Json = Record<string, unknown>;
 
@@ -211,16 +217,125 @@ function fromV10(saved: Json): Json {
   };
 }
 
+/** The DC link's parts as kept: each on, off or as usual, and its figures as typed. */
+function linkOf(saved: unknown, fresh: LinkChoices): LinkChoices {
+  const kept = like(saved, fresh);
+  for (const part of LINK_PARTS) kept[part] = oneOf(kept[part], ["", "on", "off"] as const, "");
+  return kept;
+}
+
+/** The rails' ways as kept: a rail's name with a way's, both short words. */
+function railWaysOf(saved: unknown): RailWays {
+  if (!isRecord(saved)) return {};
+  const word = (v: unknown): v is string => typeof v === "string" && /^[a-z0-9_]{1,40}$/.test(v);
+  return Object.fromEntries(Object.entries(saved).filter(([k, v]) => word(k) && word(v))) as RailWays;
+}
+
+/** The buck rails' entered values as kept: text for each known rail, or empty. */
+function railValuesOf(saved: unknown): RailValues {
+  const kept = freshRailValues();
+  if (!isRecord(saved)) return kept;
+  for (const rail of BUCK_RAILS) {
+    const was = saved[rail];
+    if (!isRecord(was)) continue;
+    for (const k of ["henry_uh", "farad_uf"] as const)
+      if (typeof was[k] === "string") kept[rail][k] = was[k].slice(0, 20);
+  }
+  return kept;
+}
+
+/** What the product must do, as kept: "<application>.<requirement>" names, each a finite
+ *  figure. Nothing kept, or nothing of that shape, is no requirement entered. */
+function requirementsOf(saved: unknown): Pick<State, "requirements"> {
+  if (!isRecord(saved)) return {};
+  const name = (k: string) => /^[a-z_]{1,40}\.[a-z_]{1,40}$/.test(k);
+  const kept = Object.entries(saved).filter(([k, v]) => name(k) && isNumber(v));
+  return kept.length ? { requirements: Object.fromEntries(kept) as Record<string, number> } : {};
+}
+
+/** The product as kept: a unit's file, and what the product must do. */
+const heldOf = (saved: Json) => ({ ...unitOf(saved), ...requirementsOf(saved.requirements) });
+
+/** What the user set on the power path, as kept: the link's parts and the rails' ways. */
+const pathOf = (saved: Json, fresh: State): Pick<State, "link" | "railWays" | "rails" | "railOwn"> => ({
+  link: linkOf(saved.link, fresh.link),
+  railWays: railWaysOf(saved.railWays),
+  rails: railValuesOf(saved.rails),
+  railOwn: railOwnOf(saved.railOwn),
+});
+
+/** The battery power unit as kept: a record of its sections, each a record of figures and
+ *  words, or none (a stage taken out); anything else is no unit. */
+function unitOf(saved: Json): Pick<State, "unit" | "unitOwn"> {
+  const u = saved.unit;
+  if (!isRecord(u) || !isRecord(u.pack) || !isRecord(u.output) || !isRecord(u.load))
+    return { unit: null, unitOwn: false };
+  const section = (v: unknown) => (isRecord(v) ? (plain(v) as Json) : null);
+  const whole = (v: unknown) => isNumber(v) || typeof v === "string";
+  const kept = Object.fromEntries(Object.entries(u).map(([k, v]) => [k, whole(v) ? v : section(v)]));
+  return { unit: kept as unknown as State["unit"], unitOwn: saved.unitOwn === true };
+}
+
+/** The parts brought for each stage, as kept: a list of part ids by stage. */
+function stageOwnOf(saved: unknown): State["stageOwn"] {
+  if (!isRecord(saved)) return {};
+  return Object.fromEntries(
+    Object.entries(saved)
+      .map(([list, ids]) => [list, texts(ids)] as const)
+      .filter(([, ids]) => ids.length),
+  );
+}
+
+/** The stages' parts held to those the page holds: the front end's and those brought for a
+ *  stage are let go, and a unit's part goes back to the usual unit's for its slot. */
+const stagesHeld = (state: State, known: Set<string>): Partial<State> =>
+  stagePartsRenamed(state, (id) => id, known, usualNow());
+
+/** The last step the page has. */
+const LAST = STEPS.length - 1;
+
+/** A step of walk 2 in this walk: the power path became the design, and what came after it
+ *  moved on by one to make room for what the product must do. */
+const fromWalk2 = (v: number): number => (v >= 1 ? v + 1 : v);
+
+/** A page kept before the walk was marked numbered its five steps from the part: each is moved on
+ *  by two into walk 2, then into this walk, so the user lands where they were. A page of walk 2
+ *  is moved into this walk. Either way, a page that had gone past the application has been
+ *  through what its product must do, as walk 2 took it from the practice card. */
+function inThisWalk(saved: Json): Json {
+  if (saved.walk === WALK) return saved;
+  const OLD_LAST = saved.walk === 2 ? 6 : 4;
+  const by = saved.walk === 2 ? 0 : 2;
+  if ("walk" in saved && saved.walk !== 2) return saved;
+  const moved = (v: unknown) => (isNumber(v) && Number.isInteger(v) && v >= 0 && v <= OLD_LAST ? fromWalk2(v + by) : v);
+  const out: Json = { ...saved, walk: WALK };
+  if ("step" in saved) out.step = moved(saved.step);
+  if ("reached" in saved) out.reached = moved(saved.reached);
+  if (Array.isArray(saved.visited)) {
+    const visited = saved.visited.map(moved);
+    if (visited.some((k) => isNumber(k) && k > REQUIREMENTS)) visited.push(REQUIREMENTS);
+    out.visited = visited;
+  }
+  return out;
+}
+
 /** The steps opened. Kept before the page kept them, every step up to the furthest one
  *  opened is taken as opened, as the rail then showed them. */
 function visitedOf(saved: Json): number[] {
-  const step = whole(saved.step, 0, 4, 0);
+  const step = whole(saved.step, 0, LAST, 0);
   if (Array.isArray(saved.visited)) {
-    const kept = saved.visited.filter((k): k is number => isNumber(k) && Number.isInteger(k) && k >= 0 && k <= 4);
+    const kept = saved.visited.filter((k): k is number => isNumber(k) && Number.isInteger(k) && k >= 0 && k <= LAST);
     return [...new Set(kept)].sort();
   }
-  const furthest = Math.max(whole(saved.reached, 0, 4, 0), step);
+  const furthest = Math.max(whole(saved.reached, 0, LAST, 0), step);
   return Array.from({ length: furthest + 1 }, (_, k) => k);
+}
+
+/** Where the user was: the walk, the step open, the furthest opened, and every one opened. */
+function placeOf(saved: Json, fresh: State): Pick<State, "walk" | "step" | "reached" | "visited"> {
+  const step = whole(saved.step, 0, LAST, fresh.step);
+  const reached = Math.max(whole(saved.reached, 0, LAST, fresh.reached), step);
+  return { walk: WALK, step, reached, visited: visitedOf(saved) };
 }
 
 /**
@@ -236,9 +351,16 @@ function shaped(raw: unknown, setup: Setup, keepDevices = false): State | null {
     !Array.isArray(saved.devices)
   )
     return null;
-  const state = drawnFrom(saved, setup, keepDevices);
-  // An application is kept only while its made-up part is still one the engine offers.
-  if (!setup.devices.some((d) => d.id === state.application && d.practice)) state.application = "";
+  const state = drawnFrom(inThisWalk(saved), setup, keepDevices);
+  // The stages' parts, each one this page holds (or, from a setup, will bring again).
+  state.stageOwn = stageOwnOf(saved.stageOwn);
+  const controller = controllerOf(saved.controller);
+  if (controller) state.controller = controller;
+  if (!keepDevices) Object.assign(state, stagesHeld(state, new Set(setup.devices.map((d) => d.id))));
+  // An application is kept only while its made-up part is still one the engine offers; the
+  // battery power unit is the application wherever its file is kept.
+  if (state.unit) state.application = "unit";
+  else if (!setup.devices.some((d) => d.id === state.application && d.practice)) state.application = "";
   partsHeld(state);
   return "phases" in saved ? state : asSaved(state);
 }
@@ -253,6 +375,16 @@ function asSaved(state: State): State {
     loadTouched: state.loadTouched || state.loadKind !== "",
     loadPicked: "",
     loadSet: state.loadSet.map((x) => (x.id.startsWith("own-") ? x : { ...x, id: `own-${x.id}` })),
+  };
+}
+
+/** The supply's choices of a saved session, each one the page offers: the mains' phases and the battery's. */
+type SupplyChoices = Pick<State["conditions"], "mains_phases" | "pack_chemistry" | "pack_absorber">;
+function supplyChoices(kept: Record<string, unknown>): SupplyChoices {
+  return {
+    mains_phases: oneOf(kept.mains_phases, ["1", "3"] as const, "1"),
+    pack_chemistry: oneOf(kept.pack_chemistry, ["li-ion", "lfp"] as const, "li-ion"),
+    pack_absorber: oneOf(kept.pack_absorber, ["", "resistor", "brakes"] as const, ""),
   };
 }
 
@@ -289,7 +421,7 @@ function drawnFrom(saved: Json, setup: Setup, keepDevices: boolean): State {
       cooling: oneOf(conditions.cooling, COOLINGS, fresh.conditions.cooling),
       interface: oneOf(conditions.interface, ["", "pad"] as const, ""),
       edge_limit: oneOf(conditions.edge_limit, EDGE_LIMITS, fresh.conditions.edge_limit),
-      mains_phases: oneOf(conditions.mains_phases, ["1", "3"] as const, "1"),
+      ...supplyChoices(conditions),
       ...yesOrNo(conditions),
       fe_tie: oneOf(conditions.fe_tie, ["", "on", "off"] as const, ""),
       sized: oneOf(conditions.sized, ["", "rth_sink", "board_area"] as const, ""),
@@ -306,6 +438,8 @@ function drawnFrom(saved: Json, setup: Setup, keepDevices: boolean): State {
     start: like(saved.start, fresh.start),
     map: like(saved.map, fresh.map),
     event: eventOf(saved.event, fresh.event),
+    ...pathOf(saved, fresh),
+    ...heldOf(saved),
     sweep: like(saved.sweep, fresh.sweep),
     segments: segmentsOf(saved.segments, fresh.segments),
     phases: phasesOf(saved.phases),
@@ -318,9 +452,7 @@ function drawnFrom(saved: Json, setup: Setup, keepDevices: boolean): State {
     focus,
     focusPicked: saved.focusPicked === true && focus !== null,
     // A step or a tab the page does not have would leave it with nothing to draw.
-    step: whole(saved.step, 0, 4, fresh.step),
-    reached: Math.max(whole(saved.reached, 0, 4, fresh.reached), whole(saved.step, 0, 4, fresh.step)),
-    visited: visitedOf(saved),
+    ...placeOf(saved, fresh),
     tab: tabOf(saved.tab, fresh.tab),
     compare: oneOf(saved.compare, COMPARES, fresh.compare),
     metric: oneOf(saved.metric, ["loss", "tj", "efficiency"] as const, fresh.metric),
@@ -374,7 +506,7 @@ interface Engine {
  */
 export async function keptBack(state: State, setup: Setup, parts: KeptPart[], engine: Engine): Promise<Setup> {
   const known = (s: Setup) => new Set(s.devices.map((d) => d.id));
-  const wanted = new Set([...state.devices, ...state.added]);
+  const wanted = new Set([...state.devices, ...state.added, ...stagePartIds(state)]);
   const missing = parts.filter((p) => wanted.has(p.id) && !known(setup).has(p.id));
   let now = setup;
   if (missing.length) {
@@ -382,11 +514,13 @@ export async function keptBack(state: State, setup: Setup, parts: KeptPart[], en
     now = await engine.setup();
   }
   const have = known(now);
-  const before = state.devices.length + state.added.length;
+  const before = JSON.stringify([state.devices, state.added, state.stageOwn, state.unit, state.conditions]);
   state.devices = state.devices.filter((d) => have.has(d));
   state.added = state.added.filter((d) => have.has(d));
   if (state.focus && !have.has(state.focus)) state.focus = null;
+  Object.assign(state, stagesHeld(state, have));
   const mended = partsHeld(state);
-  if (mended || state.devices.length + state.added.length !== before) (engine.save ?? saveState)(state);
+  const after = JSON.stringify([state.devices, state.added, state.stageOwn, state.unit, state.conditions]);
+  if (mended || after !== before) (engine.save ?? saveState)(state);
   return now;
 }

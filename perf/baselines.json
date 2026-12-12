@@ -1,0 +1,33 @@
+{
+ "13th Gen Intel(R) Core(TM) i7-1365U | held to 4 fast cores of 12 | Python 3.12.3": {
+  "drive answer after a change, example": 1.778,
+  "drive answer after a change, example-gan": 0.076,
+  "drive answer after a change, example-mosfet": 0.182,
+  "drive answer after a change, example-mosfet-40v": 0.162,
+  "drive answer after a change, example-mosfet-80v": 0.224,
+  "drive answer after a change, example-sic": 0.327,
+  "drive answer after a change, example-sic-module": 0.278,
+  "first answer, example": 1.643,
+  "first answer, example-gan": 0.078,
+  "first answer, example-mosfet": 0.186,
+  "first answer, example-mosfet-40v": 0.149,
+  "first answer, example-mosfet-80v": 0.196,
+  "first answer, example-sic": 0.359,
+  "first answer, example-sic-module": 0.265,
+  "from nothing: first answer, example": 3.069,
+  "from nothing: first answer, example-gan": 0.708,
+  "from nothing: first answer, example-mosfet": 0.952,
+  "from nothing: first answer, example-mosfet-40v": 0.902,
+  "from nothing: first answer, example-mosfet-80v": 0.895,
+  "from nothing: first answer, example-sic-module": 1.064,
+  "from nothing: unit answer, cold": 3.34,
+  "not held to the fast cores: drive answer after a change, example": 1.758,
+  "not held to the fast cores: unit answer, cold": 2.73,
+  "unit answer, asked again": 0.001,
+  "unit answer, cold": 2.826,
+  "unit, a part swapped": 1.156,
+  "unit, a stage's parts ranked": 0.17,
+  "washing machine, front end's parts ranked": 0.248,
+  "washing machine, load margin": 15.581
+ }
+}

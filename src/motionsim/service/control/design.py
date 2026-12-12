@@ -9,6 +9,7 @@ from dataclasses import replace
 from typing import Any
 
 from motionsim import guard
+from motionsim.control.paced import scheme_of
 from motionsim.control.plant import simple_load
 from motionsim.control.presets import BUILDERS, Design, chosen
 from motionsim.control.scheme import Scheme, scheme_from
@@ -163,10 +164,45 @@ def _load_torque(load: Any, design: Design, taken: list[str]):
     return simple_load(viscous=abs(design.torque) / max(abs(design.omega), 1e-9) if design.omega else 0.0)
 
 
+def _winding_torque(motor: Any, rpm: float, torque: float) -> float:
+    """N·m the windings make for a torque at the shaft: iron loss is torque the shaft never
+    sees, and the windings supply it, as in the loss engine."""
+    w = abs(rpm) * math.pi / 30.0
+    iron = motor.iron_loss(rpm) if w > 0 else 0.0
+    return torque + (math.copysign(iron / w, rpm) if iron else 0.0)
+
+
+def _settled_point(motor: Any, device: Any, op: Any, rpm: float, asked: float) -> tuple[float, Any]:
+    """The share of the DC voltage the stage can use, and the motor's settled state at the
+    design point within it, its inductances taken as constants."""
+    from motionsim.drivers import _usable
+
+    plain = motor.model_copy(update={"i_sat": None})
+    usable = 1.0 - 2.0 * (op.t_dead + op.t_min_pulse) * op.f_sw
+    if device is not None:
+        usable = _usable(device, op, plain.stage(rpm, asked, op.v_dc, op.pwm).i_peak)
+    return usable, plain.model_copy(update={"usable_voltage": usable}).state(rpm, asked, op.v_dc, op.pwm)
+
+
+def _taken_where_not_given(design: Design, inertia: float | None) -> list[str]:
+    """What is said of the inertia and the current limit taken where the request gives none."""
+    said = []
+    if inertia is None:
+        said.append(
+            f"no inertia is given: {written(design.shaft_inertia, 3)} kg·m² is taken, which the torque limit runs "
+            "up to the design speed in a quarter of a second"
+        )
+    if design.i_limit is None:
+        said.append(
+            f"the motor gives no current limit: the drive is set to {written(design.limit / math.sqrt(2), 3)} A rms, "
+            "1.5 times the design point's current"
+        )
+    return said
+
+
 def _designed(data: dict, workspace: Workspace) -> tuple[Design, dict]:
     """The design a request describes, as the presets are tuned from it, and what else the
     run needs: the device, the conditions with the gate drive in use, and what was taken."""
-    from motionsim.drivers import _usable
     from motionsim.service.verdict.common import _gate, _switched
 
     motor = _pmsm(data)
@@ -182,15 +218,8 @@ def _designed(data: dict, workspace: Workspace) -> tuple[Design, dict]:
         op = gate.op
     if motor.i_sat:
         taken.append("the motor's inductances are taken as constants: saturation is left out of the control lab")
-    # Iron loss is torque the shaft never sees: the windings supply it, as in the loss engine.
-    w = abs(rpm) * math.pi / 30.0
-    iron = motor.iron_loss(rpm) if w > 0 else 0.0
-    asked = torque + (math.copysign(iron / w, rpm) if iron else 0.0)
-    plain = motor.model_copy(update={"i_sat": None})
-    usable = 1.0 - 2.0 * (op.t_dead + op.t_min_pulse) * op.f_sw
-    if device is not None:
-        usable = _usable(device, op, plain.stage(rpm, asked, op.v_dc, op.pwm).i_peak)
-    state = plain.model_copy(update={"usable_voltage": usable}).state(rpm, asked, op.v_dc, op.pwm)
+    asked = _winding_torque(motor, rpm, torque)
+    usable, state = _settled_point(motor, device, op, rpm, asked)
     inertia, load = _shaft(data, taken)
     application = _application(data, taken)
     i_design = math.hypot(state.i_d, state.i_q)
@@ -219,16 +248,7 @@ def _designed(data: dict, workspace: Workspace) -> tuple[Design, dict]:
         weight=_weight(load),
         gear=float(getattr(load, "gear_ratio", 1.0)) if load is not None and not isinstance(load, list) else 1.0,
     )
-    if inertia is None:
-        taken.append(
-            f"no inertia is given: {written(design.shaft_inertia, 3)} kg·m² is taken, which the torque limit runs "
-            "up to the design speed in a quarter of a second"
-        )
-    if design.i_limit is None:
-        taken.append(
-            f"the motor gives no current limit: the drive is set to {written(design.limit / math.sqrt(2), 3)} A rms, "
-            "1.5 times the design point's current"
-        )
+    taken += _taken_where_not_given(design, inertia)
     design = replace(design, inertia=design.shaft_inertia, inertia_assumed=inertia is None)
     design = replace(design, load_at=_mean_load(load, design), load_peak_at=_mean_load(load, design, peak=True))
     return design, {
@@ -259,12 +279,12 @@ def _drop(device, op, current: float) -> tuple[float, float]:
 def _lines(device, motor, rpm: float, torque: float, op) -> tuple[float, float, float, float] | None:
     """The stage's conduction and switching as two lines in the current (v0, r, e0, e1),
     through the loss engine's own answer at the design point and at half its torque."""
-    from motionsim.drivers import at_speed_and_torque
+    from motionsim.drivers import Asking, at_speed_and_torque
     from motionsim.service.shapes import _result
 
     points = []
     for share in (1.0, 0.5):
-        found = at_speed_and_torque(device, motor, rpm, share * torque, op, spread=False)
+        found = at_speed_and_torque(device, motor, rpm, share * torque, op, Asking(spread=False))
         shaped = _result(found.result, device.ratings.tj_max, op.parallel)
         points.append((found.stage.i_peak, shaped["conduction"], shaped["switching"]))
     (i1, c1, s1), (i2, c2, s2) = points
@@ -325,11 +345,11 @@ def _schemes_named(design: Design) -> str:
 def _scheme(data: dict, design: Design) -> Scheme:
     given = data.get("scheme")
     if given in (None, ""):
-        return BUILDERS[chosen(design)[0]](design)
+        return scheme_of(chosen(design)[0], design)
     if isinstance(given, str):
         if given not in BUILDERS:
             raise Refusal(f"there is no scheme called {given}", f"one of {_schemes_named(design)}", "scheme")
-        return BUILDERS[given](design)
+        return scheme_of(given, design)  # the proposed one sampled as proposed (control/paced.py)
     return scheme_from(given)
 
 

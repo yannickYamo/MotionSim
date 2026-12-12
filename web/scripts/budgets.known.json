@@ -1,0 +1,34 @@
+{
+  "misses": [
+    {
+      "width": 1440,
+      "state": "washing machine: power path on the mains",
+      "check": "moved",
+      "measured": "59 px",
+      "sometimes": true,
+      "reason": "on the mains the path's answer brings its reason and what it assumes under the line, and the front end's section under them goes down; the room is not held yet (D310). Seen in one walk of three since the front end's inductor is worked out with it, by when the path's answer lands against the press"
+    },
+    {
+      "width": 1440,
+      "state": "robot joint: own part beside",
+      "check": "moved",
+      "measured": "49 px",
+      "reason": "a second part read from a file brings the chooser of which part is on the drawing, above the figures: the answer to the user's own act, which comes once the file is read (D310)"
+    },
+    {
+      "width": 390,
+      "state": "robot joint: own part beside",
+      "check": "moved",
+      "measured": "85 px",
+      "reason": "a second part read from a file brings the chooser of which part is on the drawing, above the figures: the answer to the user's own act, which comes once the file is read (D310)"
+    },
+    {
+      "width": 390,
+      "state": "washing machine: power path on the mains",
+      "check": "moved",
+      "measured": "87 px",
+      "sometimes": true,
+      "reason": "the same as at 1440 px; seen in two walks of four, by when the path's answer lands against the press (D310)"
+    }
+  ]
+}

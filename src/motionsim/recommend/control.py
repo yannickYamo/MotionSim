@@ -146,7 +146,7 @@ def d_axis_current(total: Callable[[float], float | None], least: float, floor: 
 def least_loss_d_axis(device: Device, motor, rpm: float, torque: float, op: OperatingPoint) -> Recommendation | None:
     """The d-axis advice for a permanent-magnet motor at a speed and torque. None for a motor
     that has no d-axis current to choose, and where no other value loses less."""
-    from motionsim.drivers import at_speed_and_torque
+    from motionsim.drivers import Asking, at_speed_and_torque
     from motionsim.motor.machines import Pmsm
     from motionsim.motor.stage import Unreachable
 
@@ -167,7 +167,7 @@ def least_loss_d_axis(device: Device, motor, rpm: float, torque: float, op: Oper
             # that the loss at least current is the one the results show.
             share = held.flux_share(held.state(rpm, torque, op.v_dc, op.pwm)) / at_least
             weighed = held.model_copy(update={"p_iron": (held.p_iron or 0.0) * share**2})
-            point = at_speed_and_torque(device, weighed, rpm, torque, op, spread=False)
+            point = at_speed_and_torque(device, weighed, rpm, torque, op, Asking(spread=False))
         except (Unreachable, ThermalRunaway, ValueError):
             return None
         return point.stage.p_motor_loss + point.result.p_inverter

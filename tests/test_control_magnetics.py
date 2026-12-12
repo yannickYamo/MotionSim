@@ -19,7 +19,7 @@ LD, LQ, PSI, I_R, P = 0.4e-3, 0.9e-3, 0.012, 20.0, 4
 
 
 def test_with_no_saturation_the_map_is_the_linear_machine():
-    m = calibrated(LD, LQ, PSI, I_R, 1.0, 1.0, 0.0)
+    m = calibrated(LD, LQ, PSI, I_R, (1.0, 1.0, 0.0))
     for i_d, i_q in ((0.0, 0.0), (-12.0, 30.0), (8.0, -5.0)):
         psi_d, psi_q = m.fluxes(i_d, i_q)
         assert psi_d == pytest.approx(PSI + LD * i_d, rel=1e-12)
@@ -29,7 +29,7 @@ def test_with_no_saturation_the_map_is_the_linear_machine():
 
 def test_the_calibration_gives_back_its_three_shares_and_the_small_signal_inductances():
     d, q, x = 0.8, 0.65, 0.07
-    m = calibrated(LD, LQ, PSI, I_R, d, q, x)
+    m = calibrated(LD, LQ, PSI, I_R, (d, q, x))
     psi_d, _ = m.fluxes(I_R, 0.0)
     assert (psi_d - PSI) / I_R == pytest.approx(d * LD, rel=1e-9)
     psi_d, psi_q = m.fluxes(0.0, I_R)
@@ -41,7 +41,7 @@ def test_the_calibration_gives_back_its_three_shares_and_the_small_signal_induct
 
 
 def test_the_map_is_reciprocal_so_its_torque_is_an_energy_s():
-    m = calibrated(LD, LQ, PSI, I_R, 0.8, 0.65, 0.07)
+    m = calibrated(LD, LQ, PSI, I_R, (0.8, 0.65, 0.07))
     psi_d, psi_q, e = 0.011, 0.012, 1e-7
     did_dq = (m.currents(psi_d, psi_q + e)[0] - m.currents(psi_d, psi_q - e)[0]) / (2 * e)
     diq_dd = (m.currents(psi_d + e, psi_q)[1] - m.currents(psi_d - e, psi_q)[1]) / (2 * e)
@@ -61,11 +61,11 @@ def test_under_load_the_q_inductance_and_the_magnet_flux_fall():
 
 def test_shares_that_make_no_proper_energy_are_refused_in_words():
     with pytest.raises(ValueError, match="share"):
-        calibrated(LD, LQ, PSI, I_R, 1.2, 0.7, 0.05)
+        calibrated(LD, LQ, PSI, I_R, (1.2, 0.7, 0.05))
     with pytest.raises(ValueError, match="share"):
-        calibrated(LD, LQ, PSI, I_R, 0.9, 0.7, 0.6)
+        calibrated(LD, LQ, PSI, I_R, (0.9, 0.7, 0.6))
     with pytest.raises(ValueError, match="above nought"):
-        calibrated(LD, LQ, -PSI, I_R, 0.9, 0.7, 0.05)
+        calibrated(LD, LQ, -PSI, I_R, (0.9, 0.7, 0.05))
 
 
 def test_the_kind_of_motor_is_read_from_its_saliency():
@@ -82,7 +82,7 @@ def _driven(machine: Machine, v: tuple[float, float], steps: int, h: float) -> P
 
 def test_a_plant_with_linear_iron_runs_as_the_constant_inductance_plant():
     linear = Machine(0.05, LD, LQ, PSI, P)
-    mapped = Machine(0.05, LD, LQ, PSI, P, calibrated(LD, LQ, PSI, I_R, 1.0, 1.0, 0.0))
+    mapped = Machine(0.05, LD, LQ, PSI, P, calibrated(LD, LQ, PSI, I_R, (1.0, 1.0, 0.0)))
     a = _driven(linear, (6.0, 2.0), 400, 50e-6)
     b = _driven(mapped, (6.0, 2.0), 400, 50e-6)
     assert (b.i_d, b.i_q, b.torque) == pytest.approx((a.i_d, a.i_q, a.torque), rel=1e-9, abs=1e-9)
@@ -128,7 +128,7 @@ def test_on_a_free_shaft_the_linear_plant_and_an_unsaturating_map_agree():
     ends = []
     for machine in (
         Machine(rs, ld, lq, psi, P),
-        Machine(rs, ld, lq, psi, P, calibrated(ld, lq, psi, 20.0, 1.0, 1.0, 0.0)),
+        Machine(rs, ld, lq, psi, P, calibrated(ld, lq, psi, 20.0, (1.0, 1.0, 0.0))),
     ):
         plant = Plant(machine, inertia=1e-5)
         plant.start(0.0, 10.0, 200.0, 0.3)

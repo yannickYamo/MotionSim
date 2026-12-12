@@ -27,8 +27,10 @@ STAGES = {
 def through(which: str, power=STEP, *, returns=False, feed_forward=True, record=0, capacitance=None):
     line, henry, farad, f_s, v_ref = STAGES[which]
     farad = capacitance or farad
-    gains = control.tuned(line, v_ref, 1500.0, henry, farad, f_s, returns=returns, feed_forward=feed_forward)
-    return gains, control.link_through(line, True, gains, farad, T, power, v_start=v_ref, record=record)
+    gains = control.tuned(line, control.Stage(1500.0, henry, farad, returns), v_ref, f_s, feed_forward=feed_forward)
+    return gains, control.link_through(
+        line, True, gains, control.DcLink(farad, v_ref), control.Draw(T, power), record=record
+    )
 
 
 def test_one_phase_gives_its_power_in_pulses_and_the_link_moves_by_the_closed_form() -> None:
@@ -85,13 +87,17 @@ def test_braking_charges_the_link_of_a_stage_that_gives_nothing_back() -> None:
 
 
 def test_a_rectifier_s_link_follows_the_crests_and_rises_on_braking() -> None:
-    r = control.link_through(ONE, False, None, 1.27e-3, T, np.full_like(T, 1500.0), v_start=310.0)
+    r = control.link_through(ONE, False, None, control.DcLink(1.27e-3, 310.0), control.Draw(T, np.full_like(T, 1500.0)))
     assert r.v_max == pytest.approx(ONE.peak, rel=0.002)
     assert r.ripple == pytest.approx(0.10 * ONE.peak, rel=0.1)  # the capacitance its solve sizes for a tenth
     assert r.thd is None and r.i_peak > 5 * math.sqrt(2) * 1500.0 / 230.0
-    six = control.link_through(THREE, False, None, 100e-6, T, np.full_like(T, 1500.0), v_start=540.0)
+    six = control.link_through(
+        THREE, False, None, control.DcLink(100e-6, 540.0), control.Draw(T, np.full_like(T, 1500.0))
+    )
     assert six.v_max == pytest.approx(THREE.peak, rel=0.002) and six.ripple < 0.14 * THREE.peak
-    up = control.link_through(ONE, False, None, 1.27e-3, T, np.where(T < 0.02, 300.0, -800.0), v_start=310.0)
+    up = control.link_through(
+        ONE, False, None, control.DcLink(1.27e-3, 310.0), control.Draw(T, np.where(T < 0.02, 300.0, -800.0))
+    )
     assert up.v_max > ONE.peak + 100.0
 
 
@@ -224,8 +230,8 @@ def test_a_capacitor_too_small_to_carry_the_drive_ends_the_link_s_run() -> None:
 
 def test_a_rectifier_s_line_current_goes_both_ways() -> None:
     steady = np.full_like(T, 1500.0)
-    one = control.link_through(ONE, False, None, 1.27e-3, T, steady, v_start=310.0)
+    one = control.link_through(ONE, False, None, control.DcLink(1.27e-3, 310.0), control.Draw(T, steady))
     assert one.i_line.min() == pytest.approx(-one.i_line.max(), rel=0.05) and one.i_line.max() > 20.0
-    six = control.link_through(THREE, False, None, 100e-6, T, steady, v_start=540.0)
+    six = control.link_through(THREE, False, None, control.DcLink(100e-6, 540.0), control.Draw(T, steady))
     assert six.i_line.min() == pytest.approx(-six.i_line.max(), rel=0.05)
     assert float(np.mean(six.i_line == 0.0)) > 0.3  # a line rests at least the third of the time it is the middle one

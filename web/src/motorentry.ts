@@ -34,6 +34,17 @@ const NOUN_OF: Record<string, Record<string, string>> = {
 /** Magnets set into or under the rotor's face: the two axes differ in inductance. */
 const SALIENT = new Set(["inset", "interior"]);
 
+/** The inductance figures a permanent-magnet motor with these magnets is given by: one L, or Ld and Lq. */
+export const inductanceKeys = (magnets: string): string[] => (SALIENT.has(magnets) ? ["ld", "lq"] : ["l"]);
+
+/** A motor's figures as the engine takes them: its inductance in the one form its magnets have
+ *  (one L, or Ld and Lq), so a figure still held from the last application's other form is not sent. */
+export function motorSent(motor: Record<string, string | number>): Record<string, string | number> {
+  if (motor.magnets === undefined) return motor;
+  const keep = inductanceKeys(String(motor.magnets));
+  return Object.fromEntries(Object.entries(motor).filter(([k]) => !["l", "ld", "lq"].includes(k) || keep.includes(k)));
+}
+
 interface FieldLike {
   key: string;
   label: string;

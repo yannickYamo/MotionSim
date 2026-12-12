@@ -22,6 +22,8 @@ let shown = false;
 let warm = false;
 let waiting = 0;
 let cooling = 0;
+/** ms a control come under the pointer waits once the pointer moves on it; null when none does. */
+let armed: number | null = null;
 
 /** The control a tip belongs to, from whatever in it is pointed at. */
 function sourceOf(target: EventTarget | null): HTMLElement | null {
@@ -153,6 +155,7 @@ function show(el: HTMLElement): void {
  *  it is left and come back to. */
 function hide(): void {
   window.clearTimeout(waiting);
+  armed = null;
   if (!shown) return;
   shown = false;
   at?.classList.remove("is-tipped");
@@ -172,14 +175,31 @@ function leave(): void {
   if (warm) cooling = window.setTimeout(() => (warm = false), COOL);
 }
 
-function enter(el: HTMLElement, wait: number): void {
+/** `moved` is whether the control was come to: the keyboard and a finger do, and so does a
+ *  pointer that moves. A control drawn under a pointer that rests (the page changed, the hand
+ *  did not) was not pointed at: it waits for the pointer to move on it. */
+function enter(el: HTMLElement, wait: number, moved = true): void {
   leave();
   at = el;
   take(el);
   window.clearTimeout(cooling);
   const after = warm ? 0 : el.dataset.tipWait === "quick" ? Math.min(wait, QUICK) : wait;
+  if (moved) begin(el, after);
+  else armed = after;
+}
+
+function begin(el: HTMLElement, after: number): void {
+  armed = null;
   if (after === 0) show(el);
   else waiting = window.setTimeout(() => show(el), after);
+}
+
+/** The pointer moved: what was pointed at may have been redrawn away under it, and its tip
+ *  goes with it; a control that came under it is now pointed at. */
+function onPointerMove(): void {
+  if (!at) return;
+  if (!at.isConnected) leave();
+  else if (armed !== null) begin(at, armed);
 }
 
 function onPointerOver(e: PointerEvent): void {
@@ -187,7 +207,7 @@ function onPointerOver(e: PointerEvent): void {
   if (el === at) return;
   // A finger points at nothing: its press is the control's own (but see onPointerDown).
   if (!el || e.pointerType === "touch") leave();
-  else enter(el, WAIT);
+  else enter(el, WAIT, false);
 }
 
 function onPointerDown(e: PointerEvent): void {
@@ -223,8 +243,7 @@ export function tooltips(): void {
   document.addEventListener("keydown", hide, true);
   document.addEventListener("scroll", hide, { capture: true, passive: true });
   document.documentElement.addEventListener("pointerleave", leave);
-  // What was pointed at may be redrawn away under the pointer: its tip goes with it.
-  document.addEventListener("pointermove", () => at && !at.isConnected && leave(), { passive: true });
+  document.addEventListener("pointermove", onPointerMove, { passive: true });
 }
 
 /** For the tests: as if the page had only now been opened. */

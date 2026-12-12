@@ -143,7 +143,9 @@ def test_the_drone_part_is_a_low_carrier_ratio_design_on_its_own_battery(ws) -> 
     assert d["v_dc"] == pytest.approx(44.4) and d["rpm"] == pytest.approx(50_000) and d["f_sw"] == 48_000
     # Two pole pairs at 50 000 rpm: 1667 Hz, 28.8 switching periods of 48 kHz a turn.
     assert d["carrier_ratio"] == pytest.approx(28.8) and carrier_need(d["carrier_ratio"]) == "double"
-    assert "already sampled twice a period" in offered["why"]
+    # Its regulator is designed at the sampling rate, so it is sampled once a period: its step on the
+    # made-up controller takes too much of half of one (D364).
+    assert "has a current regulator designed at the sampling rate, sampled once a period" in offered["why"]
 
 
 # --- designs a user brings: their own device file, their own motor, with and without an

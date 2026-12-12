@@ -359,8 +359,11 @@ export function undoColumn(): void {
  *  is open. Shut, the browser gives the keyboard back to the button. */
 export function menuToggled(e: Event): void {
   const menu = e.target as HTMLElement;
-  if (!menu.matches?.(".menu[popover]")) return;
   const open = (e as ToggleEvent).newState === "open";
+  // The top bar's More: opened, the keyboard is on its first press, as in every other menu.
+  if (menu.matches?.(".top-menu[popover]") && open)
+    [...menu.querySelectorAll<HTMLElement>("button, a[href]")].find((b) => b.getClientRects().length)?.focus();
+  if (!menu.matches?.(".menu[popover]")) return;
   const button = at<HTMLElement>(`[popovertarget="${menu.id}"]`);
   button?.setAttribute("aria-expanded", String(open));
   if (!open || !button) return;

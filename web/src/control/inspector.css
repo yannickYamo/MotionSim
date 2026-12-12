@@ -71,9 +71,11 @@
 .lab-inspector details[open] > summary::after {
   transform: translateY(1px) rotate(-135deg);
 }
-.lab-inspector .lab-indetail summary:hover,
-.lab-inspector .lab-all summary:hover {
-  color: var(--ink);
+@media (hover: hover) and (pointer: fine) {
+  .lab-inspector .lab-indetail summary:hover,
+  .lab-inspector .lab-all summary:hover {
+    color: var(--ink);
+  }
 }
 .lab-inspector .lab-indetail p {
   margin: 0 0 var(--s2);
@@ -211,8 +213,10 @@
   border-radius: var(--r);
   transition: border-color var(--dur-1) var(--ease-out);
 }
-.lab-key-box:hover {
-  border-color: var(--ink-3);
+@media (hover: hover) and (pointer: fine) {
+  .lab-key-box:hover {
+    border-color: var(--ink-3);
+  }
 }
 .lab-key-box:focus-within {
   border-color: var(--focus);

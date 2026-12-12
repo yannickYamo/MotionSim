@@ -40,7 +40,7 @@ def test_a_boost_stage_s_currents_are_the_textbook_s(sic) -> None:
     # (any text on power-factor correction): switch rms = I·sqrt(1 − 8√2·V/(3π·Vdc)), the
     # diode's mean = P/Vdc, the capacitor's current at twice the mains = P/(√2·Vdc).
     p, v_dc = 1500.0, 390.0
-    shaped = stage._boost(ONE, v_dc, p, 65e3, sic, 1, 1.0)
+    shaped = stage._boost(ONE, v_dc, p, 65e3, sic, stage._Cells(1, 1.0))
     role = shaped.roles[0]
     i = p / ONE.v_rms
     switch = float(np.sqrt((role.current**2 * role.d_switch).mean()))
@@ -81,7 +81,7 @@ def _pulses(mains, v_dc, p, f_sw, henry, cells):
 @pytest.mark.parametrize("cells", [1, 2])
 def test_the_closed_forms_hold_to_a_count_of_the_pulses(sic, cells) -> None:
     p, v_dc, f_sw = 1500.0, 390.0, 20e3
-    shaped = stage._boost(ONE, v_dc, p, f_sw, sic, cells, None)
+    shaped = stage._boost(ONE, v_dc, p, f_sw, sic, stage._Cells(cells, None))
     link, one, _ = _pulses(ONE, v_dc, p, f_sw, shaped.inductor.henry, cells)
     counted = float(np.sqrt((link**2).mean() - link.mean() ** 2))
     assert shaped.cap_rms == pytest.approx(counted, rel=0.01)
@@ -93,8 +93,8 @@ def test_the_closed_forms_hold_to_a_count_of_the_pulses(sic, cells) -> None:
 
 
 def test_two_cells_spare_the_capacitor(sic) -> None:
-    one = stage._boost(ONE, 390.0, 1500.0, 65e3, sic, 1, None)
-    two = stage._boost(ONE, 390.0, 1500.0, 65e3, sic, 2, None)
+    one = stage._boost(ONE, 390.0, 1500.0, 65e3, sic, stage._Cells(1, None))
+    two = stage._boost(ONE, 390.0, 1500.0, 65e3, sic, stage._Cells(2, None))
     assert two.cap_rms < 0.85 * one.cap_rms
     assert two.cap_slow == pytest.approx(one.cap_slow)  # what the mains' rhythm asks of it stays
 
@@ -102,9 +102,15 @@ def test_two_cells_spare_the_capacitor(sic) -> None:
 @pytest.mark.parametrize("topology", ["boost", "interleaved", "totem_pole"])
 def test_what_is_drawn_is_what_is_given_and_what_is_lost(sic, topology) -> None:
     r = fe.solve(sic, ONE, topology, 1500.0, OP)
-    assert r.p_in == pytest.approx(r.p_link + r.p_switches + r.p_diodes, rel=1e-3)
+    # The switches', the diodes' and the inductors' loss: each is drawn from the mains too.
+    assert r.p_wound > 0 and r.p_loss == pytest.approx(r.p_switches + r.p_diodes + r.p_wound)
+    assert r.p_in == pytest.approx(r.p_link + r.p_loss, rel=1e-3)
     assert r.i_line == pytest.approx(r.p_in / ONE.v_rms, rel=1e-3)
     assert 0.97 < r.efficiency < 0.998
+    # Built for a tenth over this power, each inductor passes here with room.
+    (coils,) = r.wound
+    assert coils.count == r.inductor.count and coils.level.name == "ok"
+    assert coils.figures["b_peak"] < coils.figures["b_max"]
     assert r.stage is not None and r.stage.tj_switch_peak > OP.t_sink
     assert r.v_dc == 390.0 and r.f_sw == 65e3
 
@@ -142,7 +148,7 @@ def test_a_six_pulse_rectifier_draws_blocks() -> None:
 
 
 def test_an_active_front_end_is_the_inverter_run_backwards(sic) -> None:
-    r = fe.solve(sic, THREE, "active", 5000.0, OP, f_sw=20e3)
+    r = fe.solve(sic, THREE, "active", 5000.0, OP, fe.Chosen(f_sw=20e3))
     index = 2 * np.sqrt(2) * THREE.v_phase / r.v_dc
     op = OperatingPoint(
         v_dc=r.v_dc, i_rms=r.i_line, modulation_index=index, power_factor=-1.0, f_sw=20e3, t_sink=60, f_out=50.0,
@@ -152,9 +158,36 @@ def test_an_active_front_end_is_the_inverter_run_backwards(sic) -> None:
     assert r.p_diodes == 0.0 and r.cap_slow == 0.0 and r.cap_rms > 0
 
 
+def test_a_t_type_front_end_commutates_half_the_link_behind_half_the_inductance() -> None:
+    part = load_device(ROOT / "example_sic_1200.yaml")
+    active = fe.solve(part, THREE, "active", 5000.0, OP, fe.Chosen(f_sw=40e3))
+    t_type = fe.solve(part, THREE, "t_type", 5000.0, OP, fe.Chosen(f_sw=40e3))
+    # Each edge is half the link, and the part is held to its rating on the whole of it.
+    assert t_type.v_dc == active.v_dc == 680.0
+    assert (t_type.op.v_dc, t_type.op.v_top) == (340.0, 680.0) and active.op.v_dc == 680.0
+    # Half the ripple at the same inductance: the same ripple from half of it, to the last digit
+    # where both draw the same from the mains (each sizes its inductor on its first pass).
+    same = fe.sized(part, THREE, "active", 5000.0, fe.Chosen(f_sw=40e3)).henry
+    assert fe.sized(part, THREE, "t_type", 5000.0, fe.Chosen(f_sw=40e3)).henry == pytest.approx(same / 2, rel=1e-12)
+    assert t_type.inductor.henry == pytest.approx(active.inductor.henry / 2, rel=1e-12)
+    assert t_type.inductor.ripple == pytest.approx(active.inductor.ripple, rel=1e-2)
+    assert t_type.wound[0].volume < active.wound[0].volume
+    # Twelve positions; drawing from the mains the inner ones commutate and the outer ones rectify.
+    outer, inner = t_type.stage.roles
+    assert (outer.name, outer.count, inner.name, inner.count) == ("outer switch", 6, "inner switch", 6)
+    assert outer.switch.turn_on + outer.switch.turn_off == 0.0 and inner.switch.turn_on > 0
+    assert t_type.p_switches < active.p_switches
+    assert t_type.p_in == pytest.approx(5000.0 + t_type.p_switches + t_type.p_wound, rel=1e-9)
+    assert t_type.p_diodes == 0.0 and t_type.power_factor == 1.0
+    assert t_type.cap_rms is None and any("three levels" in n for n in t_type.notes)
+    assert fe.TOPOLOGIES["t_type"].returns and fe.link_voltage(THREE, "t_type") == 680.0
+    with pytest.raises(Refusal, match="three phases"):
+        fe.solve(part, ONE, "t_type", 1000.0, OP)
+
+
 def test_a_vienna_rectifier_switches_half_the_link(sic) -> None:
-    vienna = fe.solve(sic, THREE, "vienna", 5000.0, OP, f_sw=40e3)
-    active = fe.solve(sic, THREE, "active", 5000.0, OP, f_sw=40e3)
+    vienna = fe.solve(sic, THREE, "vienna", 5000.0, OP, fe.Chosen(f_sw=40e3))
+    active = fe.solve(sic, THREE, "active", 5000.0, OP, fe.Chosen(f_sw=40e3))
     assert vienna.p_switches < 0.6 * active.p_switches
     assert vienna.inductor.henry < active.inductor.henry
     assert vienna.cap_rms is None and any("three levels" in n for n in vienna.notes)
@@ -188,7 +221,7 @@ def test_what_cannot_be_is_refused_in_words(sic) -> None:
     with pytest.raises(Refusal, match="one phase"):
         fe.solve(sic, THREE, "boost", 1000.0, OP)
     with pytest.raises(Refusal, match="above the mains' peak"):
-        fe.solve(sic, ONE, "boost", 1000.0, OP, v_dc=300.0)
+        fe.solve(sic, ONE, "boost", 1000.0, OP, fe.Chosen(v_dc=300.0))
     with pytest.raises(Refusal, match="one of rectifier"):
         fe.solve(sic, ONE, "flyback", 1000.0, OP)
     with pytest.raises(Refusal, match="needs the part"):

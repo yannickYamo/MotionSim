@@ -179,12 +179,12 @@ def test_the_engine_takes_an_igbts_knee_at_the_mean_current() -> None:
     switching energy: 15.15 W, by the arithmetic above."""
     from conftest import line
 
-    from motionsim.engine.solver import solve_roles
+    from motionsim.engine.solver import Span, solve_roles
 
     device = linear_device(sw_curves=[line(25.0, 1.0, 0.05)], d_curves=[line(25.0, 1.0, 0.05)])
     base = OperatingPoint(v_dc=300, i_rms=10, modulation_index=0.5, power_factor=1.0, f_sw=8000, t_sink=25)
     role = replace(_rippled(10.0, 6.0, 16), switch_events=np.zeros(16))
-    r = solve_roles(device, [role], base, period=0.02, p_out=0.0)
+    r = solve_roles(device, [role], base, Span(period=0.02, p_out=0.0))
     assert r.switch.conduction == pytest.approx(15.15)
 
 

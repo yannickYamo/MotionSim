@@ -4,6 +4,7 @@ under its rating with a margin, and the heatsink itself under its own limit."""
 from __future__ import annotations
 
 from collections.abc import Callable
+from dataclasses import dataclass
 
 from motionsim.cooling import HEATSINK_LIMIT
 from motionsim.device.schema import Device
@@ -54,18 +55,21 @@ def _sink_cap(t_ambient: float, sink_limit: float | None) -> tuple[float, str, R
     return cap, set_aside, None
 
 
+@dataclass(frozen=True)
+class _Found:
+    """The warmest heatsink that holds, and what the part does on it."""
+
+    t_sink: float  # °C, the heatsink
+    hottest: float  # °C, the hottest junction with the heatsink there
+    loss: float  # W flowing into the heatsink
+
+
 def _sink_advice(
-    device: Device,
-    t_ambient: float,
-    margin: float,
-    low: float,
-    hottest: float,
-    loss: float,
-    cap: float | None,
-    set_aside: str,
+    device: Device, t_ambient: float, margin: float, found: _Found, cap: float | None, set_aside: str
 ) -> Recommendation:
     """The heatsink found, as a recommendation: held by its own limit (cap) or by the junction."""
     topic = "heatsink"
+    low, hottest, loss = found.t_sink, found.hottest, found.loss
     limit = device.ratings.tj_max - margin
     rth = (low - t_ambient) / loss
     if cap is not None:
@@ -136,4 +140,4 @@ def heatsink(
     if loss <= 0:
         return Recommendation(topic, lines=["no loss flows into the heatsink at this point"])
     held = cap if at_top and capped else None
-    return _sink_advice(device, t_ambient, margin, low, hottest, loss, held, set_aside)
+    return _sink_advice(device, t_ambient, margin, _Found(low, hottest, loss), held, set_aside)

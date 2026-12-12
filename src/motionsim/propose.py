@@ -196,9 +196,8 @@ def propose(
         stall = None
         if design is not None:
             limit = guard.current_limit(motor, design.ripple_pp)
-            checks += guard.check(
-                device, base, design.result, design.stage.i_peak, i_limit=limit, ripple_pp=design.ripple_pp
-            )
+            drive = guard.DriveCurrent(i_limit=limit, ripple_pp=design.ripple_pp)
+            checks += guard.check(device, base, design.result, design.stage.i_peak, drive=drive)
             checks += guard.ripple_checks(design, base)
             tripped = guard.trip_check(motor, rpm, base, device, [(rpm, design.stage.i_peak)])
             if tripped is not None:

@@ -58,6 +58,7 @@ from motionsim.app.store import MAX_DOC, NotKept, Store
 from motionsim.errors import Refusal
 from motionsim.service import routes
 from motionsim.service.answers import answer, fault_of
+from motionsim.service.turns import Stopped
 from motionsim.service.workspace import Workspace
 
 log = logging.getLogger("motionsim")
@@ -222,11 +223,17 @@ class OnlyLocal:
 class Lines(Response):
     """A search answered a line at a time, each line a JSON object: a step as it finishes,
     then the answer. Each step is worked out on a worker thread; a page that stops waiting
-    stops the search before its next step."""
+    stops the search before its next step, and, where the search was given `stopped` to look
+    at, within the step it is at."""
 
-    def __init__(self, lines: Generator[dict, None, None], done: Callable[[], None] = lambda: None) -> None:
+    def __init__(
+        self,
+        lines: Generator[dict, None, None],
+        done: Callable[[], None] = lambda: None,
+        stopped: threading.Event | None = None,
+    ) -> None:
         super().__init__()
-        self.lines, self.done = lines, done
+        self.lines, self.done, self.stopped = lines, done, stopped or threading.Event()
         self.raw_headers = [
             (name.encode(), value.encode())
             for name, value in (
@@ -245,7 +252,7 @@ class Lines(Response):
         gone = asyncio.ensure_future(_gone(receive))
         try:
             await send({"type": "http.response.start", "status": 200, "headers": self.raw_headers})
-            stopped = threading.Event()
+            stopped = self.stopped
             gone.add_done_callback(lambda _: stopped.set())
             while not gone.done():
                 line = await run_in_threadpool(_step, self.lines, stopped)
@@ -414,8 +421,22 @@ class Service:
             if self.streams >= MOST_STREAMS:
                 return said(request.headers, busy(), 429)
             self.streams += 1
-            return Lines(routes.stream(path, data, self.workspace), self._stream_done)
-        status, body = await run_in_threadpool(routes.dispatch, path, data, self.workspace)
+            stopped = threading.Event()
+            return Lines(routes.stream(path, data, self.workspace, stopped.is_set), self._stream_done, stopped)
+        return await self._answered(request, path, data)
+
+    async def _answered(self, request: Request, path: str, data: dict) -> Response:
+        """One request answered whole. The request is read, so all the page has left to say
+        is that it has gone: a motion being followed for it is then left where it is."""
+        stopped = threading.Event()
+        gone = asyncio.ensure_future(_gone(request.receive))
+        gone.add_done_callback(lambda _: stopped.set())
+        try:
+            status, body = await run_in_threadpool(routes.dispatch, path, data, self.workspace, stopped.is_set)
+        except Stopped:
+            return Response(status_code=204)  # nobody is there to read it
+        finally:
+            gone.cancel()
         return said(request.headers, body, status)
 
     async def _read(self, request: Request) -> Response:
@@ -619,6 +640,9 @@ class Service:
         if not isinstance(message, str):
             refused = {"refused": "no message was sent", "fix": "send it as message", "field": "message"}
             return said(request.headers, refused, 422)
+        # Describe it, on the first screen: the same chat, asked for a draft and nothing written.
+        if data.get("draft") is True:
+            return lambda: self._chatting().draft(message)
         return lambda: self._chatting().ask(message)
 
     def _chatting(self) -> Any:
@@ -680,10 +704,10 @@ class Service:
                     await socket.send_text(builtin.written(asked).decode())
                 return
             self.streams, taken = self.streams + 1, True
-            lines = routes.stream(asked[0], asked[1], self.workspace)
+            stopped = threading.Event()
+            lines = routes.stream(asked[0], asked[1], self.workspace, stopped.is_set)
             # The request is read whole: the next thing the page says is that it has gone.
             gone = asyncio.ensure_future(socket.receive())
-            stopped = threading.Event()
             gone.add_done_callback(lambda _: stopped.set())
             while not gone.done():
                 # A worker may be free only after the page has gone: the step is looked at

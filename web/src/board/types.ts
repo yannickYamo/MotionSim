@@ -54,6 +54,59 @@ export type BoardRead = {
   /** The text of a layout file, as the switching event takes it. */
   layout: string;
   warnings: string[];
+  /** What the board holds for each block, its thermal path and its drawing (board/blocks.py). */
+  recognised?: Recognised;
+};
+
+/** The blocks a board can give: what was found for each, by the board's own names. */
+export type BoardBlock = "switch" | "budget" | "front_end" | "supply" | "controller";
+
+export type FoundBlock = {
+  found: boolean;
+  refs: string[];
+  said: string;
+  /** The switch: its legs, the switches in parallel a side, the drive and the shunts. */
+  legs?: number;
+  parallel?: number;
+  drivers?: string[];
+  shunts?: string[];
+  drive_said?: string;
+  shunts_said?: string;
+  /** The budget: the link's capacitance and the capacitors' rating. */
+  c_link_uf?: number | null;
+  v_rating?: number | null;
+  /** The front end: its circuit, as the front end's topologies name it. */
+  circuit?: string;
+  /** The controller: its family in the MCU library, or null, and its value as written. */
+  family?: string | null;
+  family_name?: string | null;
+  value?: string;
+};
+
+/** A part of the board's drawing, mm from the outline's corner, with the block it lights. */
+export type DrawnPart = {
+  ref: string;
+  x: number;
+  y: number;
+  w: number;
+  d: number;
+  kind: "switch" | "can" | "ic" | "magnetic" | "connector" | "small";
+  bottom: boolean;
+  block: BoardBlock | "";
+};
+
+export type Recognised = {
+  blocks: Record<BoardBlock, FoundBlock>;
+  proposed: string[];
+  /** V, the switches' rating as their values name it. */
+  v_class: number | null;
+  thermal: { board_cm2: number; copper_cm2: number | null; rests_on: string[] };
+  drawing: {
+    outline: { w: number; d: number };
+    parts: DrawnPart[];
+    tracks: [number, number, number, number, number][];
+    pours: [number, number, number, number][];
+  };
 };
 
 /** What is taken in place of what the reader guessed, as the route's "choose" holds it. */

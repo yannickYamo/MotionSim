@@ -24,6 +24,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import unquote
 
+from motionsim import workers
 from motionsim.device import save_device
 from motionsim.errors import Refusal
 from motionsim.files import MOST_BYTES
@@ -32,6 +33,7 @@ from motionsim.service.build import recommendations
 from motionsim.service.motion import cycle
 from motionsim.service.presets import setup
 from motionsim.service.routes import ROUTES, STREAMS, call, dispatch, known, stream
+from motionsim.service.turns import Stopped
 from motionsim.service.validate import asked
 from motionsim.service.verdict import proposal, speed_torque, stage
 from motionsim.service.workspace import (
@@ -84,6 +86,8 @@ CARRY_FILES = ("/api/device", "/api/measure")
 MOST_BOARD = 30 * 1024 * 1024
 MAX_BOARD_JSON = MOST_BOARD * 4 // 3 + MAX_JSON
 BOARD = "/api/board"
+# A controller's datasheet, sent in base64: held to the board's file size (service/controller.py).
+CONTROLLER_READ = "/api/controller/read"
 # A search answered a step at a time is asked for at its own address with this after it.
 STREAMED = "/stream"
 IDLE = 30.0  # seconds a connection may say nothing before it is dropped
@@ -139,6 +143,11 @@ TOO_LARGE_JSON = {
     "fix": "a request of figures is a few kilobytes: send the figures, not a file, or bring a file through its own box",
     "field": "",
 }
+TOO_LARGE_DATASHEET = {
+    "refused": f"the datasheet is larger than {MOST_BOARD // (1024 * 1024)} MB, which is more than is read",
+    "fix": "give the controller's datasheet, not its reference manual",
+    "field": "base64",
+}
 TOO_LARGE_BOARD = {
     "refused": f"the board file is larger than {MOST_BOARD // (1024 * 1024)} MB, which is more than is read",
     "fix": "give the board of the power stage alone",
@@ -150,6 +159,8 @@ def most(path: str) -> tuple[int, dict]:
     """How large a request to an address may be, and what one larger is refused with."""
     if path == BOARD:
         return MAX_BOARD_JSON, TOO_LARGE_BOARD
+    if path == CONTROLLER_READ:
+        return MAX_BOARD_JSON, TOO_LARGE_DATASHEET
     return (MAX_FILE_JSON if path in CARRY_FILES else MAX_JSON), TOO_LARGE_JSON
 
 
@@ -442,9 +453,16 @@ class Handler(BaseHTTPRequestHandler):
             return self._json({"error": "the request was not JSON"}, 400)
         if not isinstance(data, dict):
             return self._json({"error": "the request has to be a JSON object"}, 400)
-        if streamed:
-            return self._stream(path, data)
-        status, said = dispatch(path, data, self.workspace)
+        return self._stream(path, data) if streamed else self._answer(path, data)
+
+    def _answer(self, path: str, data: dict) -> None:
+        """One request answered whole. A page that let it go while a motion was followed for
+        it is not answered: the motion is left where it was."""
+        try:
+            status, said = dispatch(path, data, self.workspace, self._gone)
+        except Stopped:
+            self.close_connection = True  # there is nobody to say it to
+            return
         self._json(said, status)
 
     def _gone(self) -> bool:
@@ -470,7 +488,7 @@ class Handler(BaseHTTPRequestHandler):
         ):
             self.send_header(name, value)
         self.end_headers()
-        lines = stream(path, data, self.workspace)
+        lines = stream(path, data, self.workspace, self._gone)
         try:
             for line in lines:
                 if self._gone():
@@ -525,7 +543,8 @@ def serve(port: int = 4310, folder: str | Path | None = None, open_browser: bool
 
         webbrowser.open(address)
     try:
-        httpd.serve_forever()
+        with workers.running():
+            httpd.serve_forever()
     except KeyboardInterrupt:
         print()
     finally:

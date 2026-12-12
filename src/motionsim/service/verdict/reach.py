@@ -64,7 +64,7 @@ def capability(data: dict, workspace: Workspace) -> dict:
     """What this device can drive on this motor and cooling: the torque it holds at each
     speed with every junction within its rating, and how that limit moves with the
     switching frequency and the heatsink temperature."""
-    from motionsim.capability import against, envelope, torque_limit
+    from motionsim.capability import Varied, against, envelope, torque_limit
 
     motor = _motor(data["motor"])
     op = _conditions(data["conditions"], motor, data.get("supply"))
@@ -104,7 +104,7 @@ def capability(data: dict, workspace: Workspace) -> dict:
             "rated": device.ratings.i_nominal,
         },
         "f_sw": frequencies,
-        "by_f_sw": [row(x) for x in against(device, motor, rpm, op, "f_sw", frequencies, torque)],
+        "by_f_sw": [row(x) for x in against(device, motor, rpm, op, Varied("f_sw", frequencies), torque)],
         "t_sink": sinks,
-        "by_t_sink": [row(x) for x in against(device, motor, rpm, op, "t_sink", sinks, torque)],
+        "by_t_sink": [row(x) for x in against(device, motor, rpm, op, Varied("t_sink", sinks), torque)],
     }

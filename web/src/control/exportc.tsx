@@ -9,6 +9,8 @@ import { Refused } from "../api/answers";
 import { runRequest } from "./actions";
 import { control } from "./client";
 import { type Chip, PortUnder } from "./exportport";
+import { OwnCPress } from "./ownc";
+import { OnTarget } from "./target";
 import { lab } from "./store";
 import { Icon } from "./ui";
 
@@ -26,7 +28,14 @@ export type ExportC = {
   test: string;
   samples: number;
   files: string[];
-  replay: { ran: boolean; passed: boolean | null; said: string; precisions?: Record<string, Precision> };
+  replay: {
+    ran: boolean;
+    passed: boolean | null;
+    said: string;
+    precisions?: Record<string, Precision>;
+    /** Where single precision does not hold the law to the lab's run, though its C is right. */
+    law_in_float?: { said: string };
+  };
   bundle: { name: string; size: number; base64: string };
   /** The microcontrollers a port can be made for (absent from an engine without the port). */
   chips?: Chip[];
@@ -154,6 +163,7 @@ function Replayed({ made }: { made: ExportC }) {
                 } at ${share(p.worst?.max_rel)}`}
           </li>
         ))}
+        {r.law_in_float && <li data-law-in-float="fails">the law in single precision fails: {r.law_in_float.said}</li>}
       </ul>
       <FrontEndToo made={made} />
       <SaveZip made={made} />
@@ -214,6 +224,8 @@ export function ExportCButton() {
         {said}
       </p>
       {made ? <Replayed made={made} /> : null}
+      <OwnCPress />
+      <OnTarget />
     </div>
   );
 }

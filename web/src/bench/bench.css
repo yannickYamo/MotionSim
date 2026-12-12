@@ -1,0 +1,57 @@
+/* The bench day, twinned: its figures set in place, each test's chart and the map's points. */
+.bench {
+  margin-bottom: var(--s6);
+}
+.bench-head {
+  margin: 0 0 var(--s2);
+}
+.bench-items li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--s1) var(--s4);
+  padding: var(--s1) 0;
+  border-bottom: 1px solid var(--line);
+}
+.bench-figure {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--s1);
+  color: var(--ink-2);
+}
+.bench-figure input {
+  width: 7ch;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.bench-chart {
+  margin: var(--s2) 0;
+  min-width: 0;
+}
+.bench-chart svg {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+.bench-chart .key {
+  display: inline-block;
+  vertical-align: middle;
+}
+.bench-points {
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.bench-points th,
+.bench-points td {
+  padding: var(--s1) var(--s3);
+  text-align: right;
+  border-bottom: 1px solid var(--line);
+}
+.rec.is-fail .rec-value {
+  color: var(--fail);
+}
+/* The last bench day, kept in place while it runs again: in the stale ink, not pressed. */
+.bench.is-stale > :not(.waiting) {
+  opacity: 0.55;
+  pointer-events: none;
+}

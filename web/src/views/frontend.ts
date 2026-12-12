@@ -11,6 +11,10 @@ import type { FrontEndDrawn } from "../schematic/frontend";
 import { loadSwings } from "../state";
 import { app, underTest } from "../store";
 import { field, recRow, select, waiting } from "./html";
+import { frontSwitches } from "../stageparts";
+import { partsPress } from "./partspress";
+import { tradeoff } from "./tradeoff";
+import type { TradePoint } from "./tradeoff";
 
 /** A switching frequency as it is typed: 65, 16, 62.5. */
 const khz = (hz: number): string => String(Number((hz / 1000).toPrecision(3)));
@@ -25,18 +29,21 @@ function costOf(c: FrontEndChoice): string {
   return `${watts(c.loss ?? 0)} lost, ${percent(c.efficiency ?? 1)} efficient${limit}${fails}`;
 }
 
-/** One stage in the list to choose from. */
-function choiceRow(c: FrontEndChoice, a: FrontEndAnswer): string {
+/** One stage in the list to choose from; on the power path, without what it costs (nothing is
+ *  judged there), save why a stage cannot be. */
+function choiceRow(c: FrontEndChoice, a: FrontEndAnswer, costed = true): string {
   const picked = a.chosen === c.id;
   const off = c.refused ? " disabled" : "";
   const tag = c.id === a.recommended ? ' <span class="tag">Recommended</span>' : "";
   return (
     `<label class="fe-choice${picked ? " is-picked" : ""}">` +
     `<input type="radio" name="front-end" data-bind="conditions.front_end" value="${escape(c.id)}"` +
+    (costed ? "" : ` data-front-way="${escape(c.id)}" data-way-name="${escape(c.name)}"`) +
     `${picked ? " checked" : ""}${off}>` +
     `<span class="fe-choice-text"><span class="fe-name"><b>${escape(c.name)}</b>${tag}</span>` +
     `<span class="quiet small">${escape(c.about)}</span>` +
-    `<span class="small fe-cost">${escape(costOf(c))}</span></span></label>`
+    (costed || c.refused ? `<span class="small fe-cost">${escape(costOf(c))}</span>` : "") +
+    `</span></label>`
   );
 }
 
@@ -74,11 +81,12 @@ function ratingLine(link: number): string {
 }
 
 /** The front end on the supply step: the stage, what it costs, why it is the one; the others
- *  and its switching frequency under one press. */
-export function frontEndCard(): string {
+ *  and its switching frequency under one press. In the front end's block, `said` is the stage and
+ *  why without the list (its other way holds that), `figures` its frequency and tie alone. */
+export function frontEndCard(part: "all" | "said" | "figures" = "all"): string {
   if (app.state.supply !== "mains") return "";
   const answer = frontEndNow();
-  const head = "<h3>Front end</h3>";
+  const head = part === "all" ? "<h3>Front end</h3>" : "";
   if (!answer || answer === "asking") {
     const wait = waiting("Working out the stage between the mains and the link.");
     return `<section class="front-end">${head}${wait}</section>`;
@@ -88,7 +96,9 @@ export function frontEndCard(): string {
     const said = `<p class="fix" role="status">${escape(sentence(answer.message))}.${fix}</p>`;
     return `<section class="front-end">${head}${said}</section>`;
   }
-  const c = app.state.conditions;
+  const frequency = figuresOf(answer);
+  if (part === "figures")
+    return frequency || `<p class="small door-said">This circuit has no switching frequency of its own to set.</p>`;
   const r = answer.result;
   const own = answer.chosen !== answer.recommended;
   const tag = own ? "" : ' <span class="tag">Recommended</span>';
@@ -102,16 +112,74 @@ export function frontEndCard(): string {
     : own
       ? `<p class="quiet small">Your choice. ${back}</p>`
       : `<p class="quiet small">${escape(answer.why)}</p>`;
-  const usual = r.f_sw ? `Empty: ${khz(r.f_sw)} kHz, the usual for this part.` : "";
-  const box = field("conditions.fe_f_khz", "Front end's switching frequency", c.fe_f_khz, "kHz", usual);
-  // A stage with a control of its own is tied to the motor's: told the power about to be drawn.
-  const tie = tieChoice();
-  const frequency = r.f_sw ? `<div class="fields">${box}${tie}</div>` : "";
+  if (part === "said") return `<section class="front-end">${line}${why}${linkLine(answer)}</section>`;
   const list = answer.choices.map((x) => choiceRow(x, answer)).join("");
   const change =
     `<details class="fe-change" data-fold="front-end"><summary id="fe-change">Change the front end</summary>` +
     `<div class="fe-choices" role="radiogroup" aria-label="Front end">${list}</div>${frequency}</details>`;
   return `<section class="front-end">${head}${line}${why}${linkLine(answer)}${change}</section>`;
+}
+
+/** The front end's switching frequency and its tie to the motor, where its circuit switches. */
+function figuresOf(answer: FrontEndAnswer): string {
+  const r = answer.result;
+  if (!r.f_sw) return "";
+  const c = app.state.conditions;
+  const usual = `Empty: ${khz(r.f_sw)} kHz, the usual for this part.`;
+  const box = field("conditions.fe_f_khz", "Front end's switching frequency", c.fe_f_khz, "kHz", usual);
+  // A stage with a control of its own is tied to the motor's: told the power about to be drawn.
+  return `<div class="fields">${box}${tieChoice()}</div>`;
+}
+
+/** The front end's circuits on the power path, under its block: each a press, the one in force
+ *  checked, the same inputs as the supply step's list. Nothing where the drive is off the mains. */
+export function frontEndPresses(titled = true): string {
+  if (app.state.supply !== "mains") return "";
+  const a = frontEndNow();
+  const head = titled
+    ? `<section class="path-front" aria-labelledby="path-front-h"><h3 id="path-front-h">Front end</h3>`
+    : `<section class="path-front" aria-label="Front end">`;
+  // While its circuits are worked out the row says so, never an empty block on the mains.
+  if (!a || a === "asking") {
+    return `${head}${waiting("Working out the circuits between the mains and the link.")}</section>`;
+  }
+  if (a instanceof Refused) {
+    const fix = a.fix ? ` ${escape(sentence(a.fix))}.` : "";
+    return `${head}<p class="fix" role="status">${escape(sentence(a.message))}.${fix}</p></section>`;
+  }
+  const list = a.choices.map((x) => choiceRow(x, a, false)).join("");
+  return (
+    `${head}<div class="fe-choices" role="radiogroup" aria-label="Front end">${list}</div>` +
+    `${frontTradeoff(a)}</section>`
+  );
+}
+
+/** The front end's circuits against each other, and the chosen one at half and twice its
+ *  switching frequency: what each loses against the room its inductors take. A point is
+ *  pressed like its choice. */
+function frontTradeoff(a: FrontEndAnswer): string {
+  const made: TradePoint[] = a.choices
+    .filter((c) => !c.refused && c.level !== "fail" && c.loss !== undefined)
+    .map((c) => ({
+      id: c.id, name: c.name, loss: c.loss ?? 0, volume: c.volume ?? 0, taken: c.id === a.chosen,
+      proposed: c.id === a.recommended, parts: c.parts,
+    })); // prettier-ignore
+  const chosen = a.choices.find((c) => c.id === a.chosen);
+  const others: TradePoint[] = (a.frequencies ?? [])
+    .filter((f) => !f.taken && f.level !== "fail")
+    .map((f) => ({
+      id: `khz:${khz(f.f_sw)}`,
+      name: `at ${khz(f.f_sw)} kHz`,
+      loss: f.loss,
+      volume: f.volume,
+      taken: false,
+    }));
+  const stage = chosen?.name ?? "the front end";
+  const press = (p: TradePoint) =>
+    p.id.startsWith("khz:")
+      ? `data-front-khz="${escape(p.id.slice(4))}" data-way-name="${escape(`${stage} ${p.name}`)}"`
+      : `data-front-way="${escape(p.id)}" data-way-name="${escape(p.name)}"`;
+  return tradeoff([...made, ...others], "The front end", press);
 }
 
 /** The front end as the plate draws it: the stage in hand, or the one asked for while it is
@@ -131,7 +199,7 @@ export function frontEndDrawn(): FrontEndDrawn | null {
 
 /** The answer in hand for the results, or nothing where the drive is not fed from the mains
  *  or the answer has not come. */
-function solved(): FrontEndAnswer | null {
+export function solved(): FrontEndAnswer | null {
   if (app.state.supply !== "mains") return null;
   const answer = frontEndNow();
   return !answer || answer === "asking" || answer instanceof Refused ? null : answer;
@@ -168,7 +236,9 @@ export function frontEndLine(): string {
   const a = solved();
   if (!a) return "";
   const r = a.result;
-  const see = `<button type="button" class="link" data-tab="limits">See the front end</button>`;
+  const see =
+    `<button type="button" class="link" data-tab="limits">See the front end</button>` +
+    (frontSwitches() ? partsPress("front_end", "Front end") : "");
   const raised = r.checks.filter((x) => x.level !== "ok");
   if (!raised.length) {
     return (
@@ -192,10 +262,13 @@ function inductorLine(r: FrontEndResult): string[] {
   if (!l) return [];
   const each =
     l.count > 1 ? `${l.count} inductors of ${eng(l.henry, "H", 2)} each` : `An inductor of ${eng(l.henry, "H", 2)}`;
-  return [
+  const lines = [
     `${each}, for ${amps(l.i_peak)} peak and ${amps(l.i_rms)} rms: ` +
       `it holds the ripple to ${amps(l.ripple)} peak to peak at its worst instant.`,
   ];
+  // As it is built, with what it loses: the stage's loss counts it.
+  if (l.said) lines.push(`${l.count > 1 ? "Each proposed" : "Proposed"} on ${l.said}.`);
+  return lines;
 }
 
 function mainsLine(r: FrontEndResult, a: FrontEndAnswer): string {

@@ -1,0 +1,773 @@
+/* The design's blocks: 7b's doors, each with a quiet line of what it takes from the other blocks
+   and gives them, in words with figures. A press there opens the other block. */
+
+.blocks .block-flow {
+  justify-self: stretch;
+  min-width: 0;
+  /* In and Out are one tight group: their words in a column only as wide as "Out",
+     the chips beside them, 8 px between the lines. */
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: baseline;
+  gap: var(--s2);
+  margin: calc(-1 * var(--s1)) var(--s3) var(--s2) calc(var(--s3) + 28px + var(--s3));
+  font-size: var(--t-small);
+  line-height: 1.4;
+  color: var(--ink-2);
+}
+.block-flow-part {
+  display: contents;
+}
+/* A chip that wraps starts under the first chip, not under the word. */
+.block-flow-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2) var(--s1);
+  min-width: 0;
+}
+.block-flow-head {
+  color: var(--ink-2);
+}
+.go-short {
+  color: var(--ink-3);
+}
+/* A chip is drawn 24 px tall; its press reaches 40 px, out past its border. */
+.blocks button.block-go {
+  position: relative;
+  display: inline-block;
+  min-height: 0;
+  padding: 0 var(--s2);
+  font-size: 12px;
+  line-height: 22px;
+  border: 1px solid var(--line);
+  max-width: 100%;
+  border-radius: 10px;
+  background: var(--surface);
+  font-family: inherit;
+  text-align: left;
+  white-space: nowrap;
+  color: var(--ink-2);
+  text-decoration: none;
+  font-variant-numeric: tabular-nums;
+  transition:
+    border-color var(--dur-1) var(--ease-out),
+    transform 120ms var(--ease-out);
+}
+.blocks button.block-go:active {
+  transform: scale(0.97);
+}
+.blocks button.block-go::after {
+  content: "";
+  position: absolute;
+  /* 32 px with a pointer, the lines 8 apart; a finger gets 40 px and lines 16 apart. */
+  inset: -4px 0;
+}
+@media (pointer: coarse) {
+  .blocks button.block-go::after {
+    inset: -8px 0;
+  }
+  .blocks .block-flow,
+  .block-flow-chips {
+    row-gap: var(--s4);
+  }
+}
+@media (hover: hover) and (pointer: fine) {
+  .blocks button.block-go:hover {
+    border-color: var(--line-strong);
+    color: var(--ink);
+  }
+}
+/* Its link on the drawing under the pointer: the chip lit with it, in the link's neon. */
+.blocks button.block-go.is-linked {
+  border-color: color-mix(in oklab, var(--neon-power, #ff4d1f) 70%, transparent);
+  color: var(--ink);
+}
+.block-own {
+  margin-left: var(--s2);
+  padding: 0 var(--s1);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-sm);
+  font-size: var(--t-small);
+  font-weight: 400;
+  color: var(--ink-2);
+}
+
+/* A block a change moved: its border lit and back, once, in 300 ms. Its word is for a screen
+   reader, and shown where motion is reduced, in place of the pulse. */
+.blocks .block.is-moved {
+  animation: block-pulse 300ms var(--ease-out) 1;
+}
+@keyframes block-pulse {
+  40% {
+    border-color: #ff714c;
+    box-shadow: 0 0 0 1px #ff714c;
+  }
+}
+.block-moved {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+@media (prefers-reduced-motion: reduce) {
+  .blocks .block.is-moved {
+    animation: none;
+  }
+  .block-moved {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+    margin-left: var(--s2);
+    padding: 0 var(--s1);
+    border: 1px solid var(--line-strong);
+    border-radius: var(--r-sm);
+    font-size: var(--t-small);
+    font-weight: 500;
+    color: var(--ink);
+  }
+}
+
+/* A phone: each press of the flow is a whole touch target, one a line. */
+@media (max-width: 600px) {
+  .blocks .block-flow {
+    margin-left: var(--s3);
+    row-gap: 20px;
+  }
+  /* The phone's door has no room for a symbol column: its words keep the flow's edge. */
+  .block-act {
+    min-height: 44px;
+  }
+  .path-line .door-body,
+  .blocks .block-mark,
+  .blocks .block-since {
+    padding-left: var(--s3);
+  }
+  .blocks .block-flow,
+  .block-flow-chips {
+    row-gap: 20px;
+  }
+  .blocks button.block-go::after {
+    inset: -10px 0;
+  }
+  .setup-back .link {
+    min-height: 44px;
+  }
+}
+
+/* At the top of a block's full set-up: the way back to the design. */
+.setup-back {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s2);
+  margin: 0 0 var(--s3);
+}
+
+/* A unit's stages inside the power switch's door: one under another, each its own press. */
+.blocks .block-body .path-line {
+  grid-auto-flow: row;
+  grid-auto-columns: auto;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s2);
+  margin-top: var(--s3);
+  overflow-x: visible;
+  mask-image: none;
+}
+.blocks .block-body .path-line > li {
+  width: auto;
+  min-width: 0;
+}
+
+/* What it must do: room between its lead and its boxes. */
+.requirements .door-said + .fields {
+  margin-top: var(--s4);
+}
+/* What it runs from: the kind of supply and the mains' voltage together, under the requirements. */
+.needs-supply {
+  margin-top: var(--s5);
+  padding-top: var(--s4);
+  border-top: 1px solid var(--line);
+}
+.needs-supply h3 {
+  margin: 0 0 var(--s3);
+}
+.needs-supply .fields {
+  margin-top: var(--s3);
+}
+
+/* Under the drawing on what it must do: the step's own line, quiet. */
+/* Under the drawing on the journey's own steps: the step's figures as quiet tiles, one row of them
+   (source to shaft and each block's loss: four at most fit a desk's drawing; two by two on a phone). */
+.readouts:has(.journey-tile) {
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: var(--s3);
+}
+/* Five or six of them (a front end, a DC link): three to a row, so none is left alone on a row
+   and no name wraps ("Lost in the front end" on one line). */
+.readouts:has(.journey-tile):has(> :nth-child(5)) {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+/* A figure an edit moved: lit once with its change, which then goes (600 ms). Under reduced motion
+   neither the light nor the change is shown: the figure is simply the new one. */
+.tile-delta {
+  margin-left: var(--s2);
+  font-size: var(--t-small);
+  color: var(--ink-2);
+}
+/* The light is a layer over the tile whose opacity alone moves (no repaint of the tile). */
+.journey-tile {
+  position: relative;
+}
+.journey-tile.is-moved::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 0 -2px;
+  border-left: 2px solid var(--orange);
+  background: color-mix(in srgb, var(--orange) 12%, transparent);
+  opacity: 0;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .journey-tile.is-moved::after {
+    animation: tile-moved 600ms var(--ease-out) calc(0ms - var(--flashed, 0ms)) both;
+  }
+  .journey-tile.is-moved .tile-delta {
+    animation: delta-out 600ms var(--ease-out) calc(0ms - var(--flashed, 0ms)) both;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tile-delta {
+    display: none;
+  }
+}
+@keyframes tile-moved {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+@keyframes delta-out {
+  0%,
+  60% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+/* A name that takes two lines leaves its figure on the row's line: the figures read across. */
+.journey-tile {
+  display: grid;
+  grid-template-rows: 1fr auto;
+  padding: var(--s2) var(--s3);
+  border-left: 2px solid var(--line);
+}
+.journey-tile dd {
+  color: var(--ink);
+  font-size: var(--t-body);
+  line-height: 1.35;
+}
+
+/* The rail's steps keep their names in view: under each mark where the rail folds narrow on a
+   desk, and as a label on hover or focus on a phone's row of steps. */
+@media (min-width: 901px) and (max-width: 1600px) {
+  body #app {
+    --rail: 96px;
+  }
+  body #app #rail {
+    padding-inline: var(--s2);
+  }
+  body #app #rail ol > li > button {
+    flex-direction: column;
+    justify-content: center;
+    gap: 4px;
+    padding: var(--s2) 0;
+    text-align: center;
+  }
+  body #app #rail ol .step-text {
+    display: grid;
+  }
+  body #app #rail ol .step-number,
+  body #app #rail ol .step-about {
+    display: none;
+  }
+  body #app #rail ol .step-name {
+    font-size: 12px;
+    line-height: 1.25;
+  }
+  body #app #rail li + li::before {
+    left: calc(50% - 0.5px);
+    top: -10px;
+    height: 12px;
+  }
+}
+@media (max-width: 900px) {
+  body #app #rail li:not(.is-current) button:is(:hover, :focus-visible) .step-text {
+    display: grid;
+    position: absolute;
+    top: 100%;
+    left: 50%;
+    z-index: 5;
+    transform: translateX(-50%);
+    padding: 4px var(--s2);
+    border: 1px solid var(--line);
+    border-radius: var(--r-sm);
+    background: var(--raised);
+    white-space: nowrap;
+  }
+  body #app #rail li:not(.is-current) button:is(:hover, :focus-visible) .step-about {
+    display: none;
+  }
+}
+
+/* The six closed rows fit a laptop's height: the row's press a little lower than a door's. */
+.blocks.path-line.is-doors .block-press {
+  min-height: 48px;
+}
+
+/* Closed, a row says what it takes: each link down the board once. */
+.blocks .block:not(.is-open):not(:has(:focus-visible)) .is-gives {
+  display: none;
+}
+
+/* Inside an open block, over its state's wash, the help under a choice keeps 4.5:1. */
+.blocks .block-body .help {
+  color: var(--ink-2);
+}
+/* On a phone every press and box on the walk is a 44 px target. */
+@media (max-width: 600px) {
+  #panel input:not([type="radio"], [type="checkbox"], [type="range"]) {
+    min-height: 44px;
+  }
+  #panel .first-back,
+  #panel .add-button {
+    min-height: 44px;
+  }
+}
+
+/* A block's door (7e, Part C; D402): why ours, in one line under the row that says what it is, then
+   Modify and Import as two buttons side by side. */
+.block-ours {
+  display: grid;
+  gap: 2px;
+  margin-top: var(--s3);
+}
+.block-ours p {
+  margin: 0;
+}
+.block-ours .ours-why {
+  color: var(--ink-2);
+  line-height: 1.4;
+  text-wrap: pretty;
+}
+.block-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  margin-top: var(--s2);
+}
+.block-act {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s1);
+  min-height: 40px;
+  padding: 0 var(--s3);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  background: var(--surface);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: var(--t-small);
+  font-weight: 600;
+  transition:
+    border-color var(--dur-1) var(--ease-out),
+    background-color var(--dur-1) var(--ease-out),
+    transform 120ms var(--ease-out);
+}
+.block-act:active {
+  transform: scale(0.97);
+}
+.block-act[aria-pressed="true"] {
+  border-color: var(--line-strong);
+  background: var(--raised);
+}
+@media (hover: hover) and (pointer: fine) {
+  .block-act:hover {
+    border-color: var(--line-strong);
+  }
+}
+/* Inside an open door, one scale: 8 within a group (what we propose and its two
+   actions), 16 between groups (the actions, the door's own detail). */
+.block-act-body > :first-child {
+  margin-top: var(--s4);
+}
+.block-act-body:not(:empty) {
+  animation: act-open var(--dur-2) var(--ease-out);
+}
+@keyframes act-open {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+/* Each line under the row spans the door, to the same right edge as its In and Out. */
+.blocks .block-body,
+.block-mark,
+.block-since {
+  justify-self: stretch;
+}
+/* The board's found figures fold right under its line, and what it moved follows close. */
+.block-mark .more {
+  margin-top: var(--s2);
+}
+.block-mark,
+.block-since {
+  margin: var(--s1) 0 0;
+  /* On the door's text column, under its name, like everything else the door says. */
+  padding: 0 var(--s3) 0 calc(var(--s3) + 28px + var(--s3));
+  font-size: var(--t-small);
+  color: var(--ink-2);
+}
+.block-mark > p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+  margin: 0;
+}
+.block-figs,
+.block-since ul {
+  margin: var(--s1) 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 2px;
+}
+.block-since > p {
+  margin: var(--s2) 0 0;
+  color: var(--ink);
+  font-weight: 500;
+}
+.block-since li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--s2);
+}
+.block-since .moved-what {
+  color: var(--ink-2);
+}
+.block-since .num {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.block-since .is-stale-said {
+  color: var(--caution);
+}
+/* Where a figure came from, when not from ours: a quiet tag, never a verdict's colour. */
+.prov {
+  display: inline-block;
+  padding: 0 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-sm);
+  font-size: 11.5px;
+  line-height: 18px;
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+.prov[data-prov="file"],
+.prov[data-prov="said"],
+.prov[data-prov="board"] {
+  border-color: color-mix(in oklab, var(--orange) 45%, transparent);
+  color: var(--ink);
+}
+.prov[data-prov="needed"] {
+  border-style: dashed;
+}
+/* A figure a change just gave this block: lit once, then plain. */
+.block-go.is-fresh {
+  animation: fresh 1200ms var(--ease-out);
+}
+@keyframes fresh {
+  from {
+    border-color: var(--orange-soft);
+    color: var(--ink);
+    background: color-mix(in srgb, var(--orange) 18%, transparent);
+  }
+}
+/* Modify: the block's full panel under one header, Done the one way out, the blocks a press away.
+   One opaque bar: on a desk held at the panel's very top (its padding above the bar is covered, so
+   nothing scrolled shows over it); on a phone held under the top bar (52 px, style.css `.top`). */
+.modify-head {
+  position: sticky;
+  top: calc(-1 * var(--s5));
+  z-index: 3;
+  display: grid;
+  gap: var(--s2);
+  margin: 0 0 var(--s4);
+  padding: var(--s3) 0;
+  border-bottom: 1px solid var(--line);
+  background: var(--ground);
+}
+.modify-head .modify-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s3);
+}
+.modify-head .modify-rail {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s1);
+}
+.modify-head .modify-rail button {
+  min-height: 28px;
+  padding: 2px var(--s2);
+  border: 1px solid var(--line);
+  background: transparent;
+  border-radius: var(--r-sm);
+  font-size: var(--t-small);
+  color: var(--ink-2);
+}
+@media (max-width: 900px) {
+  .modify-head {
+    top: 52px;
+    padding: var(--s2) 0;
+  }
+}
+@media (max-width: 700px) {
+  /* On a phone the rail wraps: every block's name whole, none cut at an edge or a slide away. Its
+     presses are 44 px tall; a long press takes a block, never selects its name. */
+  .modify-head .modify-rail button {
+    min-height: 44px;
+    touch-action: manipulation;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .block-act-body:not(:empty),
+  .block-go.is-fresh {
+    animation: none;
+  }
+  .block-act:active,
+  .blocks button.block-go:active {
+    transform: none;
+  }
+}
+
+/* A block's checks that pass, folded under their count: one a row, what is checked then its figures. */
+.checks-passed > summary svg {
+  color: var(--ok);
+}
+.checks-table {
+  width: 100%;
+  margin-top: var(--s2);
+  border-collapse: collapse;
+  font-size: var(--t-small);
+  line-height: 1.4;
+}
+.checks-table :is(th, td) {
+  padding: var(--s1) var(--s2) var(--s1) 0;
+  border-top: 1px solid var(--line);
+  vertical-align: baseline;
+  text-align: left;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+  text-wrap: pretty;
+}
+.checks-table th {
+  width: 9em;
+  font-weight: 500;
+  color: var(--ink);
+}
+.checks-passed > p {
+  margin: var(--s2) 0 0;
+}
+/* What the engine assumed, folded under the blocks: one figure a line. */
+.path-assumed ul {
+  display: grid;
+  gap: 2px;
+  margin: var(--s1) 0 0;
+}
+/* What a block is, on its row: nothing cut short (D404). One that runs past its row goes on to a
+   second line, set evenly, rather than ending in an ellipsis ("…position, speed and current loops"). */
+.blocks .door-text {
+  justify-self: stretch;
+}
+.blocks .door-text .path-class {
+  min-width: 0;
+  text-wrap: pretty;
+}
+.part-locked :is(svg, .part-locked-said, .quiet) {
+  flex: none;
+  white-space: nowrap;
+}
+.part-locked b {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The power the budget carries: one row a figure, its name left and its value right, digit under digit. */
+.budget-carried {
+  display: grid;
+  gap: var(--s2);
+  margin: var(--s2) 0 0;
+}
+.budget-carried > div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--s4);
+}
+.budget-carried dt {
+  color: var(--ink-2);
+}
+.budget-carried dd {
+  margin: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- The journey read at a glance ---------- */
+
+/* The blocks are listed once. On The design and in a block's Modify the panel's rows and the
+   Modify rail are the doors, so the drawing's own row of the same six names steps aside there
+   (its way back from a schematic stays); on The answer, where no rows stand, it is the way to
+   light a block. Undo: delete this rule. */
+body[data-at="2"] .model-doors > .model-door[data-model-door],
+body[data-at="2"] .model-doors > .model-door[data-model-door] + .model-sep,
+body:has(#panel .modify-head) .model-doors > .model-door[data-model-door],
+body:has(#panel .modify-head) .model-doors > .model-door[data-model-door] + .model-sep {
+  display: none;
+}
+body[data-at="2"] .model-doors:not(:has(> .model-back, > p)),
+body:has(#panel .modify-head) .model-doors:not(:has(> .model-back, > p)) {
+  display: none;
+}
+
+/* A block that passes is a quiet row: a hairline on the surface, its state said by its icon and
+   word. A frame takes colour only where a block is to be acted on (a caution, a fail), so the
+   one that needs a change is the one seen (Von Restorff). Undo: delete these two rules. */
+.path-line.is-doors .path-stage.block:not(.tone-caution, .tone-fail) {
+  border-color: var(--line);
+  background: var(--surface);
+}
+.path-line.is-doors .path-stage.block.is-open:not(.tone-caution, .tone-fail) {
+  border-color: var(--line-strong);
+  background: var(--raised);
+}
+/* A block whose verdict waits on a later run (the motion, a unit's answer) says what is known so
+   far in quiet ink under a dashed ring: never the pass's word, mark or colour (D409). */
+.tone-soon .door-word {
+  color: var(--ink-2);
+  font-weight: 400;
+}
+.tone-soon .door-word .icon {
+  color: var(--ink-3);
+}
+
+/* The step's figures under the drawing are figures: larger than their names, tabular, five on
+   one row where there are five (three by two left two alone). */
+@container (min-width: 621px) {
+  .readouts:has(.journey-tile):has(> :nth-child(5):last-child) {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  .readouts:has(.journey-tile):has(> :nth-child(5):last-child) > .readout {
+    grid-column: auto;
+  }
+}
+.journey-tile {
+  border-left-width: 1px;
+}
+.journey-tile dd {
+  font-size: var(--t-figure-sm);
+  font-weight: 500;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+@container (max-width: 620px) {
+  .journey-tile dd {
+    font-size: var(--t-title);
+  }
+}
+
+/* The block being modified is marked in ink: orange is the one next press (Done, at the foot). */
+.modify-head .modify-rail button[aria-current="true"] {
+  border-color: var(--ink);
+  background: var(--raised);
+  color: var(--ink);
+}
+
+/* A door's three presses are not equals: Modify is the frequent one and keeps the surface;
+   Import, the rare one, is a quiet ghost beside it. */
+.block-act[data-act="import"] {
+  border-color: transparent;
+  background: transparent;
+  color: var(--ink-2);
+}
+@media (hover: hover) and (pointer: fine) {
+  .block-act[data-act="import"]:hover {
+    border-color: var(--line-strong);
+    color: var(--ink);
+  }
+}
+/* One press scale (style.css `button.block-act:active`), on the house duration. */
+.block-act,
+.blocks button.block-go {
+  transition:
+    border-color var(--dur-1) var(--ease-out),
+    background-color var(--dur-1) var(--ease-out),
+    color var(--dur-1) var(--ease-out),
+    scale var(--dur-1) var(--ease-out);
+}
+.block-act:active,
+.blocks button.block-go:active {
+  transform: none;
+}
+
+/* The five labels stand on one line above their figures, however one wraps;
+   a passing row answers the pointer; the ticks between rows are as quiet as the rows; Import keeps
+   its pressed look while it is open; the Modify rail is set in the house face and answers too. */
+.journey-tile dt {
+  align-self: end;
+  text-wrap: balance;
+}
+.path-line.is-doors .path-stage + .path-stage::before {
+  background: var(--line-strong);
+}
+.block-act[data-act="import"][aria-pressed="true"] {
+  border-color: var(--line-strong);
+  background: var(--raised);
+  color: var(--ink);
+}
+.modify-head .modify-rail button {
+  font-family: inherit;
+}
+@media (hover: hover) and (pointer: fine) {
+  .path-line.is-doors .path-stage.tone-ok:not(.is-open):has(> .path-press:hover) {
+    border-color: var(--edge);
+  }
+  .modify-head .modify-rail button:not([aria-current="true"]):hover {
+    border-color: var(--edge);
+    color: var(--ink);
+  }
+}
+
+/* A unit's stages inside a block's door: a stage with no part to open (the battery, the loads) is
+   laid out as the pressable ones are, on the same padding and columns, never flush to its frame. */
+.path-line.is-doors .door-body .path-stage:not(.is-press, .door) {
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--s1) var(--s3);
+  min-height: 56px;
+  padding: var(--s3);
+}

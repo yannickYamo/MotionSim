@@ -25,7 +25,7 @@ function cannotRun(c: Candidate): string {
  *  (with the reason and the way back to the step at fault), or an answer on its way. */
 export function notReady(): string {
   if (!app.state.devices.length) {
-    const said = "No device is chosen. Go back to step 1 and tick the part you want to test.";
+    const said = "No device is chosen. Go back to Parts and tick the part you want to test.";
     return `<p class="empty">${icon("cpu")}${said}</p>`;
   }
   if (res.waiting) {

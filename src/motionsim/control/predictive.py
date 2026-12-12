@@ -7,6 +7,7 @@ set: it falls out of the current, the voltage and the weight put on a commutatio
 from __future__ import annotations
 
 import math
+from dataclasses import dataclass
 
 from motionsim.control.blocks import Block, Param, Port, register
 from motionsim.control.plant import ALPHA, BETA
@@ -14,6 +15,18 @@ from motionsim.control.plant import ALPHA, BETA
 SQRT3 = math.sqrt(3.0)
 # How many legs change between two states of the three legs.
 CHANGES = tuple(tuple(bin(a ^ b).count("1") for b in range(8)) for a in range(8))
+
+
+@dataclass(frozen=True)
+class Standing:
+    """The drive as it stands at the instant a choice of state takes effect: what the states
+    are tried from."""
+
+    i_d: float  # A
+    i_q: float  # A
+    theta: float  # rad, the electrical angle
+    w: float  # rad/s, the electrical speed
+    v_dc: float  # V
 
 
 @register
@@ -121,7 +134,7 @@ class FcsMpc(Block):
             i_d, i_q = self._ahead(i_d, i_q, va * cs + vb * sn, vb * cs - va * sn, w)
             theta += w * ts
         if not self._plain:
-            best, least, costs = self._weighed(id_ref, iq_ref, i_d, i_q, theta, w, v_dc)
+            best, least, costs = self._weighed(id_ref, iq_ref, Standing(i_d, i_q, theta, w, v_dc))
             self._state = best
             return float(best & 1), float((best >> 1) & 1), float((best >> 2) & 1), least, float(best), *costs
         angle = theta + 0.5 * w * ts
@@ -162,13 +175,12 @@ class FcsMpc(Block):
             cost += 1e9  # a state that takes the current past the drive's limit is never chosen
         return cost
 
-    def _weighed(
-        self, id_ref: float, iq_ref: float, i_d: float, i_q: float, theta: float, w: float, v_dc: float
-    ) -> tuple[int, float, list[float]]:
+    def _weighed(self, id_ref: float, iq_ref: float, now: Standing) -> tuple[int, float, list[float]]:
         """The state of least cost with the cost in its general form: the current term squared
         or not, a commutation weighed by count or by its switching energy, one step ahead or
         two. Looking two steps ahead, each first state is charged with the best that can
         follow it, and the first state of the best pair is taken."""
+        i_d, i_q, theta, w, v_dc = now.i_d, now.i_q, now.theta, now.w, now.v_dc
         ts, weight = self.ctx.ts, self.p["weight"]
         standing = self._state
         legs = self._legs(i_d, i_q, theta, math.hypot(id_ref, iq_ref))

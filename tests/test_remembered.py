@@ -148,3 +148,19 @@ def test_the_report_reuses_what_the_page_asked_for_and_says_the_same(workspace) 
     # is worked out again.
     assert remembered.counts["hits"] == 4
     assert after == alone
+
+
+def test_the_units_answer_asked_again_is_the_one_kept_and_a_section_given_as_null_is_another(workspace) -> None:
+    """The unit asked again with the same figures is answered from what was kept, the same to the
+    letter; a section given as null (a unit with no boost) is never answered with the unit that
+    has one, as a section not given at all is."""
+    unit = routes.ROUTES["/api/unit"]
+    first = unit({}, workspace)
+    hits = remembered.counts["hits"]
+    assert unit({}, workspace) == first
+    assert remembered.counts["hits"] == hits + 1
+    without = unit({"boost": None}, workspace)
+    assert remembered.counts["hits"] == hits + 1
+    assert without != first
+    remembered.forget()
+    assert unit({"boost": None}, workspace) == without

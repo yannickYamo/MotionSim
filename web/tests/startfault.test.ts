@@ -19,7 +19,7 @@ beforeEach(() => {
   connect();
   app.setup = structuredClone(setup);
   app.state = initial(setup);
-  Object.assign(app.state, { devices: ["example"], added: ["example"], reached: 2, step: 2, focus: "example" });
+  Object.assign(app.state, { devices: ["example"], added: ["example"], reached: 5, step: 5, focus: "example" });
   Object.assign(res, { blocked: null, fault: null, waiting: null });
 });
 

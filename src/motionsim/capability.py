@@ -8,10 +8,11 @@ rating, and how far a given load can be scaled up before a check fails.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from typing import Any
 
-from motionsim.drivers import at_speed_and_torque
+from motionsim.drivers import Asking, at_speed_and_torque
 from motionsim.engine.limits import hottest
 from motionsim.engine.solver import OperatingPoint, ThermalRunaway
 from motionsim.motor.stage import Unreachable
@@ -32,7 +33,7 @@ def _state(device, motor, rpm: float, torque: float, op: OperatingPoint) -> tupl
     try:
         # The search needs the typical junction only: the range across the thermal
         # assumptions costs two more solves a point and is left to the caller.
-        point = at_speed_and_torque(device, motor, rpm, torque, op, spread=False)
+        point = at_speed_and_torque(device, motor, rpm, torque, op, Asking(spread=False))
     except Unreachable:
         return "motor", None, None
     except ThermalRunaway:
@@ -86,19 +87,24 @@ def _one(name: str, value: float) -> dict[str, Any]:
     return {name: value}
 
 
-def against(
-    device, motor, rpm: float, op: OperatingPoint, what: str, values: list[float], start: float = 1.0
-) -> list[Limit]:
-    """The torque limit at one speed as one condition is varied: `what` is a field of the
-    operating point, such as f_sw or t_sink."""
+@dataclass(frozen=True)
+class Varied:
+    """One condition of the operating point, and the values it is taken through."""
+
+    what: str  # a field of the operating point, such as f_sw or t_sink
+    values: Sequence[float]  # in that field's unit, in the order they are tried
+
+
+def against(device, motor, rpm: float, op: OperatingPoint, varied: Varied, start: float = 1.0) -> list[Limit]:
+    """The torque limit at one speed as one condition is varied."""
     out: list[Limit] = []
-    for v in values:
+    for v in varied.values:
         out.append(
             torque_limit(
                 device,
                 motor,
                 rpm,
-                replace(op, **_one(what, v)),
+                replace(op, **_one(varied.what, v)),
                 0.7 * out[-1].torque if out and out[-1].torque > 0 else start,
             )
         )

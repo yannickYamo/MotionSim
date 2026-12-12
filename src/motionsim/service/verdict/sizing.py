@@ -50,7 +50,7 @@ def _up(x: float) -> float:
 
 def _solved(data: dict, conditions: dict, workspace: Workspace, *, spread: bool):
     """The device at the design point with these conditions, and the operating point it ran at."""
-    from motionsim.drivers import at_speed_and_torque
+    from motionsim.drivers import Asking, at_speed_and_torque
 
     motor = _motor(data["motor"])
     op = _conditions(conditions, motor, data.get("supply"))
@@ -58,7 +58,7 @@ def _solved(data: dict, conditions: dict, workspace: Workspace, *, spread: bool)
     rpm, torque = point(conditions)
     gate = _gate(device, op, motor, conditions)
     try:
-        return at_speed_and_torque(device, motor, rpm, torque, gate.op, spread=spread).result, gate.op
+        return at_speed_and_torque(device, motor, rpm, torque, gate.op, Asking(spread=spread)).result, gate.op
     except Unreachable as exc:
         raise _unreachable(exc, op) from None
 

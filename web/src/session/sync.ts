@@ -22,9 +22,11 @@ import { presetsFor } from "../engine/loads";
 import { suggestFor } from "../engine/suggest";
 import { fromSetupFile, SETUP_VERSION } from "../restore";
 import { onSaved, partsHeld } from "../state";
+import { stagePartIds, stagePartsRenamed } from "../stagekeep";
+import { usualNow } from "../unit/journey";
 import { isNewer, onNewer } from "./build";
 import type { State } from "../state";
-import { LOAD } from "../steps";
+import { DESIGN } from "../steps";
 import { app, draw, invalidate, res } from "../store";
 import { NoSession, sessionApi } from "./client";
 import { changedPaths, widened, withPaths } from "./paths";
@@ -44,6 +46,7 @@ const copy = <T>(v: T): T => (v === undefined ? v : (JSON.parse(JSON.stringify(v
  *  agent nor another tab moves the user's view. Only the design itself is in the session
  *  (the server keeps the same list: pagestate.VIEW). */
 export const VIEW = [
+  "walk",
   "step",
   "reached",
   "visited",
@@ -147,6 +150,11 @@ function shaped(raw: unknown): State | null {
   state.devices = state.devices.filter((d) => known.has(d));
   state.added = state.added.filter((d) => known.has(d));
   if (state.focus && !known.has(state.focus)) state.focus = null;
+  // The stages' parts too: one the page does not hold is let go (a unit's goes back to the usual's).
+  Object.assign(
+    state,
+    stagePartsRenamed(state, (id) => id, known, usualNow()),
+  );
   partsHeld(state);
   return state;
 }
@@ -158,11 +166,13 @@ function mended(raw: unknown): boolean {
   return !same(r.devices, app.state.devices) || (r.lead ?? "") !== app.state.lead;
 }
 
-/** Parts named that this page's list of parts does not have yet: the list is asked again. */
+/** Parts named that this page's list of parts does not have yet, a stage's among them: the list
+ *  is asked again. */
 async function partsKnown(raw: unknown): Promise<void> {
   const r = raw as { devices?: unknown; added?: unknown } | null;
   const lists: unknown[][] = [r?.devices, r?.added].map((x) => (Array.isArray(x) ? (x as unknown[]) : []));
-  const named = lists.flat().map(String);
+  const whole = raw ? fromSetupFile({ app: "MotionSim", setup: SETUP_VERSION, state: raw }, app.setup) : null;
+  const named = [...lists.flat().map(String), ...(whole ? stagePartIds(whole) : [])];
   const known = new Set(app.setup.devices.map((d) => d.id));
   if (!named.some((d) => !known.has(d))) return;
   try {
@@ -183,7 +193,7 @@ export function adoptDesign(given: State): void {
   draw.panel(true);
   draw.stage();
   void suggestFor();
-  if (next.step >= LOAD) void presetsFor();
+  if (next.step >= DESIGN) void presetsFor();
   schedule();
 }
 

@@ -14,7 +14,8 @@ result says of itself. Here they are put together into a result.
 
 from __future__ import annotations
 
-from dataclasses import replace
+from dataclasses import dataclass, replace
+from typing import Any
 
 import numpy as np
 
@@ -26,12 +27,17 @@ from motionsim.engine.modulation import Role, phase_leg_roles, waveform
 from motionsim.engine.notes import Code, Note
 from motionsim.engine.paths import case_sink, shared_time, thermal_network
 from motionsim.engine.point import (
+    NOTHING_SAID,
+    USUAL,
     BeyondData,
     DiodeLoss,
     OperatingPoint,
     PeakBasis,
     Result,
     RoleResult,
+    Said,
+    Solving,
+    Span,
     SwitchLoss,
     ThermalRunaway,
     Validity,
@@ -46,6 +52,9 @@ __all__ = [
     "PeakBasis",
     "Result",
     "RoleResult",
+    "Said",
+    "Solving",
+    "Span",
     "SwitchLoss",
     "ThermalRunaway",
     "Validity",
@@ -87,6 +96,8 @@ def _carrying(roles: list[Role], part: float) -> list[Role]:
             current=r.current * part,
             current_on=None if r.current_on is None else r.current_on * part,
             current_off=None if r.current_off is None else r.current_off * part,
+            i_turn_on=None if r.i_turn_on is None else r.i_turn_on * part,
+            i_turn_off=None if r.i_turn_off is None else r.i_turn_off * part,
         )
         for r in roles
     ]
@@ -118,31 +129,33 @@ def _mounted(
     return _Mounting(device, carried, op, period, variant, stalled, n, under)
 
 
+@dataclass(frozen=True)
+class _Settled:
+    """Where the stage settled on the typical thermal figures: what the range is measured from."""
+
+    held: float  # °C the shared heatsink is held at
+    worst: RoleResult  # the hardest-worked role
+    package: float  # W dissipated in the package that role sits in
+
+
 def assumption_range(
-    stage: _Mounting,
-    held: float,
-    worst: RoleResult,
-    package: float,
-    peak_basis: PeakBasis,
-    assumptions: list[str],
-    spread: bool,
-    **solving,
+    stage: _Mounting, settled: _Settled, assumptions: list[str], span: Span, how: Solving
 ) -> tuple[tuple[float, float] | None, str | None, list[str]]:
     """The hottest junction across the thermal assumptions, which takes two more solves; which
     assumption lifts the top most; and the assumptions, with a line added where one end
     does not settle. None where nothing is assumed, and where a search that only needs the
     typical value asks for the range to be left out (spread false)."""
-    if not (assumptions and stage.variant == "typical" and spread):
+    if not (assumptions and stage.variant == "typical" and how.spread):
         return None, None, assumptions
     device = stage.device
+    held, worst = settled.held, settled.worst
     runaway_limit = device.ratings.tj_max + RUNAWAY_MARGIN
     ends = []
     ran_away = False
     for other in ("low", "high"):
         try:
-            alt = solve_roles(  # the roles here already carry one device's share
-                device, stage.roles, _one(stage.op, held), variant=other, stalled=stage.stalled, **solving
-            )
+            # The roles here already carry one device's share.
+            alt = solve_roles(device, stage.roles, _one(stage.op, held), span, how=replace(how, variant=other))
             ends.append(max(alt.tj_switch_peak, alt.tj_diode_peak))
         except ThermalRunaway:
             # No temperature to report at this end: the range is closed where the search
@@ -162,12 +175,12 @@ def assumption_range(
     lead = None
     if tj_range[1] > worst.hottest:
         top = float("inf") if ran_away else tj_range[1]
-        lead = _range_lead(device, stage.op, worst, package, top, peak_basis)
+        lead = _range_lead(device, stage.op, worst, settled.package, top, stage.paths.basis)
     return tj_range, lead, assumptions
 
 
 def rest_of_parallel(
-    stage: _Mounting, given: list[Role], held: float, total: float, **solving
+    stage: _Mounting, given: list[Role], held: float, total: float, span: Span, how: Solving
 ) -> tuple[float, Note | None]:
     """The stage's loss with n devices in parallel at each position, and the note that says
     how they were taken to share. The temperatures are the hardest-worked device's; the
@@ -179,10 +192,8 @@ def rest_of_parallel(
             device,
             _carrying(given, (1 - share) / (n - 1)),
             _one(stage.op, held),
-            variant=stage.variant,
-            stalled=stage.stalled,
-            spread=False,
-            **solving,
+            span,
+            how=replace(how, spread=False),
         )
         return total + (n - 1) * rest.p_inverter, Note(
             Code.parallel_uneven,
@@ -222,50 +233,44 @@ def solve_roles(
     device: Device,
     roles: list[Role],
     op: OperatingPoint,
+    span: Span,
     *,
-    period: float,
-    p_out: float,
-    extra_notes: list[str] | None = None,
-    extra_outside: list[str] | None = None,  # notes that put the point outside what is characterised
-    tolerance: float = 0.01,
-    max_iterations: int = 200,
-    variant: str = "typical",
-    stalled: bool = False,
-    spread: bool = True,
+    said: Said = NOTHING_SAID,
+    how: Solving = USUAL,
 ) -> Result:
     """Losses and junction temperatures of a power stage described by its roles.
 
     op supplies the conditions every role shares: DC voltage, switching
-    frequency, sink temperature, dead time and gate drive. period is the time
-    the role waveforms span, in s. stalled says the output is not turning: the period then
-    stands for the rotor positions the stage may be held at, not for time, and every
-    temperature is the one that position settles at.
+    frequency, sink temperature, dead time and gate drive. span is the time the role
+    waveforms cover and what the stage delivers over it; stalled, it says the output is not
+    turning: the period then stands for the rotor positions the stage may be held at, not
+    for time, and every temperature is the one that position settles at. said is what the
+    caller adds to the result's notes; how, the way the temperatures are settled.
     """
-    stage = _mounted(device, roles, op, period, variant, stalled)
-    solving = {"period": period, "p_out": p_out, "tolerance": tolerance, "max_iterations": max_iterations}
-    tj, converged, iterations = settle_temperatures(stage, tolerance, max_iterations)
+    stalled = span.stalled
+    stage = _mounted(device, roles, op, span.period, how.variant, stalled)
+    tj, converged, iterations = settle_temperatures(stage, how.tolerance, how.max_iterations)
     role_results, sink, total, packages = role_results_at(stage, tj)
     peak_basis = stage.paths.basis
     worst = max(role_results, key=lambda r: r.hottest)
     held = stage.held(sink, total, packages)
     assumptions = _assumptions(device, peak_basis, in_air=op.rth_free is not None, op=op)
-    tj_range, lead, assumptions = assumption_range(
-        stage, held, worst, packages[role_results.index(worst)], peak_basis, assumptions, spread, **solving
-    )
+    settled = _Settled(held, worst, packages[role_results.index(worst)])
+    tj_range, lead, assumptions = assumption_range(stage, settled, assumptions, span, how)
     i_pk = float(max(r.current.max() for r in stage.roles))
     envelope = _envelope_notes(device, op, i_pk, worst.tj_switch, worst.tj_diode)
-    outside = list(extra_outside or []) + _outside(envelope, role_results)
-    stage_loss, parallel = rest_of_parallel(stage, roles, held, total, **solving)
-    unsettled = None if converged else max_iterations
+    outside = list(said.outside or []) + _outside(envelope, role_results)
+    stage_loss, parallel = rest_of_parallel(stage, roles, held, total, span, how)
+    unsettled = None if converged else how.max_iterations
     return Result(
         **_hottest_place(worst, stalled),
         peak_basis=peak_basis,
         p_inverter=stage_loss,
-        p_out=p_out,
+        p_out=span.p_out,
         converged=converged,
         iterations=iterations,
         validity=_validity(device, outside),
-        notes=collect_notes(device, op, envelope, extra_notes, extra_outside, unsettled, parallel),
+        notes=collect_notes(device, op, envelope, said, unsettled, parallel),
         outside=outside,
         limits=_model_limits(device, peak_basis, op),
         rating_warnings=_rating_warnings(device, op, i_pk),
@@ -278,8 +283,11 @@ def solve_roles(
     )
 
 
-def solve(device: Device, op: OperatingPoint, **kwargs) -> Result:
-    """Losses and junction temperatures of a three-phase inverter at one operating point."""
+def solve(device: Device, op: OperatingPoint, **how: Any) -> Result:
+    """Losses and junction temperatures of a three-phase inverter at one operating point. What
+    else is given is how the temperatures are settled (the figures of Solving, by name), and
+    extra_notes and extra_outside, what the caller adds to the result's notes."""
+    said = Said(how.pop("extra_notes", None), how.pop("extra_outside", None))
     wave = waveform(op.i_rms, op.modulation_index, op.power_factor, op.n_steps, op.pwm)
     # The point holds its modulation index inside the scheme's linear range (OperatingPoint).
     v_phase_rms = op.modulation_index * op.v_dc / (2 * np.sqrt(2))
@@ -287,8 +295,11 @@ def solve(device: Device, op: OperatingPoint, **kwargs) -> Result:
         device,
         phase_leg_roles(wave, INVERTER_POSITIONS, op.pwm),
         op,
-        period=1.0 / abs(op.f_out) if op.f_out else float("inf"),
-        p_out=float(3 * v_phase_rms * op.i_rms * np.clip(op.power_factor, -1.0, 1.0)),
-        stalled=op.f_out == 0,
-        **kwargs,
+        Span(
+            period=1.0 / abs(op.f_out) if op.f_out else float("inf"),
+            p_out=float(3 * v_phase_rms * op.i_rms * np.clip(op.power_factor, -1.0, 1.0)),
+            stalled=op.f_out == 0,
+        ),
+        said=said,
+        how=Solving(**how),
     )

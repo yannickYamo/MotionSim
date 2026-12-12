@@ -1,5 +1,7 @@
 import "./style.css";
+import { unitOn } from "./unit/journey";
 import "./charts/plot.css";
+import "./model/model.css";
 import { api, boot, storedParts } from "./api";
 import { compute } from "./engine";
 import { fitFor } from "./engine/fit";
@@ -8,8 +10,9 @@ import { suggestFor } from "./engine/suggest";
 import { wire } from "./events";
 import { escape } from "./format";
 import { keptBack, restore } from "./restore";
-import { initial, KEY } from "./state";
-import { LOAD, MOTOR } from "./steps";
+import { arrivalFor } from "./arrive";
+import { initial, KEY, save } from "./state";
+import { APPLICATION, DESIGN, DEVICE, MOTOR, WALK } from "./steps";
 import { app, res, ui } from "./store";
 import { $ } from "./views/html";
 import { renderRail } from "./views/rail";
@@ -17,7 +20,15 @@ import { connect, frame, renderEngineStatus, renderPanel, topBar } from "./views
 import { loadResults } from "./views/resultsload";
 import { renderStage } from "./views/stage";
 import { startShared } from "./session";
+import { hooks, hotLink } from "./model/view";
+import { blockOfModelDoor, openPart } from "./views/doors";
+import { board, boardAnswer, followBlock, lightChip, openBlock } from "./views/design";
+import { controlState } from "./views/doorsetup";
+import type { BlockId } from "./views/blocks";
+import type { PartId } from "./views/doors";
 import { tooltips } from "./tips";
+import { controllerJudged } from "./views/controllerask";
+import { judgedController } from "./judgedcontroller";
 
 /** The engine in the browser has started: take its list of parts, and drop from the saved
  *  choice any part it does not hold. */
@@ -97,8 +108,17 @@ async function start(): Promise<void> {
   app.state = restore(app.setup, inBrowser);
   // A first visit (nothing brought, nothing typed) opens on one question: your part, or a made-up one.
   const s0 = app.state;
-  ui.firstRun = s0.step === 0 && !s0.devices.length && !s0.added.length && !Object.keys(s0.typed).length;
+  ui.firstRun = firstVisit(s0);
+  // Left on the parts with nothing brought, the walk opens again where it starts: the application.
+  if (ui.firstRun) s0.step = APPLICATION;
   page.insertAdjacentHTML("beforeend", frame());
+  // On a page served on this machine the session it keeps is read before the page is shown: a
+  // browser coming back with nothing of its own would show the first screen, then jump to the
+  // design the session holds. The bar stays; the rest waits, a moment at most.
+  const reading = !inBrowser && api.mode() === "server";
+  if (reading) document.body.dataset.reading = "";
+  const shown = () => delete document.body.dataset.reading;
+  if (reading) setTimeout(shown, 2500);
   connect();
   wire();
   tooltips();
@@ -108,14 +128,64 @@ async function start(): Promise<void> {
   window.addEventListener("load", () => setTimeout(() => void loadResults().catch(() => undefined), 3000), {
     once: true,
   });
-  void suggestFor();
-  if (app.state.step >= LOAD) void presetsFor();
-  history.replaceState({ step: app.state.step }, "");
-  // On a page served on this machine, the design is the one shared with a coding agent.
-  if (!inBrowser) await startShared();
+  askAhead();
+  history.replaceState({ walk: WALK, step: app.state.step }, "");
+  // On a page served on this machine, the design is the one shared with a coding agent. A browser
+  // that kept nothing opens on the design the session holds, not on its application (arrive.ts).
+  if (!inBrowser) await startShared().then(arriveShared).finally(shown);
   if (inBrowser && !(await engineReady(engine.ready))) return;
-  if (app.state.step === MOTOR) fitFor(true);
+  if (app.state.step === MOTOR && !unitOn()) fitFor(true);
   await compute();
 }
 
+/** The session's design taken up by a tab that kept nothing: the tab stands on its design. */
+function arriveShared(): void {
+  const view = arrivalFor(ui.firstRun, app.state);
+  if (!view) return;
+  Object.assign(app.state, view);
+  ui.firstRun = false;
+  save(app.state);
+  history.replaceState({ walk: WALK, step: app.state.step }, "");
+  drawAll();
+}
+
+/** A first visit: nothing brought, typed or chosen yet, the unit included. */
+const firstVisit = (s: typeof app.state): boolean =>
+  s.step <= DEVICE && !s.devices.length && !s.added.length && !Object.keys(s.typed).length && !s.unit;
+
+/** What a drive asks of the engine on opening. The unit works nothing out of a drive: its
+ *  answer is asked on its own step. */
+function askAhead(): void {
+  if (unitOn()) return;
+  void suggestFor();
+  if (app.state.step >= DESIGN) void presetsFor();
+}
+
 void start();
+
+hooks.lit = () => board.open;
+hooks.controller = controllerJudged;
+hooks.control = () => {
+  const st = controlState(!!boardAnswer());
+  return st && { level: st.tone, why: st.why };
+};
+judgedController.now = controllerJudged;
+const blockOfDoor = (id: string): BlockId | null => blockOfModelDoor(id, unitOn());
+hooks.canOpen = (id) => blockOfDoor(id) !== null;
+hooks.follow = (id) => {
+  const block = blockOfDoor(id);
+  if (block) followBlock(block);
+};
+// A link on the drawing and its chip in the door light together; a link pressed opens the other block.
+hooks.linkHover = (key) => {
+  lightChip(key);
+  hotLink(key);
+};
+hooks.linkPress = (link) => openBlock(link.key.split(":")[2] as BlockId);
+hooks.openPart = (id) => {
+  const block = blockOfDoor(id);
+  if (!block) return false;
+  if (unitOn()) openBlock(block);
+  else openPart(id as PartId | BlockId);
+  return true;
+};

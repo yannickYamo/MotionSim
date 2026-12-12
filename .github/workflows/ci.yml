@@ -284,6 +284,15 @@ jobs:
           for _ in $(seq 60); do curl -sf http://127.0.0.1:4320/ > /dev/null && break; sleep 1; done
           node scripts/race.mjs http://127.0.0.1:4320/
           node scripts/walk.mjs http://127.0.0.1:4320/ 2 15
+      # The page held still and readable on every state of every application, at a desk's width
+      # and a phone's: no layout shift over 0.05 reaching a state, no WCAG A or AA violation.
+      # The timings are taken and not judged here: the budgets are set on the reference machine,
+      # where `make budgets` judges them.
+      - name: Budgets walk (layout shift and accessibility)
+        working-directory: web
+        env:
+          MOTIONSIM_PYTHON: python
+        run: npm run budgets -- --no-timings
       # What was built and checked above is what gets deployed below.
       - if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0

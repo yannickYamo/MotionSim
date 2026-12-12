@@ -57,7 +57,7 @@ def run_design(
         if isinstance(design, dict):
             designs.validate_setup(design)
             named = [bring_device(str(d), Path.cwd(), workspace) for d in design["devices"]]
-            setup = {**design, "devices": named}
+            setup = designs.bring_front_end({**design, "devices": named}, Path.cwd(), workspace)
         else:
             setup = designs.load_setup(design, workspace)
         return designs.run(setup, workspace, steps=designs.STEPS if steps is None else steps, date=date)

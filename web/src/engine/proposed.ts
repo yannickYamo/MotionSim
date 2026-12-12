@@ -6,10 +6,14 @@ import { api, NotWorkedOut, Refused } from "../api";
 import type { Cycle, LoadPreset, LoadProposal, Probe } from "../api";
 import { startWaiting } from "../elapsed";
 import { motionRequest, request, save } from "../state";
+import { requirementsSent } from "../requirementsent";
 import { LOAD, RESULTS } from "../steps";
 import { app, draw, focused, invalidate, pending, res, underTest } from "../store";
 import { refusalOf } from "../wording";
 import { deep } from "./deep";
+import { got, Line } from "../requests";
+import { searching } from "./searching";
+import type { Got } from "../requests";
 
 /** The proposal for one design: on its way with its probes so far, or come back. */
 export interface Proposed {
@@ -18,8 +22,11 @@ export interface Proposed {
   at: number;
   probes: Probe[];
   answer: LoadProposal | Refused | null;
-  stop: AbortController;
 }
+
+/** The search for the proposal: the one asked last is the one wanted. A server that could
+ *  not be reached is tried once more, its steps drawn again from the first. */
+const search = new Line();
 
 /** The proposal asked for last, and the motion of the user's own load set against it. */
 export const proposed = {
@@ -38,7 +45,8 @@ function asked(application: string): Record<string, unknown> | null {
   const device = underTest();
   if (!device || !application || state.mission) return null;
   const { heatsink, c_link, precharge, start, repeats } = motionRequest(state);
-  return { ...request(state), device, application, heatsink, c_link, precharge, start, repeats };
+  const requirements = requirementsSent(state);
+  return { ...request(state), device, application, heatsink, c_link, precharge, start, repeats, requirements };
 }
 
 const keyOf = (body: Record<string, unknown>): string => JSON.stringify(body);
@@ -99,7 +107,8 @@ export function verdictIn(): boolean {
   // The design point first: until it has come, the verdict is not in.
   if (pending() || !res.proposal) return false;
   if (!focused()?.result) return true;
-  return res.cycle !== null && res.loading.size === 0;
+  // The bench day is after the answer, not part of it: the search does not wait for it.
+  return res.cycle !== null && [...res.loading].every((k) => k === "benchplan");
 }
 
 /** Resolves once the verdict is in (verdictIn), or at once when the search is stopped. */
@@ -119,30 +128,34 @@ export async function propose(application: string, put: (p: LoadPreset) => void)
   const key = keyOf(body);
   // Asked once for a design; one the engine could not work out is asked again at the next change.
   if (proposed.now?.key === key && !(proposed.now.answer instanceof NotWorkedOut)) return;
-  proposed.now?.stop.abort();
-  const job: Proposed = { key, application, at: startWaiting(), probes: [], answer: null, stop: new AbortController() };
+  const job: Proposed = { key, application, at: startWaiting(), probes: [], answer: null };
   proposed.now = job;
+  searching.on = true;
   drawProposal.block();
-  // The verdict first: the search waits for it, and starts the moment it is in.
-  await afterVerdict(job.stop.signal);
-  if (proposed.now !== job || job.stop.signal.aborted) return;
-  let answer: LoadProposal | Refused;
-  try {
-    answer = await api.loadProposal(
+  const searched = async (stop: AbortSignal): Promise<LoadProposal> => {
+    // The verdict first: the search waits for it, and starts the moment it is in.
+    await afterVerdict(stop);
+    job.probes = []; // tried again, its steps come again from the first
+    return api.loadProposal(
       body,
       (p) => {
-        if (proposed.now !== job) return;
+        if (stop.aborted) return;
         job.probes.push(p);
         drawProposal.block();
       },
-      job.stop.signal,
+      stop,
     );
+  };
+  let answer: Got<LoadProposal | Refused>;
+  try {
+    answer = await search.ask(searched, { retries: 1 });
   } catch (e) {
-    if (job.stop.signal.aborted || proposed.now !== job) return;
     // An engine that could not work it out leaves the usual load standing, and says why.
     answer = refusalOf(e, (message) => new NotWorkedOut(message));
+  } finally {
+    if (proposed.now === job) searching.on = false;
   }
-  if (proposed.now !== job) return;
+  if (!got(answer) || proposed.now !== job) return;
   job.answer = answer;
   if (!(answer instanceof Refused)) putIn(answer, put);
   drawProposal.block();
@@ -188,7 +201,7 @@ export function feedbackNow(): Cycle | Refused | null | undefined {
 
 /** Nothing proposed is kept: a whole new state is put in place. */
 export function forgetProposal(): void {
-  proposed.now?.stop.abort();
+  search.letGo();
   proposed.now = null;
   proposed.feedback = null;
 }

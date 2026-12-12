@@ -3,10 +3,13 @@ voltage it drops while it conducts, and the energy of one switching event."""
 
 from __future__ import annotations
 
+from collections.abc import Callable
+
 import numpy as np
 
 from motionsim.device.schema import Chip, SwitchingEnergy
 from motionsim.engine import lookup
+from motionsim.engine.modulation import Role
 
 
 def gate_factor(table: SwitchingEnergy, rg: float | None) -> float:
@@ -46,7 +49,7 @@ def voltage(chip: Chip, current: np.ndarray, tj: float | np.ndarray) -> np.ndarr
     return np.maximum(lookup.evaluate(chip.conduction.curves, current, tj), 0.0)
 
 
-def conducted(drop, role) -> np.ndarray:
+def conducted(drop: Callable[[np.ndarray], np.ndarray], role: Role) -> np.ndarray:
     """Current times voltage of a conducting chip at each instant of the period, W, averaged
     over the ripple at the switching frequency where the role carries one.
 

@@ -3,6 +3,7 @@ inverter, and brushed DC with a magnet or a series field on an H-bridge."""
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import ClassVar, Literal
 
 import numpy as np
@@ -180,17 +181,7 @@ class BrushedDc(_Machine):
                 Code.reach_current,
             )
         voltage = self.kt * _rad_s(rpm) + self.r * current  # leg A minus leg B
-        return _h_bridge_stage(
-            current,
-            voltage,
-            v_dc,
-            self.drive,
-            torque=torque,
-            rpm=rpm,
-            loss=self.r * current**2,
-            inductance=self.l,
-            usable=self.usable_voltage,
-        )
+        return _h_bridge_stage(self, Armature(current, voltage), v_dc, torque=torque, rpm=rpm)
 
 
 # What one position of an H-bridge does, as a Role takes it after its name and count: the
@@ -199,23 +190,29 @@ _Parts = dict[tuple[str, str], tuple[np.ndarray, np.ndarray, np.ndarray, np.ndar
 _States = list[tuple[float, float, float]] | None
 
 
+@dataclass(frozen=True)
+class Armature:
+    """What the armature carries, signed."""
+
+    current: float  # A, positive from leg A to leg B
+    voltage: float  # V, leg A minus leg B
+
+
 def _h_bridge_stage(
-    current: float,
-    voltage: float,
+    motor: BrushedDc | SeriesDc,
+    armature: Armature,
     v_dc: float,
-    drive: str,
     *,
     torque: float,
     rpm: float,
-    loss: float,
     notes: list[str] | None = None,
-    inductance: float | None = None,
-    usable: float = 1.0,
 ) -> Stage:
-    """What each of an H-bridge's four positions does for a signed current and voltage.
-
-    current is positive from leg A to leg B; voltage is leg A minus leg B.
-    """
+    """What each of an H-bridge's four positions does for a motor's signed armature current
+    and voltage: how the motor is driven, its resistance and inductance, and the share of the
+    supply its stage can use are the motor's own."""
+    current, voltage = armature.current, armature.voltage
+    drive, inductance, usable = motor.drive, motor.l, motor.usable_voltage
+    loss = motor.r * current**2
     if abs(voltage) > usable * v_dc:
         raise Unreachable(
             f"{written(torque, 3)} N·m at {written(rpm, 4)} rpm needs {written(abs(voltage), 4)} V, more than "
@@ -322,15 +319,11 @@ class SeriesDc(_Machine):
             )
         voltage = self.k * current * _rad_s(rpm) + self.r * current
         return _h_bridge_stage(
-            current,
-            voltage,
+            self,
+            Armature(current, voltage),
             v_dc,
-            self.drive,
             torque=torque,
             rpm=rpm,
-            loss=self.r * current**2,
-            inductance=self.l,
-            usable=self.usable_voltage,
             notes=[
                 Note(
                     Code.field_not_saturating,

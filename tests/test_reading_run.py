@@ -71,7 +71,9 @@ def test_the_plan_is_said_before_the_first_call_and_the_cost_is_added_up(sheet, 
 def test_a_budget_used_up_among_the_figures_keeps_the_tables(sheet, tmp_path) -> None:
     path, recording = sheet
     client = Counted(path, recording)
-    reading = run.read_datasheet(path, tmp_path / "out.yaml", max_calls=2, client=client, say=lambda line: None)
+    reading = run.read_datasheet(
+        path, tmp_path / "out.yaml", budget=run.Budget(calls=2), client=client, say=lambda line: None
+    )
     assert client.asked == ["tables", "axes of page 3"]
     assert len(reading.observations.observations) == 18
     left = [c for c in reading.observations.curves if c.page == 4]
@@ -119,7 +121,7 @@ def test_more_pages_than_allowed_is_refused_before_any_call(sheet) -> None:
     path, recording = sheet
     client = Counted(path, recording)
     with pytest.raises(provider.ReaderFailed, match=r"has 4 pages, more than the 3 that are read"):
-        run.read_datasheet(path, max_pages=3, client=client, say=lambda line: None)
+        run.read_datasheet(path, budget=run.Budget(pages=3), client=client, say=lambda line: None)
     assert client.asked == []
 
 

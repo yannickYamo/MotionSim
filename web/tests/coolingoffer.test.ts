@@ -37,7 +37,7 @@ beforeEach(() => {
   app.setup = structuredClone(setup);
   app.state = initial(setup);
   app.state.devices = [setup.devices[0].id];
-  app.state.step = 2;
+  app.state.step = 5;
   Object.assign(ui, { starting: null });
   res.offer = null;
   coolingMock.mockReset();

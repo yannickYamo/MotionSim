@@ -42,7 +42,7 @@ from motionsim.device.schema import Device
 from motionsim.engine.modulation import Role
 from motionsim.engine.notes import Code, Note
 from motionsim.engine.point import OperatingPoint, Result
-from motionsim.engine.solver import package_waves, shared_time, solve_roles, thermal_network
+from motionsim.engine.solver import Said, Span, package_waves, shared_time, solve_roles, thermal_network
 from motionsim.errors import Refusal
 
 LEGS = "abc"
@@ -145,16 +145,17 @@ def cost(device: Device, trace: Trace, op: OperatingPoint) -> Cost:
         device,
         stage,
         op,
-        period=span,
-        p_out=p_motor,
-        extra_notes=[
-            Note(
-                Code.trajectory_repeats,
-                "trajectory",
-                "control run: the simulated stretch is taken to repeat without end for the losses and "
-                "settled temperatures",
-            )
-        ],
+        Span(period=span, p_out=p_motor),
+        said=Said(
+            notes=[
+                Note(
+                    Code.trajectory_repeats,
+                    "trajectory",
+                    "control run: the simulated stretch is taken to repeat without end for the losses and "
+                    "settled temperatures",
+                )
+            ]
+        ),
     )
     chips = {"switch": device.switch} | ({"diode": device.diode} if device.diode is not None else {})
     networks = {name: thermal_network(device, chip)[0] for name, chip in chips.items()}

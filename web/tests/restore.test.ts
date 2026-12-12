@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Setup } from "../src/api";
 import { fromSetupFile, keptBack, restore, SETUP_VERSION } from "../src/restore";
 import { initial, KEY, save } from "../src/state";
+import { freshLink } from "../src/link";
+import { APPLICATION, DEVICE, DESIGN, LOAD, MOTOR, REQUIREMENTS, RESULTS, SUPPLY, WALK } from "../src/steps";
 
 const setup = JSON.parse(readFileSync(new URL("./fixtures/setup.json", import.meta.url), "utf8")) as Setup;
 
@@ -88,8 +90,8 @@ describe("a state that was kept by this page", () => {
     s.pointOf = { pmsm: { rpm: 1234 } };
     s.motorOwn = { pmsm: ["pole_pairs"] };
     s.kindPicked = true;
-    s.step = 3;
-    s.reached = 4;
+    s.step = 4;
+    s.reached = 5;
     s.loadSet = [
       { id: "fan", label: "Fan", loadKind: "fan", load: { ...s.load }, segments: s.segments, mission: null },
     ];
@@ -237,7 +239,7 @@ describe("the tab a kept state was on", () => {
       ["nonsense", "proposal"],
     ];
     for (const [was, now] of cases) {
-      keep({ ...initial(setup), step: 4, reached: 4, tab: was });
+      keep({ ...initial(setup), step: 7, reached: 7, tab: was });
       expect(restore(setup).tab, was).toBe(now);
     }
   });
@@ -289,5 +291,56 @@ describe("a reload in the browser, once its engine is up", () => {
       },
     });
     expect(asked).toBe(0);
+  });
+});
+
+describe("a page kept before the application and the power path were steps of their own", () => {
+  const old = (over: object) => {
+    const { walk, ...rest } = { ...initial(setup), ...over };
+    void walk;
+    return rest;
+  };
+  it("opens where the user was: each step moved on, the results on the results", () => {
+    keep(old({ step: 0, reached: 1, visited: [0, 1] }));
+    expect(restore(setup)).toMatchObject({ walk: WALK, step: DEVICE, reached: MOTOR });
+    expect(restore(setup).visited).toEqual([REQUIREMENTS, DEVICE, MOTOR]);
+    keep(old({ step: 4, reached: 4, visited: [0, 1, 2, 3, 4], tab: "losses" }));
+    expect(restore(setup)).toMatchObject({ step: RESULTS, reached: RESULTS, tab: "losses" });
+    expect(restore(setup).visited).toEqual([REQUIREMENTS, DEVICE, MOTOR, SUPPLY, LOAD, RESULTS]);
+  });
+  it("takes every step up to the furthest as opened where none were kept", () => {
+    keep(old({ step: 2, reached: 3, visited: undefined }));
+    expect(restore(setup)).toMatchObject({ step: SUPPLY, reached: LOAD });
+    expect(restore(setup).visited).toEqual([0, 1, 2, 3, 4, 5, 6]);
+  });
+  it("moves nothing kept in this walk, nor a setup file saved by it", () => {
+    keep({ ...initial(setup), step: DESIGN, reached: DEVICE, visited: [0, 1, 2, 3] });
+    expect(restore(setup)).toMatchObject({ walk: WALK, step: DESIGN, reached: DEVICE, visited: [0, 1, 2, 3] });
+    // A mark of another walk is not this one's to read as an older numbering: only no mark, or walk 2, is moved.
+    keep({ ...initial(setup), walk: 9, step: DESIGN, reached: DEVICE, visited: [0, 1, 2, 3] });
+    expect(restore(setup)).toMatchObject({ step: DESIGN, reached: DEVICE, visited: [0, 1, 2, 3] });
+    const file = { app: "MotionSim", setup: SETUP_VERSION, state: { ...initial(setup), step: APPLICATION } };
+    expect(fromSetupFile(file, setup)?.step).toBe(APPLICATION);
+    const older = { app: "MotionSim", setup: SETUP_VERSION, state: old({ step: 1 }) };
+    expect(fromSetupFile(older, setup)?.step).toBe(MOTOR);
+  });
+});
+
+describe("a page kept when the power path was the second station (walk 2)", () => {
+  it("opens on the design where it was on the power path, each later step moved on by one", () => {
+    // Walk 2: 0 application, 1 power path, 2 parts, 3 motor, 4 supply, 5 load, 6 results.
+    keep({ ...initial(setup), walk: 2, step: 1, reached: 2, visited: [0, 1, 2] });
+    expect(restore(setup)).toMatchObject({ walk: WALK, step: DESIGN, reached: DEVICE });
+    expect(restore(setup).visited).toEqual([APPLICATION, REQUIREMENTS, DESIGN, DEVICE]);
+    keep({ ...initial(setup), walk: 2, step: 6, reached: 6, visited: [0, 1, 2, 3, 4, 5, 6], tab: "losses" });
+    expect(restore(setup)).toMatchObject({ step: RESULTS, reached: RESULTS, tab: "losses" });
+    expect(restore(setup).visited).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
+    keep({ ...initial(setup), walk: 2, step: 0, reached: 0, visited: [0] });
+    expect(restore(setup)).toMatchObject({ step: APPLICATION, reached: APPLICATION, visited: [APPLICATION] });
+  });
+  it("keeps the DC link's parts as set, and gives any other word back as usual", () => {
+    const link = { precharge: "off", contactor: "on", fuse: "maybe", sensing: 3, fuse_a: "40" };
+    keep({ ...initial(setup), link });
+    expect(restore(setup).link).toEqual({ ...freshLink(), precharge: "off", contactor: "on", fuse_a: "40" });
   });
 });

@@ -79,7 +79,11 @@ class _Store:
         return self.entries
 
     def add(self, key: str, value: Any) -> None:
+        # Several processes keep figures (a server and its workers): what another has added
+        # since this one read the file is read again, so that writing it whole drops nothing.
+        mine, self.entries = self.load(), None
         entries = self.load()
+        entries.update(mine)
         entries[key] = value
         path = self.path()
         if path is None:

@@ -30,7 +30,19 @@ HELD = ("content-type", "cache-control", "x-content-type-options", "content-secu
 PACKING = ("content-encoding", "vary")
 # Minutes of engine each, where what is compared here is the adapter and not the engine:
 # these are asked without a device, and are refused the same through both.
-SLOW = ("/api/capability", "/api/event", "/api/load-proposal", "/api/recommend", "/api/report")
+SLOW = ("/api/capability", "/api/event", "/api/load-proposal", "/api/recommend", "/api/report", "/api/pack")
+# A live link is one board for the server: a second start is refused while the first runs, so
+# the app and dispatch cannot each be asked the same; held by tests/test_live.py instead.
+LIVE = frozenset(r for r in routes.ROUTES if r.startswith("/api/control/live/"))
+# Measured on the target as it ran, not worked out: the same law gives other microseconds.
+MEASURED = ("step_time",)
+
+
+def _unmeasured(body):
+    """The answer without what was measured, and without the sentence that says it."""
+    if not isinstance(body, dict) or not any(k in body for k in MEASURED):
+        return body
+    return {k: v for k, v in body.items() if k not in (*MEASURED, "said")}
 
 
 class Served:
@@ -41,7 +53,9 @@ class Served:
 
     def ask(self, method: str, path: str, body: bytes | None = None, headers: dict | None = None):
         """The status, the headers by their names in small letters, and the body."""
-        connection = http.client.HTTPConnection("127.0.0.1", self.port, timeout=60)
+        # Long enough for the battery unit's whole answer (about 18 s alone) under a loaded
+        # parallel run; what is answered is compared exactly, however long it took.
+        connection = http.client.HTTPConnection("127.0.0.1", self.port, timeout=180)
         try:
             sent = {k.lower(): v for k, v in (headers or {}).items()}
             # Only what the test says is sent: one Host, its own where it names one.
@@ -131,11 +145,20 @@ def requests_of(route: str) -> list[dict]:
         "/api/stage": [{**design, "conditions": {**design["conditions"], "v_dc": "a lot"}}],
         "/api/compare": [{"devices": ["example"] * 6, "conditions": {}, "motor": {}}],
         "/api/device": [{"name": "part.yaml", "text": "not: a device"}],
+        # A board's requirements and files: the usual unit's, and a unit that is not one.
+        "/api/board/requirements": [{"unit": {}}, {"unit": "many"}],
+        "/api/board/deliverables": [{"unit": {}}],
+        # A pack: one asked for what is not an application or a unit; one given what is not a zip.
+        "/api/pack": [{"application": "rocket"}, {"unit": "many"}],
+        "/api/pack/verify": [{"base64": "not base64!"}],
     }
+    if route.startswith("/api/unit"):
+        # A unit takes no motor: the usual unit, and one refused for a figure that is not one.
+        return [{}, {"pack": {"series": "many"}}]
     return [{}, design, *([] if route in SLOW else [part]), *own.get(route, [])]
 
 
-@pytest.mark.parametrize("route", sorted({**routes.ROUTES, **routes.ADDING}))
+@pytest.mark.parametrize("route", sorted(set({**routes.ROUTES, **routes.ADDING}) - LIVE))
 def test_every_address_answers_through_the_app_as_dispatch_answers(app, tmp_path, route) -> None:
     """The addresses are read from the service's own tables, so one added there is held to
     this as soon as it is added."""
@@ -144,7 +167,8 @@ def test_every_address_answers_through_the_app_as_dispatch_answers(app, tmp_path
     for request in requests_of(route):
         status, body = app.json("POST", route, request)
         own_status, own_body = routes.dispatch(route, request, apart)
-        assert (status, body) == (own_status, json.loads(json.dumps(finite(own_body)))), request
+        own = json.loads(json.dumps(finite(own_body)))
+        assert (status, _unmeasured(body)) == (own_status, _unmeasured(own)), request
         seen.add(status)
     assert seen <= {200, 422}
 

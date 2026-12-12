@@ -113,6 +113,20 @@ class Role:
     # top. Left out, both are the current above.
     current_on: np.ndarray | None = None
     current_off: np.ndarray | None = None
+    # The share of the switch's turn-ons that find it at nought volts, its output capacitance
+    # already emptied by the current (a soft turn-on, as in a dual active bridge): they lose
+    # nothing. Left out, every turn-on is hard.
+    soft_on: np.ndarray | None = None
+    # The currents the switch turns on and off at, where they are not the ripple's bottom and
+    # top (a dual active bridge's turn-on and turn-off, set by the phase shift): used for the
+    # switching energies alone. Left out, those are current_on and current_off.
+    i_turn_on: np.ndarray | None = None
+    i_turn_off: np.ndarray | None = None
+    # The share of the switch's turn-offs that the leg's own output capacitance eases: with
+    # nothing else to take the current at once (a bridge whose other switch then turns on
+    # soft), it goes into that capacitance and the voltage rises only as fast as it charges.
+    # Worked out for a part modelled by its charges; a tabulated turn-off energy stays as it is.
+    eased_off: np.ndarray | None = None
 
     def __eq__(self, other: object) -> bool:
         """Alike where every waveform is alike: arrays do not compare as one truth."""

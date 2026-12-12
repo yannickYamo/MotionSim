@@ -20,6 +20,7 @@ const LIMITS: Record<string, Limit> = {
   "conditions.f_khz": { name: "Switching frequency", unit: "kHz", min: 0.1, max: 10000 },
   "conditions.parallel": { name: "Devices in parallel", min: 1, max: 12, whole: true },
   "conditions.t_sink": { name: "Heatsink temperature", unit: "°C", min: -40, max: 200 },
+  "conditions.t_ambient": { name: "Hottest air", unit: "°C", min: -40, max: 200 },
   "conditions.v_drive_off": { name: "Gate level when off", unit: "V", min: -25, max: 0 },
   // The engine's own bounds on a design point: past any rotor that holds together.
   "conditions.rpm": { name: "Speed", unit: "rpm", min: -1e6, max: 1e6 },

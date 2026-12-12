@@ -6,7 +6,7 @@
 
 import type { MotorKind, Setup, Suggest } from "./api";
 import { kindHeld } from "./drive";
-import { fieldsOf, remagnetised } from "./motorentry";
+import { fieldsOf, inductanceKeys, remagnetised } from "./motorentry";
 import { POINT_KEYS } from "./state";
 import type { Point, State } from "./state";
 
@@ -49,6 +49,22 @@ function settleMotors(state: State, setup: Setup, suggest: Suggest | null, chang
 const askedFor = (kind: string, key: string, now: Record<string, string | number>): boolean =>
   key !== "l" || fieldsOf(kind, [{ key, label: "", help: "" }], now).some((f) => f.key === key);
 
+/** The figures held, as the example's magnets have them where the user typed none: the inductance
+ *  held in the other form (the last application's one L against this one's Ld and Lq, or back) is
+ *  let go, so the example's own is asked and put in, never the last motor's carried over. */
+function heldFor(
+  now: Record<string, string | number>,
+  example: Record<string, string | number>,
+  own: Set<string>,
+): Record<string, string | number> {
+  const magnets = example.magnets;
+  if (magnets === undefined || own.has("magnets") || magnets === now.magnets) return now;
+  const keep = inductanceKeys(String(magnets));
+  const held: Record<string, string | number> = { ...now, magnets };
+  for (const k of ["l", "ld", "lq"]) if (!keep.includes(k) && !own.has(k)) delete held[k];
+  return held;
+}
+
 /** One kind of motor's figures moved to its example where the user has not typed their own.
  *  `shown`: the kind on the page, whose figures that move are said; null for any other. */
 function settledMotor(
@@ -59,7 +75,7 @@ function settledMotor(
   changes: Change[],
 ): Record<string, string | number> {
   const own = new Set(state.motorOwn[kind] ?? []);
-  const now = state.motors[kind] ?? {};
+  const now = heldFor(state.motors[kind] ?? {}, example, own);
   const next = { ...now };
   for (const [key, value] of Object.entries(example)) {
     if (key === "type" || own.has(key) || now[key] === value || !askedFor(kind, key, now)) continue;
@@ -126,8 +142,20 @@ export function leaveMains(state: State, suggest: Suggest | null): Change | null
   const back = suggest.application?.supply ?? "one-way";
   state.supply = back;
   state.supplyOwn = false;
+  state.conditions.fe_device = ""; // no front end off the mains, nor its part
   offTheLink(state);
   return { path: "supply", label: "Supply", unit: "", from: SUPPLY.mains, to: SUPPLY[back] };
+}
+
+/** What such an application's drive usually runs from, as the page opens it: a product that plugs
+ *  into the wall (a washer, an air conditioner) on its AC mains, with its front end; else its own
+ *  supply. Null where no application is known. A part that cannot stand the mains' link is put
+ *  back on a DC supply by leaveMains. */
+export function usualSupplyOf(suggest: Suggest | null): State["supply"] | null {
+  const a = suggest?.application;
+  if (!a) return null;
+  if (a.mains) return "mains";
+  return a.supply ?? null;
 }
 
 /** The figures of the point that follow the part. On the mains the link's voltage is the front
@@ -151,11 +179,12 @@ export function settle(state: State, setup: Setup, suggest: Suggest | null): Cha
       state.kind = recommended;
     }
   }
-  const supply = suggest?.application?.supply;
+  const supply = usualSupplyOf(suggest);
   if (supply && !state.supplyOwn && state.supply !== supply) {
     changes.push({ path: "supply", label: "Supply", unit: "", from: SUPPLY[state.supply], to: SUPPLY[supply] });
     state.supply = supply;
   }
+  settlePack(state, suggest);
   settleMotors(state, setup, suggest, changes);
   const point = { ...startOf(state.kind, setup, suggest), ...state.pointOf[state.kind] };
   for (const key of pointKeys(state)) {
@@ -168,6 +197,22 @@ export function settle(state: State, setup: Setup, suggest: Suggest | null): Cha
     if (key !== "pwm") changes.push({ path: `conditions.${key}`, label, unit, from, to });
   }
   return changes;
+}
+
+/** The battery the application's products carry, put in where the user has typed none of its
+ *  figures: it is then judged through the motion from the start, as such a product's is. */
+function settlePack(state: State, suggest: Suggest | null): void {
+  const pack = suggest?.application?.pack;
+  const c = state.conditions;
+  const now = () => JSON.stringify([c.pack_capacity, c.pack_i_discharge, c.pack_i_charge, c.pack_absorber]);
+  // Untouched: empty, or still the pack an application put in. Anything typed is the user's.
+  const untouched = now() === JSON.stringify(["", "", "", ""]) || now() === c.pack_put;
+  if (!pack || state.supply !== "battery" || !untouched) return;
+  c.pack_capacity = String(pack.capacity);
+  c.pack_i_discharge = pack.i_discharge === undefined ? "" : String(pack.i_discharge);
+  c.pack_i_charge = pack.i_charge === undefined ? "" : String(pack.i_charge);
+  c.pack_absorber = pack.absorber ?? "";
+  c.pack_put = now();
 }
 
 /** A figure put back where it was before the starting point moved: it is the user's own

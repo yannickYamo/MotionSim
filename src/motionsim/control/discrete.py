@@ -139,7 +139,7 @@ class CurrentDiscrete(Block):
         if self._start is not None:
             # A drive already running: the integrator holds what the settled voltage needs,
             # as a stage that holds its voltage through the period has to give it.
-            start = held_voltage(c.rs, c.ld, c.lq, c.ts, w, self._start.real, self._start.imag)
+            start = held_voltage(c.rs, c.ld, c.lq, c.ts, w, self._start)
             self._u, self._start = (start.real - forward[0], start.imag - forward[1]), None
             held = self._u
         else:

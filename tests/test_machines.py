@@ -10,7 +10,7 @@ from conftest import V_REF, line, linear_device
 from test_mosfet import R_ON, fet
 from test_mosfet import op as fet_op
 
-from motionsim.drivers import at_speed_and_torque
+from motionsim.drivers import Asking, at_speed_and_torque
 from motionsim.engine import OperatingPoint, Pwm, solve
 from motionsim.motor import Bldc, BrushedDc, Induction, Stepper, Unreachable, load_machine
 
@@ -565,7 +565,7 @@ def test_the_d_axis_advice_appears_for_a_motor_with_iron_loss_and_not_without() 
         least = motor.flux_share(motor.state(1500.0, 3.0, op.v_dc, op.pwm))
         share = held.flux_share(held.state(1500.0, 3.0, op.v_dc, op.pwm)) / least
         weighed = held.model_copy(update={"p_iron": motor.p_iron * share**2})
-        point = at_speed_and_torque(device, weighed, 1500.0, 3.0, op, spread=False)
+        point = at_speed_and_torque(device, weighed, 1500.0, 3.0, op, Asking(spread=False))
         return point.stage.p_motor_loss + point.result.p_inverter
 
     # A little iron loss: the least is inside the range tried, and a little either side loses more.
@@ -576,7 +576,7 @@ def test_the_d_axis_advice_appears_for_a_motor_with_iron_loss_and_not_without() 
     assert together(mild, at) < together(mild, at - 0.3) and together(mild, at) < together(mild, at + 0.3)
     assert together(mild, 0.0) - together(mild, at) == pytest.approx(found.value["saving"], rel=1e-3)
     # At least current the loss it starts from is the one the results show, to the watt.
-    shown = at_speed_and_torque(device, mild, 1500.0, 3.0, op, spread=False)
+    shown = at_speed_and_torque(device, mild, 1500.0, 3.0, op, Asking(spread=False))
     assert together(mild, 0.0) == pytest.approx(shown.stage.p_motor_loss + shown.result.p_inverter, rel=1e-6)
     assert f"{shown.stage.p_motor_loss + shown.result.p_inverter:.3g}"[:3] in found.lines[0]
     # What it saves cannot be more than the iron loss the weaker field takes away: the flux

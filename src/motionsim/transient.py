@@ -30,20 +30,24 @@ nothing says where a real rotor will stop.
 
 from __future__ import annotations
 
+from collections.abc import Callable
+from contextvars import ContextVar
 from dataclasses import dataclass, field, replace
+from typing import Any, Literal
 
 import numpy as np
 from scipy.signal import lfilter
 
+from motionsim import workers
 from motionsim.cycle import Cycle, Step
 from motionsim.device.schema import Device
-from motionsim.drivers import at_speed_and_torque
+from motionsim.drivers import Asking, _motor_stage, at_speed_and_torque, stage_solved
 from motionsim.engine.limits import hottest
 from motionsim.engine.point import NO_STABLE, RoleResult
 from motionsim.engine.solver import OperatingPoint, Result, ThermalRunaway, shared_time, thermal_network
 from motionsim.engine.thermal import periodic_rise
 from motionsim.load import Load, Profile, sample
-from motionsim.motor.stage import Unreachable
+from motionsim.motor.stage import Stage, Unreachable
 from motionsim.text import rounded
 
 FAST = 3.0  # output periods within one instant above which the period is not followed
@@ -63,6 +67,35 @@ class Heatsink:
     capacity: float  # J/K
     t_ambient: float  # °C
     assumed: bool = False  # the capacity is the usual one for its resistance, not given
+
+
+@dataclass(frozen=True)
+class Travel:
+    """The motion followed: a load through a profile, sampled per_segment times a segment, or
+    the instants themselves where a mission profile brings its own speed and torque at each,
+    measured or planned. `start` is the start-up it begins with (starting.py), and it is run
+    `repeats` times back to back."""
+
+    load: Load | None = None
+    profile: Profile | None = None
+    per_segment: int = 12
+    samples: list | None = None
+    start: Any = None
+    repeats: int = 1
+
+
+@dataclass(frozen=True)
+class Standing:
+    """What the stage stands on as the motion begins: a heatsink followed as one thermal mass,
+    or none, where the heatsink's temperature stays as given. warm says the stage has been
+    running: what the packages sit on is already where the motion's loss puts it, and so is
+    each case."""
+
+    heatsink: Heatsink | None = None
+    warm: bool = False
+
+
+COLD = Standing()
 
 
 @dataclass(frozen=True)
@@ -211,7 +244,7 @@ def _package_means(cycle: Cycle, device: Device, parallel: int) -> tuple[list[fl
     return means, cycle.mean_loss
 
 
-def _in_air(device, motor, base: OperatingPoint, heatsink, repeats, start, samples):
+def _in_air(device: Device, motor, base: OperatingPoint, travel: Travel, heatsink: Heatsink | None):
     """A motion with the stage cooled to air: what the packages sit on is worked out first.
 
     A heatsink, or a package in still air, takes minutes to warm and a motion lasts seconds,
@@ -227,7 +260,7 @@ def _in_air(device, motor, base: OperatingPoint, heatsink, repeats, start, sampl
     if heatsink is not None:
         if base.rth_free is not None:
             raise ValueError("a heatsink with its heat capacity and no heatsink at all cannot both be given")
-        return follow(device, motor, None, None, held, heatsink=heatsink, repeats=repeats, start=start, samples=samples)
+        return follow(device, motor, held, travel, Standing(heatsink))
 
     def settled(cycle: Cycle) -> float:
         own, stage = _package_means(cycle, device, base.parallel)
@@ -244,7 +277,7 @@ def _in_air(device, motor, base: OperatingPoint, heatsink, repeats, start, sampl
     t_sink, before, out = base.t_sink, None, None
     for _ in range(40):
         at = replace(held, t_sink=t_sink)
-        out = follow(device, motor, None, None, at, repeats=repeats, start=start, samples=samples, warm=True)
+        out = follow(device, motor, at, travel, Standing(warm=True))
         if not out[0].solved:
             return out
         after = settled(out[0])
@@ -349,9 +382,74 @@ class _Held:
         return False
 
 
+class Reached(Exception):
+    """Every instant of the motion is within the motor's reach, and nothing was followed
+    (see `follow`, reach_first="only")."""
+
+
+class NotReached(Exception):
+    """An instant of the motion is past the motor's reach: found before the motion is followed
+    (see `follow`, reach_first). `problem` is what the motor says of it, `code` which limit."""
+
+    def __init__(self, problem: str, code) -> None:
+        super().__init__(problem)
+        self.problem, self.code = problem, code
+
+
+# What is asked between two instants of a motion being followed, by whoever follows it for
+# something that can wait (a search beside an answer): nothing, unless it is set.
+BETWEEN: ContextVar[Callable[[], None] | None] = ContextVar("between", default=None)
+
+
+@dataclass(frozen=True)
+class _Ask:
+    """What one instant asks of the stage: its key, the speed and torque exactly as the
+    instant holds them, and the speed and torque the motor was asked at where that was worked
+    out ahead. Figures only, so it is carried to another process at no cost."""
+
+    key: tuple
+    rpm: float
+    torque: float
+    staged: tuple[float, float] | None  # the speed and torque the motor was asked at ahead (reach)
+
+    def exactly(self) -> tuple:
+        """The ask to the last bit: two that compare equal here are solved the same."""
+        staged = None if self.staged is None else tuple(float(x).hex() for x in self.staged)
+        return self.key, float(self.rpm).hex(), float(self.torque).hex(), staged
+
+
+def _instant(shared: tuple, ask: _Ask, stage: Stage | None = None) -> tuple:
+    """One instant solved as if it lasted, for the stage, the motor and the point `shared`
+    holds: the point, or why there is none. A function of what it is given and nothing else,
+    so it gives the same wherever it runs: here, or on a worker process (workers.py). `stage`
+    is what the motor asks where the caller still holds it: the same as is worked out here
+    without it."""
+    device, motor, base = shared
+    op = replace(base, t_sink=ask.key[3])
+    try:
+        # The spread across the thermal assumptions is worked out for the hottest instant
+        # alone, once the motion has been followed (_Follower.full).
+        if ask.staged is None:
+            return (
+                at_speed_and_torque(
+                    device, motor, ask.rpm, ask.torque, op, Asking(least_current=ask.key[2], spread=False)
+                ),
+                None,
+            )
+        if stage is None:
+            stage = _motor_stage(device, motor, *ask.staged, op, Asking(ask.key[2]))
+        return stage_solved(device, stage, op, spread=False), None
+    except Unreachable as exc:
+        return None, str(exc)
+    except ThermalRunaway:
+        return None, NO_STABLE
+
+
 class _Follower:
     """A motion followed through time: the solved instants are shared between passes, the
     thermal states belong to one pass."""
+
+    taken = 0  # instants taken from the worker processes since the start, by every follower
 
     def __init__(self, device: Device, motor, base: OperatingPoint, heatsink: Heatsink | None, start, warm: bool):
         self.device, self.motor, self.base = device, motor, base
@@ -360,34 +458,85 @@ class _Follower:
         self.networks = {name: thermal_network(device, chip)[0] for name, chip in chips.items()}
         self.tau_shared = shared_time(device, base)
         self.cache: dict[tuple, tuple] = {}
+        # Instants solved ahead on the worker processes, each with the speed and torque it was
+        # solved for: taken only by an instant that asks exactly that (solved).
+        self.found: dict[tuple, tuple[_Ask, tuple]] = {}
+        self._shared: workers.Shared | None = None
+        self.staged: dict[tuple, tuple[float, float]] = {}
+        self.stages: dict[tuple, Stage] = {}  # what the motor asks at an instant, where asked ahead (reach)
         self.ripple: dict[tuple, float] = {}  # the swing within one output period, worked out once a step
         self.places = 1  # how many places the rotor could stand that load one chip or another most
         self.grid = 0.5  # K: heatsink temperatures within this share one solve
 
+    def _key(self, s, t_sink: float) -> tuple:
+        """What an instant asks of the stage: instants with one key are solved once."""
+        least = None if self.start is None else self.start.floor(s.motor_rpm, s.resting)
+        return (rounded(s.motor_rpm, 9), rounded(s.motor_torque, 9), least, round(t_sink / self.grid) * self.grid)
+
+    def reach(self, samples) -> None:
+        """The motor asked for every instant before any is solved, on a heatsink whose
+        temperature the motion does not move: NotReached at the first it cannot reach, which
+        is the first the motion would have failed at. What it asks is kept for the solve."""
+        for s in samples:
+            key = self._key(s, self.base.t_sink)
+            if key in self.stages:
+                continue
+            op = replace(self.base, t_sink=key[3])
+            try:
+                self.stages[key] = _motor_stage(
+                    self.device, self.motor, s.motor_rpm, s.motor_torque, op, Asking(key[2])
+                )
+                self.staged[key] = (s.motor_rpm, s.motor_torque)
+            except Unreachable as exc:
+                raise NotReached(str(exc), exc.code) from None
+
+    def _ask(self, s, t_sink: float) -> _Ask:
+        key = self._key(s, t_sink)
+        return _Ask(key, s.motor_rpm, s.motor_torque, self.staged.get(key))
+
+    def ahead(self, samples, t_sink: float) -> None:
+        """The motion's instants solved on the worker processes, where the server has some and
+        the heatsink's temperature does not move through the motion (where it moves, what an
+        instant asks is not known until it is reached, and looking ahead was measured to cost
+        more than it saves). What they find is what `solved` would: it is kept beside the
+        instants solved here, and taken by the instant that asks exactly the same."""
+        if not workers.count() or self.heatsink is not None:
+            return
+        asks: dict[tuple, _Ask] = {}
+        for s in samples:
+            for at in (s, *self._turn_ends(s)):
+                ask = self._ask(at, t_sink)
+                if ask.key not in self.cache and ask.key not in self.found:
+                    asks.setdefault(ask.key, ask)
+        if not asks:
+            return
+        try:
+            if self._shared is None:
+                self._shared = workers.Shared.of(self._context())
+        except Exception as exc:  # a part or a motor that cannot be carried: solved here, as ever
+            workers.log.info("not handed to the worker processes: %s", exc)
+            return
+        found = workers.each(_instant, self._shared, list(asks.values()), BETWEEN.get())
+        if found is not None:
+            self.found.update({ask.key: (ask, answer) for ask, answer in zip(asks.values(), found, strict=True)})
+
     def solved(self, s, t_sink: float) -> tuple[Step, tuple]:
         """The instant solved as if it lasted. Instants that ask the same of the stage are
         solved once: a hold or a cruise is many instants and one operating point."""
-        least = None if self.start is None else self.start.floor(s.motor_rpm, s.resting)
-        key = (
-            rounded(s.motor_rpm, 9),
-            rounded(s.motor_torque, 9),
-            least,
-            round(t_sink / self.grid) * self.grid,
-        )
+        ask = self._ask(s, t_sink)
+        key = ask.key
         if key not in self.cache:
-            op = replace(self.base, t_sink=key[3])
-            try:
-                # The spread across the thermal assumptions is worked out for the hottest
-                # instant alone, once the motion has been followed (full).
-                point = at_speed_and_torque(
-                    self.device, self.motor, s.motor_rpm, s.motor_torque, op, least_current=least, spread=False
-                )
-                self.cache[key] = (point, None)
-            except Unreachable as exc:
-                self.cache[key] = (None, str(exc))
-            except ThermalRunaway:
-                self.cache[key] = (None, NO_STABLE)
+            ahead = self.found.pop(key, None)
+            # Solved ahead for exactly this speed and torque: the same answer, already here.
+            if ahead is not None and ahead[0].exactly() == ask.exactly():
+                self.cache[key] = ahead[1]
+                _Follower.taken += 1
+            else:
+                self.cache[key] = _instant(self._context(), ask, self.stages.get(key))
         return Step(s, *self.cache[key]), key  # the instant is this one; the answer may be shared
+
+    def _context(self) -> tuple:
+        return self.device, self.motor, self.base
 
     def full(self, step: Step, t_sink: float) -> Step:
         """An instant solved again with the spread across the thermal assumptions."""
@@ -396,7 +545,9 @@ class _Follower:
         s = step.sample
         least = None if self.start is None else self.start.floor(s.motor_rpm, s.resting)
         op = replace(self.base, t_sink=round(t_sink / self.grid) * self.grid)
-        point = at_speed_and_torque(self.device, self.motor, s.motor_rpm, s.motor_torque, op, least_current=least)
+        point = at_speed_and_torque(
+            self.device, self.motor, s.motor_rpm, s.motor_torque, op, Asking(least_current=least)
+        )
         return replace(step, point=point)
 
     def run(self, pick: int, samples, repeats: int) -> _Run:
@@ -405,12 +556,16 @@ class _Follower:
         at = _Pass(self.base.t_sink)
         now = 0.0
         out = _Run()
+        between = BETWEEN.get()
         for _ in range(repeats):
             out.steps, out.chips, out.swings, out.ripple, out.steady_at, out.sinks = [], {}, {}, [], [], []
             held = _Held()
+            self.ahead(samples, at.t_sink)
             for s in samples:
                 if s.steady is not None and s.steady in held.done:
                     continue  # steady already: the rest of the stretch is not followed
+                if between is not None:
+                    between()
                 step, key = self.solved(s, at.t_sink)
                 out.sinks.append(at.t_sink)
                 phases = self._phases(s, at.t_sink) if s.torques else None
@@ -427,7 +582,7 @@ class _Follower:
                     out.steady.append(float("nan"))
                 else:
                     total = step.point.result.p_inverter
-                    rise, swing = self._loaded(out, at, s, step, key, pick, phases)
+                    rise, swing = self._loaded(out, at, step, key, pick, phases)
                     hottest_now = at.t_sink + rise
                     worst = max(
                         (p.point for p in phases or [] if p.point is not None),
@@ -453,19 +608,30 @@ class _Follower:
         stage solved at the least and the most torque of a turn. With the mean, which the
         instant itself is solved at, each place of the turn is read on the parabola through
         the three. The same torques at the same speed are solved once, whichever instant asks."""
+        ends = self._turn_ends(s)
+        if not ends:
+            return None
+        found = [self.solved(end, t_sink)[0] for end in ends]
+        return None if any(p.point is None for p in found) else found
+
+    @staticmethod
+    def _turn_ends(s) -> tuple:
+        """The instant at the least and the most torque of a turn, where the load's torque
+        pulses with its turn; nothing where it does not."""
+        if not s.torques:
+            return ()
         torques = np.asarray(s.torques, dtype=float)
         lo, hi = float(torques.min()), float(torques.max())
         if hi - lo <= 1e-9 * max(abs(hi), 1.0):
-            return None
-        found = [self.solved(replace(s, motor_torque=t, torques=None), t_sink)[0] for t in (lo, hi)]
-        return None if any(p.point is None for p in found) else found
+            return ()
+        return tuple(replace(s, motor_torque=t, torques=None) for t in (lo, hi))
 
-    def _loaded(self, out: _Run, at: _Pass, s, step: Step, key: tuple, pick: int, phases=None) -> tuple[float, float]:
+    def _loaded(self, out: _Run, at: _Pass, step: Step, key: tuple, pick: int, phases=None) -> tuple[float, float]:
         """One solved instant of a pass: every chip's state moved on through it. Returns the
         most any junction stands above the heatsink in it, K, and the largest swing a
         junction goes through within a period or a turn there, K."""
         assert step.point is not None
-        result, stage = step.point.result, step.point.stage
+        s, result, stage = step.sample, step.point.result, step.point.stage
         dt = s.duration
         self._begin(at, len(result.roles))
         turns = dt / stage.period if s.motor_rpm != 0 else 0.0
@@ -484,7 +650,7 @@ class _Follower:
                     over = None if phases is None else _OnTurn(s, step, phases, number)
                     top, ripple = self._fast(out, chip, (key, number), at.t_sink, (dt, turns, stage.period), over)
                 else:
-                    top, ripple = self._slow(out, chip, key[3], at.t_sink, dt, turns, at.position)
+                    top, ripple = self._slow(out, chip, key[3], at.t_sink, (dt, turns, at.position))
                 reached, swing = max(reached, top), max(swing, ripple)
         at.position = (at.position + turns) % 1.0
         return reached, swing
@@ -566,13 +732,13 @@ class _Follower:
             max(ripple, float(np.ptp(over_turn + tops))) if over is not None else ripple,
         )
 
-    def _slow(
-        self, out: _Run, at: tuple, sink_then: float, t_sink: float, dt: float, turns: float, position: float
-    ) -> tuple[float, float]:
+    def _slow(self, out: _Run, at: tuple, sink_then: float, t_sink: float, timing: tuple) -> tuple[float, float]:
         """A turn that takes longer than the instant, or no turn at all: the loss is followed
         through the output period itself, and so is what the package's loss does to its
-        case. Returns the highest rise."""
+        case. `timing` is the instant's length, the turns in it and where in the period it
+        begins. Returns the highest rise."""
         chip, rest, role, name, label = at
+        dt, turns, position = timing
         power = role.p_switch if name == "switch" else role.p_diode
         target = _static(role, name, self.networks[name].rth, sink_then)
         swing = _shared_swing(role, name)
@@ -602,41 +768,44 @@ class _Follower:
 def follow(
     device: Device,
     motor,
-    load: Load | None,
-    profile: Profile | None,
     base: OperatingPoint,
+    travel: Travel,
+    standing: Standing = COLD,
     *,
-    heatsink: Heatsink | None = None,
-    repeats: int = 1,
-    per_segment: int = 12,
-    start=None,
-    samples=None,
-    warm: bool = False,
+    reach_first: bool | Literal["only"] = False,
 ) -> tuple[Cycle, Trace]:
     """A motion solved instant by instant, with temperatures followed through time.
 
     base.t_sink is the heatsink temperature at the start; without a heatsink
-    model it stays there. The motion is run `repeats` times back to back, and
-    the returned cycle holds the last run. warm says the stage has been running: what the
-    packages sit on is already where the motion's loss puts it, and so is each case.
+    model it stays there. The returned cycle holds the last run of the motion.
+    reach_first is for a search that only asks whether the motion passes: where the heatsink's
+    temperature cannot move through the motion, the motor is asked for every instant first,
+    and NotReached is raised at one past its reach, with nothing followed. Where the
+    temperature moves, what the motor reaches moves with it, and the motion is followed.
+    "only" asks no more than that: a motion within the motor's reach raises Reached, with
+    nothing followed either.
     """
-    # A mission profile brings its own speed and torque at each instant, measured or planned;
-    # otherwise they come from the load and the motion.
+    heatsink, start, repeats = standing.heatsink, travel.start, travel.repeats
+    samples = travel.samples
     if samples is None:
-        assert load is not None and profile is not None
-        samples = sample(load, profile, per_segment)
+        assert travel.load is not None and travel.profile is not None
+        samples = sample(travel.load, travel.profile, travel.per_segment)
     if base.rth_sink is not None or base.rth_free is not None:
-        return _in_air(device, motor, base, heatsink, repeats, start, samples)
+        return _in_air(device, motor, base, replace(travel, samples=samples), heatsink)
     if start is not None:
         from motionsim.starting import with_start
 
         samples = with_start(samples, start)  # see starting.py for what a start-up is
-    follower = _Follower(device, motor, base, heatsink, start, warm)
+    follower = _Follower(device, motor, base, heatsink, start, standing.warm)
     # A duty of minutes or an hour shares a solve between heatsink temperatures 2 K apart:
     # the loss moves by a few tenths of a percent across them, and the junction is moved by
     # the difference itself.
     if any(s.phase is not None or s.steady is not None for s in samples):
         follower.grid = 2.0
+    if reach_first and heatsink is None:
+        follower.reach(samples)
+        if reach_first == "only":
+            raise Reached
     # Which place leaves a junction hottest depends on what follows it, so each is followed
     # and the hottest kept: held still, that is the position that loads the hottest chip most.
     best = follower.run(0, samples, repeats)

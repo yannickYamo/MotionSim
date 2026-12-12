@@ -63,7 +63,7 @@ def test_extract_reads_through_the_entry_point_and_prints_its_summary(recorded, 
     path, asked = recorded
     out = tmp_path / "read.yaml"
     assert main(["extract", str(path), "-o", str(out)]) == 0
-    assert asked == [{"max_calls": provider.MAX_CALLS, "max_pages": None, "curves": True}]
+    assert asked == [{"budget": run.Budget(provider.MAX_CALLS, None), "curves": True}]
     printed = capsys.readouterr().out.splitlines()
     assert printed[0] == "Made Up Devices MU-G-650-40 (Si IGBT, discrete)"
     # The summary of the reading, line for line: what was read, and what it cost.
@@ -77,7 +77,7 @@ def test_extract_passes_its_limits_on_and_can_leave_the_figures(recorded, tmp_pa
     path, asked = recorded
     argv = ["extract", str(path), "-o", str(tmp_path / "read.yaml"), "--max-calls", "7", "--max-pages", "30"]
     assert main([*argv, "--no-curves"]) == 0
-    assert asked == [{"max_calls": 7, "max_pages": 30, "curves": False}]
+    assert asked == [{"budget": run.Budget(7, 30), "curves": False}]
     assert "  0 curves digitised" in capsys.readouterr().out
 
 

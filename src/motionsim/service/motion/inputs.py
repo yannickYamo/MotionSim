@@ -274,9 +274,10 @@ def _most_current(motor, op, instants) -> float:
     """A peak, the largest phase current a motion's instants ask of the motor; nought for the
     instants it cannot reach, which the motion itself is refused or marked for."""
     most = 0.0
-    for x in instants:
+    # A hold or a cruise is many instants and one speed and torque: each is asked once.
+    for rpm, torque in dict.fromkeys((x.motor_rpm, x.motor_torque) for x in instants):
         try:
-            most = max(most, motor.stage(x.motor_rpm, x.motor_torque, op.v_dc, op.pwm).i_peak)
+            most = max(most, motor.stage(rpm, torque, op.v_dc, op.pwm).i_peak)
         except (Unreachable, Refusal, ValueError):
             continue
     return most
@@ -309,6 +310,48 @@ def _motion_gate(device, op, motor, conditions: dict, asked) -> tuple:
     return op, taken
 
 
+def _sampled(load: Load, profile: Profile, motor: Any, op: OperatingPoint, per_segment: int) -> tuple:
+    """The motion the load asks of the motor, worked out once: the profile with each stretch at
+    the limit run up at the drive's current, those run-ups, every instant found, and the
+    instants kept for the engine to step through (a duty's, or one that runs until steady)."""
+    from motionsim import guard
+    from motionsim.duty import limited
+    from motionsim.load import sample
+
+    runups: list = []
+    if any(s.at_limit for s, _ in profile.stretches()):
+        profile, runups = limited(profile, load, motor, op.v_dc, op.pwm, guard.current_limit(motor))
+    found = sample(load, profile, per_segment if profile.is_duty else 2)
+    _within_any_motor(((x.time, x.motor_rpm, x.motor_torque) for x in found), "profile")
+    kept = profile.is_duty or any(s.until_steady or s.slope_percent is not None for s, _ in profile.stretches())
+    return profile, runups, found, (found if kept else None)
+
+
+def _few_enough(instants: int) -> None:
+    """Refuses a motion of more instants, with its repeats, than are followed."""
+    if instants > MOST_INSTANTS:
+        raise Refusal(
+            f"this motion is {instants} instants with its repeats, and {MOST_INSTANTS} is the most followed",
+            "run it fewer times, or describe it in fewer stretches",
+            "repeats",
+        )
+
+
+def _length(mission: list | None, profile: Profile | None) -> float:
+    """s one pass of the motion lasts."""
+    if mission is not None:
+        return mission[-1].time + mission[-1].duration
+    return profile.duration if profile is not None else 0.0
+
+
+def _sink_taken(sink: Heatsink) -> str:
+    """What is said of a heatsink whose heat capacity was filled in for the user."""
+    return (
+        f"heatsink heat capacity taken as {written(sink.capacity, 3)} J/K, the usual for {written(sink.rth, 3)} K/W: "
+        f"it reaches 63% of its rise in {SINK_TAU / 60:g} minutes. Give yours to replace it"
+    )
+
+
 def motion_inputs(data: dict, workspace: Workspace) -> Motion:
     """Everything a motion is followed with, checked: the motor and conditions, the device
     and its gate drive, the load and its motion or a mission profile, the heatsink, how
@@ -323,43 +366,19 @@ def motion_inputs(data: dict, workspace: Workspace) -> Motion:
     samples: list | None = None
     runups: list = []
     if mission is None and load is not None and profile is not None:
-        from motionsim import guard
-        from motionsim.duty import limited
-        from motionsim.load import sample
-
-        if any(s.at_limit for s, _ in profile.stretches()):
-            profile, runups = limited(profile, load, motor, op.v_dc, op.pwm, guard.current_limit(motor))
-        found = sample(load, profile, per_segment if profile.is_duty else 2)
-        _within_any_motor(((x.time, x.motor_rpm, x.motor_torque) for x in found), "profile")
-        if profile.is_duty or any(s.until_steady or s.slope_percent is not None for s, _ in profile.stretches()):
-            samples = found
-        asked = found
+        profile, runups, asked, samples = _sampled(load, profile, motor, op, per_segment)
     else:
         asked = mission or []
     op, taken = _motion_gate(device, op, motor, data["conditions"], asked)
     stretches = 0 if profile is None else len(profile.stretches())
     counted = len(samples) if samples is not None else stretches * per_segment
-    instants = (len(mission) if mission is not None else counted) * repeats
-    if instants > MOST_INSTANTS:
-        raise Refusal(
-            f"this motion is {instants} instants with its repeats, and {MOST_INSTANTS} is the most followed",
-            "run it fewer times, or describe it in fewer stretches",
-            "repeats",
-        )
+    _few_enough((len(mission) if mission is not None else counted) * repeats)
     start, starting = _start(data, motor, op)
     _sensorless(starting, device, motor, op, data["conditions"])
-    length = (
-        mission[-1].time + mission[-1].duration
-        if mission is not None
-        else (profile.duration if profile is not None else 0.0)
-    )
     steady = profile is not None and any(s.until_steady for s, _ in profile.stretches())
-    sink, method = _heatsink(data, op, length * repeats, steady)
+    sink, method = _heatsink(data, op, _length(mission, profile) * repeats, steady)
     if sink is not None and sink.assumed:
-        taken.append(
-            f"heatsink heat capacity taken as {written(sink.capacity, 3)} J/K, the usual for {written(sink.rth, 3)} K/W: "
-            f"it reaches 63% of its rise in {SINK_TAU / 60:g} minutes. Give yours to replace it"
-        )
+        taken.append(_sink_taken(sink))
     return Motion(
         device,
         motor,

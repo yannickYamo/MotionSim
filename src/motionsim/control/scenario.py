@@ -217,10 +217,12 @@ RUN_UP_PIECES = 24
 SPARE_LEAST = 0.02  # of the torque limit: a margin under this is taken as none
 
 
+@functools.lru_cache(maxsize=4096)
 def run_up(design: Design, from_omega: float, to_omega: float) -> float:
     """Seconds the shaft takes from one speed to a higher one at the most torque the drive
     has (available_torque) less what the load asks on the way, J·Δω over that margin, piece
-    by piece. Infinite where the drive has no torque to spare somewhere on the way."""
+    by piece. Infinite where the drive has no torque to spare somewhere on the way. Every
+    scheme's tests are sized on the same few run-ups of one design: each is worked out once."""
     if to_omega <= from_omega:
         return 0.0
     j, total = design.shaft_inertia, 0.0
@@ -831,17 +833,26 @@ PLANS = {
 }
 
 
+@dataclass(frozen=True)
+class Asked:
+    """A test asked for: its kind (a key of PLANS, or "motion") and its figures, each already
+    checked."""
+
+    kind: str
+    figures: dict
+
+
 def plan(
-    kind: str,
-    s: dict,
+    asked: Asked,
     design: Design,
     scheme: Scheme,
     shaft: Shaft,
     detail: tuple[float, float] | None,
     window: Window | None = None,
 ) -> Plan:
-    """A test as the kernel is asked it. s holds the test's figures, each already checked;
-    window the stretch of the motion a motion test follows."""
+    """A test as the kernel is asked it. window is the stretch of the motion a motion test
+    follows."""
+    kind, s = asked.kind, asked.figures
     ts = scheme.control_period(design.f_sw)
     made = (
         _motion(s, design, scheme, shaft, ts, window) if kind == "motion" else PLANS[kind](s, design, scheme, shaft, ts)

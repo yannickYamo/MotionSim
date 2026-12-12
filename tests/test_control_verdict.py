@@ -153,7 +153,9 @@ def quality(**changes) -> dict:
 
 def test_each_threshold_turns_a_finding_with_the_lever_that_moves_it() -> None:
     good = verdict.judge(quality())
-    assert all(f["tag"] == "good" for f in good["findings"])
+    # The made-up servo's four blocks are not those measured on the chip: its step is noted as not judged.
+    assert [f["id"] for f in good["findings"] if f["tag"] == "note"] == ["chip_step"]
+    assert all(f["tag"] == "good" for f in good["findings"] if f["tag"] != "note")
     cases = [
         (
             "loops__current__phase_deg",

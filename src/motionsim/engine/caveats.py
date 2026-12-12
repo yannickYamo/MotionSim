@@ -11,7 +11,7 @@ from motionsim.engine import assumed
 from motionsim.engine.envelope import _Notes
 from motionsim.engine.notes import Code, Note
 from motionsim.engine.paths import _mutual, case_sink
-from motionsim.engine.point import OperatingPoint, PeakBasis, RoleResult
+from motionsim.engine.point import OperatingPoint, PeakBasis, RoleResult, Said
 from motionsim.text import written
 
 LAYER = {"grease": "grease", "pad": "a pad"}
@@ -280,14 +280,13 @@ def collect_notes(
     device: Device,
     op: OperatingPoint,
     envelope: _Notes,
-    extra_notes: list[str] | None,
-    extra_outside: list[str] | None,
+    said: Said,
     unsettled: int | None,
     parallel: str | None,
 ) -> list[str]:
-    """The notes of a result, in the order they are read. unsettled is the number of rounds
-    the temperatures were given where they did not settle."""
-    notes = list(extra_outside or []) + list(extra_notes or []) + list(envelope) + _taken_notes(device, op)
+    """The notes of a result, in the order they are read: what the caller said first. unsettled
+    is the number of rounds the temperatures were given where they did not settle."""
+    notes = list(said.outside or []) + list(said.notes or []) + list(envelope) + _taken_notes(device, op)
     pkg = device.package
     if (
         op.interface not in (None, pkg.interface)

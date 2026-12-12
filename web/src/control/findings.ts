@@ -252,7 +252,7 @@ export function chipsOf(run: Run | null): Chip[] {
     ...described(f, run),
   }));
   const passes: Chip[] = good.length
-    ? [{ id: "passes", label: "✓", figure: String(good.length), tone: "good", findings: good, target: null }]
+    ? [{ id: "passes", label: "Passes", figure: String(good.length), tone: "good", findings: good, target: null }]
     : [];
   return [...own, ...heads, ...passes];
 }

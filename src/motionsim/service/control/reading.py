@@ -46,6 +46,8 @@ COMMON = (
     "c_link",
     "brakes",
     "link_share",
+    # The controller the design runs on (control/mcu.py): read by the verdict's control step alone.
+    "controller",
 )
 RUN = (*COMMON, "scheme", "scenario", "fidelity", "inverter", "mismatch", "plant", "window", "points", "seed")
 TOP: dict[str, tuple[str, ...]] = {

@@ -256,7 +256,9 @@ def tracked(trace: Trace, asked: dict | None, window: float | None = None) -> di
     if asked["kind"] == "disturbance":
         found = metrics.disturbance(trace.time, y, asked["t_step"], asked["held"])
     else:
-        found = metrics.step_response(trace.time, y, asked["t_step"], asked["from"], asked["to"], window=window)
+        found = metrics.step_response(
+            trace.time, y, metrics.Step(asked["t_step"], asked["from"], asked["to"]), window=window
+        )
         found["load"] = _load_step(trace, asked, window)
     return {**asked, **found, "ended": trace.ended}
 
@@ -270,5 +272,7 @@ def _load_step(trace: Trace, asked: dict, window: float | None) -> dict | None:
     rotor, load = trace.wire("plant.omega_m"), trace.wire("plant.omega_load")
     if not np.any(rotor != load):
         return None
-    found = metrics.step_response(trace.time, load, asked["t_step"], asked["from"], asked["to"], window=window)
+    found = metrics.step_response(
+        trace.time, load, metrics.Step(asked["t_step"], asked["from"], asked["to"]), window=window
+    )
     return {k: found[k] for k in ("rise_time", "overshoot", "settling_time", "steady_state_error")}

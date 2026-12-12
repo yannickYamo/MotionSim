@@ -62,7 +62,7 @@ def test_a_current_step_rises_as_the_linear_analysis_with_its_delay_predicts(rpm
         duration=0.004, speed=lambda t: w, torque=lambda t: 0.5 if t >= 0.001 else 0.0, initial={"omega_m": w}
     )
     trace = run(scheme, d, asked, fidelity=fidelity)
-    got = metrics.step_response(trace.time, trace.wire("plant.i_q"), 0.001, 0.0, 0.5 / KT)
+    got = metrics.step_response(trace.time, trace.wire("plant.i_q"), metrics.Step(0.001, 0.0, 0.5 / KT))
     assert got["rise_time"] == pytest.approx(predicted["rise_time"], rel=0.10)
     assert got["overshoot"] == pytest.approx(predicted["overshoot"], abs=0.01)
     assert abs(got["steady_state_error"]) < 0.01 * 0.5 / KT
@@ -126,7 +126,7 @@ def test_a_speed_step_rises_and_overshoots_as_the_linear_analysis_predicts(build
     w = 100.0
     asked = Trial(duration=0.08, speed=lambda t: w + (1.0 if t >= 0.02 else 0.0), initial={"omega_m": w})
     trace = run(scheme, d, asked, fidelity="averaged", held=False)
-    got = metrics.step_response(trace.time, trace.wire("plant.omega_m"), 0.02, w, w + 1.0)
+    got = metrics.step_response(trace.time, trace.wire("plant.omega_m"), metrics.Step(0.02, w, w + 1.0))
     assert got["rise_time"] == pytest.approx(predicted["rise_time"], rel=0.10)
     assert got["overshoot"] == pytest.approx(predicted["overshoot"], abs=0.02)
     assert got["settling_time"] == pytest.approx(predicted["settling_time"], rel=0.10)
@@ -325,7 +325,7 @@ def _second_order(hz: float, zeta: float, ts: float) -> dict:
     c_num = np.trim_zeros(np.ravel(c_num), "f")
     c_den = np.ravel(c_den)
     pad = np.concatenate([np.zeros(c_den.size - c_num.size), c_num])
-    return linear._loop("test loop", pad, c_den - pad, ts, [], [], lower=3, closed_by=(c_num, c_den))
+    return linear._loop("test loop", (pad, c_den - pad), ts, linear.Told([], []), lower=3, closed_by=(c_num, c_den))
 
 
 def test_the_bandwidth_of_a_slow_lightly_damped_loop_is_read_from_its_steady_gain_not_its_lowest_point():
@@ -383,7 +383,9 @@ def test_an_unstable_loop_is_said_not_to_settle_and_its_step_is_kept_in_sight():
     r, th = 1.05, 0.3
     den = np.array([1.0, -2.0 * r * math.cos(th), r * r])
     c_num = np.array([float(np.sum(den))])  # unit gain at rest
-    loop = linear._loop("test loop", c_num, den - np.pad(c_num, (2, 0)), 1e-4, [], [], closed_by=(c_num, den))
+    loop = linear._loop(
+        "test loop", (c_num, den - np.pad(c_num, (2, 0))), 1e-4, linear.Told([], []), closed_by=(c_num, den)
+    )
     assert not loop["stable"]
     step = loop["step"]
     assert step["settling_time"] is None and step["overshoot"] is None and step["rise_time"] is None

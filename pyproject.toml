@@ -48,7 +48,7 @@ Changelog = "https://github.com/yannickYamo/MotionSim/blob/main/CHANGELOG.md"
 reader = [
     "anthropic>=0.80.0",
     "pdfplumber>=0.11.0",
-    "pillow>=10.0.0",
+    "pillow>=13.0.0",
     "pypdfium2>=4.18.0",
 ]
 # The page on an ASGI server, with the settings and the local store the page is given there:
@@ -155,10 +155,10 @@ line-length = 120
 target-version = "py311"
 
 [tool.ruff.lint]
-# The rules that find mistakes, the ones that keep imports and idiom even, and four that keep
-# a function to a size that can be read: a complexity of 13 at most, 12 branches, 8 returns
-# and 45 statements.
-select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF", "C901", "PLR0911", "PLR0912", "PLR0915"]
+# The rules that find mistakes, the ones that keep imports and idiom even, and five that keep
+# a function to a size that can be read: a complexity of 13 at most, 12 branches, 8 returns,
+# 45 statements and six arguments (tests/test_code_shape.py holds the 60 lines).
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF", "C901", "PLR0911", "PLR0912", "PLR0913", "PLR0915"]
 ignore = [
     "E501",    # a sentence for the user is not broken to fit a column
     "RUF001",  # the degree sign, the micro sign and the multiplication dot are meant
@@ -176,12 +176,16 @@ ignore = [
 max-complexity = 13
 
 [tool.ruff.lint.pylint]
+max-args = 6
 max-branches = 12
 max-returns = 8
 max-statements = 45
 
 [tool.ruff.lint.per-file-ignores]
-"tests/*" = ["E731"]  # a one-line helper inside a test reads better as a lambda
+# A one-line helper inside a test reads better as a lambda. And a test's arguments are the
+# columns of its table, a fixture maker's the figures it may be given by name: six is the
+# engine's limit, not theirs.
+"tests/*" = ["E731", "PLR0913"]
 
 [tool.coverage.run]
 source = ["motionsim"]
@@ -197,11 +201,16 @@ python_version = "3.11"
 files = ["src/motionsim"]
 warn_unused_ignores = true
 warn_redundant_casts = true
+check_untyped_defs = true
 # Stricter settings come in steps, each one switched on when the code passes it:
-#   1. check_untyped_defs = true
-#   2. disallow_untyped_defs = true, package by package through [[tool.mypy.overrides]],
-#      starting with motionsim.engine and motionsim.device
+#   1. check_untyped_defs = true: on, above
+#   2. disallow_untyped_defs = true, package by package through [[tool.mypy.overrides]]:
+#      on for the engine, the device, the power stages and the pack, below
 #   3. strict = true
+
+[[tool.mypy.overrides]]
+module = ["motionsim.engine.*", "motionsim.device.*", "motionsim.power.*", "motionsim.pack", "motionsim.solar.*"]
+disallow_untyped_defs = true
 
 # Libraries that publish no type information. PyYAML has it in types-PyYAML, in the dev extra.
 [[tool.mypy.overrides]]

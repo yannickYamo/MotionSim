@@ -188,18 +188,10 @@ def _error_v(floor: dict) -> float:
     return floor["stage_v"] + floor["noise_v"] + floor["resistance_v"]
 
 
-def tracking(
-    kind: str,
-    design: Design,
-    planned: scenario.Plan,
-    trace: Trace,
-    rippled: dict | None,
-    compiled: Compiled,
-    floor: dict | None = None,
-) -> list[dict]:
-    """What the run says of whether it did what its test asked."""
-    found = held_point(design, planned, trace, rippled) if kind == "hold" else stepped(planned, trace)
-    return found + lost(compiled, trace, floor)
+def tracking(kind: str, design: Design, planned: scenario.Plan, trace: Trace, rippled: dict | None) -> list[dict]:
+    """What the run says of whether it did what its test asked: the point held, or the step
+    followed. Whether its observer kept the rotor is `lost`'s to say."""
+    return held_point(design, planned, trace, rippled) if kind == "hold" else stepped(planned, trace)
 
 
 TAIL_SHARE = 0.1  # of the stretch after a step: what the current is taken to have settled to

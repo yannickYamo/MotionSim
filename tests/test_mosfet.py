@@ -272,3 +272,40 @@ def test_the_current_fall_at_turn_off_lies_between_the_two_ways_a_channel_follow
     straight = v_dc * current * float(np.sum((follows[1:] + follows[:-1]) / 2) * dt)
     square = v_dc * current * float(np.sum((follows[1:] ** 2 + follows[:-1] ** 2) / 2) * dt)
     assert square < fall < straight
+
+
+def test_a_turn_off_eased_by_the_leg_s_capacitance_follows_its_closed_form_in_each_regime() -> None:
+    """The channel's current falls evenly over t while the leg's capacitance charges with the
+    rest: integrated here in small steps, against the closed form, where the bus is never met,
+    where it is met partway, and with next to no capacitance."""
+    from motionsim.engine.mosfet import charge_energies, eased_off, miller_charge, output_charge
+
+    at = op()
+    chip = fet().switch
+    c = chip.charge
+    # By hand from the part's figures: the gate's charge from threshold to the plateau's end leaves
+    # through 1 Ω from the plateau's 2.5 V; the leg's two switches hold twice 80 nC at the bus.
+    t = (Q_GS - Q_TH + Q_GD) * 1.0 / V_PL
+    capacitance = 2 * Q_OSS / V_REF
+    assert miller_charge(c, at.v_dc) == pytest.approx(Q_GD) and output_charge(c, at.v_dc) == pytest.approx(Q_OSS)
+
+    def stepped(amps: float, farad: float) -> float:
+        tau = (np.arange(200000) + 0.5) / 200000 * t
+        channel = amps * (1 - tau / t)
+        volts = np.minimum(amps * tau**2 / (2 * farad * t), at.v_dc)
+        return float((volts * channel).mean() * t)
+
+    met_at = lambda amps: math.sqrt(2 * capacitance * at.v_dc * t / amps)
+    light, heavy = 0.5 * 2 * capacitance * at.v_dc / t, 40 * 2 * capacitance * at.v_dc / t
+    assert met_at(light) > t > met_at(heavy)
+    for amps in (light, heavy):
+        assert float(eased_off(chip, np.array([amps]), at)[0]) == pytest.approx(stepped(amps, capacitance), rel=1e-6)
+    # The bus never met: (I·t)² / (24·C).
+    assert float(eased_off(chip, np.array([light]), at)[0]) == pytest.approx((light * t) ** 2 / (24 * capacitance))
+    # Never more than the hard figure, and the hard figure itself with next to no capacitance.
+    hard = charge_energies(chip, np.array([heavy]), at)[1][0]
+    assert float(eased_off(chip, np.array([heavy]), at)[0]) < hard
+    bare = chip.model_copy(update={"charge": c.model_copy(update={"q_oss": 1e-18})})
+    assert float(eased_off(bare, np.array([heavy]), at)[0]) == pytest.approx(hard, rel=1e-4)
+    # No current, nothing lost.
+    assert float(eased_off(chip, np.array([0.0]), at)[0]) == 0.0

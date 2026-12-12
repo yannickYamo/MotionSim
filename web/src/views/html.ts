@@ -1,5 +1,6 @@
 // The small pieces every step is built from: a field, a fold, a verdict, a refusal.
 
+import { stateClass, stateWord } from "./statebox";
 import { NotWorkedOut, Refused } from "../api";
 import type { Check } from "../api";
 import type { Change } from "../follow";
@@ -88,8 +89,19 @@ export const BOX: Record<string, string[]> = {
   speed: ["rpm"],
 };
 
+/** The engine's name for a figure of the link, as the page's box for it is bound. */
+const LINK_BOX: Record<string, string> = { "link.precharge_ohm": "sink.precharge", c_link: "sink.c_link_uf" };
+
+/** Whether the box holds the figure the power path was refused on: flagged on its own step. */
+function pathWrongAt(path: string): boolean {
+  const a = res.path?.answer;
+  if (!(a instanceof Refused) || !a.field) return false;
+  return (LINK_BOX[a.field] ?? a.field) === path;
+}
+
 /** Whether the box bound to this path holds the figure the engine refused. */
 function wrongAt(path: string): boolean {
+  if (pathWrongAt(path)) return true;
   const at = res.blocked?.field;
   if (!at) return false;
   const last = path.split(".").pop()!;
@@ -224,6 +236,25 @@ export function select(path: string, label: string, value: string, options: [str
   return `<div class="field"><label for="${id}">${escape(label)}</label>${control}${below}</div>`;
 }
 
+/** A choice of two or three, as one segmented control: the same job as a select, one press each. */
+export function segmented(path: string, label: string, value: string, options: [string, string][], help = ""): string {
+  const id = idOf(path);
+  const name = escape(path);
+  const choices = options
+    .map(
+      ([v, t]) =>
+        `<label><input type="radio" name="${name}" value="${escape(v)}" data-bind="${name}"` +
+        `${v === value ? " checked" : ""}/><span>${escape(t)}</span></label>`,
+    )
+    .join("");
+  const below = help ? `<p class="help" id="${id}-h">${escape(help)}</p>` : "";
+  const by = help ? ` aria-describedby="${id}-h"` : "";
+  return (
+    `<fieldset class="field segmented-field"${by}><legend>${escape(label)}</legend>` +
+    `<div class="segmented radios">${choices}</div>${below}</fieldset>`
+  );
+}
+
 /** A supply above what the part under test is rated for, said at the supply's box, with the
  *  rating in the colour of a caution. Markup, escaped here. */
 function overRating(path: string, volts: number | null): string | null {
@@ -251,7 +282,7 @@ export const verdictWord = (level: string): string => byLevel(level).text;
 /** The verdict as its icon and word, by level; or, given its words, those. */
 export const verdict = (level: string, words?: VerdictWords) => verdictMarkup(words ?? byLevel(level));
 
-const CHECK_ICON: Record<string, string> = { ok: "check", fail: "x", undecided: "help-circle" };
+export const CHECK_ICON: Record<string, string> = { ok: "check", fail: "x", undecided: "help-circle" };
 
 /** The figures of a check that are the design's own, not the part's: their boxes are on the
  *  supply step. */
@@ -259,20 +290,80 @@ export const OF_THE_DESIGN = new Set(["rth_sink", "board_area", "f_sw", "t_dead"
 
 /** The way from a check about one figure to its box: the datasheet's figure for one the tool
  *  took, or the design's own for one that is set on the supply step. */
-export function toFigure(c: Check): string {
+export function toFigure(c: Check, many = false): string {
   if (!c.field) return "";
-  const label = OF_THE_DESIGN.has(c.field) ? "Give your own figure" : "Add the datasheet figure";
+  const s = many ? "s" : "";
+  const label = OF_THE_DESIGN.has(c.field) ? `Give your own figure${s}` : `Add the datasheet figure${s}`;
   return (
     ` <button type="button" class="link to-figure" data-to-figure="${escape(c.field)}" ` +
     `data-figure-of="${escape(c.device ?? "")}">${icon("arrow-left")}${label}</button>`
   );
 }
 
+const SCALE: Record<string, number> = { "": 1, p: 1e-12, n: 1e-9, µ: 1e-6, m: 1e-3, k: 1e3, M: 1e6 };
+
+/** The significant figures a figure was written with: "0.0126" has three, "0.03" one. */
+const figures = (text: string): number =>
+  Math.min(3, Math.max(1, text.replace(/^[-0.]+|[.,]/g, "").replace(/e.*$/i, "").length));
+
+/** A figure as an engineer writes it: 100000 Hz as 100 kHz, "1 × 80 V" as 80 V, 1.67e+03 Ω as
+ *  1.67 kΩ, 0.0126 A as 12.6 mA (D403). Never a power of ten written with an e. */
+export function tidyUnits(text: string): string {
+  const unit = "(Ω|A|V|W|J|F|H|s|Hz|Wh)";
+  return (
+    text
+      .replace(/\b(\d{4,})(?:\.\d+)? Hz\b/g, (_, n: string) => {
+        const hz = Number(n);
+        return hz >= 1e6 ? `${num(hz / 1e6)} MHz` : `${num(hz / 1e3)} kHz`;
+      })
+      .replace(
+        new RegExp(`(-?\\d+(?:\\.\\d+)?e[+-]?\\d+) ?([pnµmkM]?)${unit}(?![A-Za-z])`, "g"),
+        (_, v: string, p: string, u: string) => eng(Number(v) * SCALE[p], u, figures(v)),
+      )
+      .replace(/(\d+(?:\.\d+)?)e([+-]?\d+)/g, (_, m: string, e: string) => num(Number(m) * 10 ** Number(e), figures(m)))
+      .replace(/(?<![\d.,])(0\.\d+) (A|J|W|Ω|F|H|s|Wh)(?![A-Za-z])/g, (_, v: string, u: string) =>
+        eng(Number(v), u, figures(v)),
+      )
+      .replace(/(?<![\d.,])(\d{4,}(?:\.\d+)?|\d{1,3}(?:,\d{3})+) Ω/g, (_, v: string) =>
+        eng(Number(v.replace(/,/g, "")), "Ω", figures(v)),
+      )
+      // A prefixed figure of a thousand or more takes the next prefix up: 1000 mW is 1 W.
+      .replace(
+        /(?<![\d.,])(\d{4,}(?:\.\d+)?) ([µm])(A|J|W|V|F|H|s|Wh)(?![A-Za-z])/g,
+        (_, v: string, p: string, u: string) => eng(Number(v) * SCALE[p], u, figures(v)),
+      )
+      .replace(/\b1 × /g, "")
+  );
+}
+
+/** The checks that pass, folded behind their count, one a row: what is checked and its figures.
+ *  The way to a datasheet figure is offered once, under them. `rows` is markup already escaped. */
+export function passedFold(rows: string[], tail = ""): string {
+  if (!rows.length) return "";
+  const n = rows.length;
+  return (
+    `<details class="more checks-passed" data-fold="checks-passed"><summary>${icon("check")}` +
+    `${n} ${n === 1 ? "check passes" : "checks pass"}</summary>` +
+    `<table class="checks-table"><tbody>${rows.join("")}</tbody></table>${tail}</details>`
+  );
+}
+
+/** A block's checks: each that does not pass in full, with the way to its figure; those that do,
+ *  folded under their count (passedFold). */
 export function checkList(checks: Check[]): string {
+  const said = (c: Check) => escape(tidyUnits(sentence(c.message)));
   const row = (c: Check) =>
-    `<li class="${levelClass(c.level)}">${icon(CHECK_ICON[c.level] ?? "alert-triangle")}` +
-    `<span><b>${escape(sentence(c.topic))}.</b> ${escape(sentence(c.message))}${toFigure(c)}</span></li>`;
-  return `<ul class="checks">${checks.map(row).join("")}</ul>`;
+    `<li class="${levelClass(c.level)} ${stateClass(c.level)}">${stateWord(c.level)}` +
+    `<span><b>${escape(sentence(c.topic))}.</b> ${said(c)}${toFigure(c)}</span></li>`;
+  const raised = checks.filter((c) => c.level !== "ok");
+  const passed = checks.filter((c) => c.level === "ok");
+  const first = passed.find((c) => c.field);
+  const tail = first ? `<p class="small">${toFigure(first, true).trim()}</p>` : "";
+  const fold = passedFold(
+    passed.map((c) => `<tr><th scope="row">${escape(sentence(c.topic))}</th><td>${said(c)}</td></tr>`),
+    tail,
+  );
+  return (raised.length ? `<ul class="checks">${raised.map(row).join("")}</ul>` : "") + fold;
 }
 
 /** A group as one row: its name and the figure to remember, with the lines behind it one press
@@ -322,14 +413,14 @@ export function splitFinding(message: string): [string, string] {
 export function findingList(checks: Check[], id: string): string {
   const row = (c: Check, k: number) => {
     const [line, rest] = splitFinding(sentence(c.message));
-    const mark = icon(CHECK_ICON[c.level] ?? "alert-triangle");
-    const head = `${mark}<span class="f-line"><b>${escape(sentence(c.topic))}</b> ${escape(line)}</span>`;
+    const head = `${stateWord(c.level)}<span class="f-line"><b>${escape(sentence(c.topic))}</b> ${escape(line)}</span>`;
     const more = rest || c.field;
-    if (!more) return `<li class="finding ${levelClass(c.level)}"><div class="f-head">${head}</div></li>`;
+    const cls = `finding ${levelClass(c.level)} ${stateClass(c.level)}`;
+    if (!more) return `<li class="${cls}"><div class="f-head">${head}</div></li>`;
     const body = `<p>${rest ? `${escape(sentence(rest))}.` : ""}${toFigure(c)}</p>`;
     const opens = rest ? "Why, and how to fix it" : "How to fix it";
     return (
-      `<li class="finding ${levelClass(c.level)}"><details data-fold="${escape(`${id}-${k}`)}">` +
+      `<li class="${cls}"><details data-fold="${escape(`${id}-${k}`)}">` +
       `<summary class="f-head">${head}<span class="f-more">${opens}</span></summary>` +
       `${body}</details></li>`
     );
@@ -414,7 +505,8 @@ export function asking(r: Refused): string {
 export function readout(label: string, value: string, note = "", tone = "", why = "", delta = ""): string {
   // A figure is set large; a name or a phrase is set smaller and may wrap. A what-if's
   // difference from the result pinned as A sits beside it.
-  const words = /^[^\d–]/.test(value) ? " words" : "";
+  // A dash held for a figure not yet found is set as the figure will be, so nothing moves when it comes.
+  const words = /^[^\d–—]/.test(value) ? " words" : "";
   const figure = `<span class="figure${words}" data-roll>${escape(tied(value))}</span>${delta}`;
   const under = note ? `<span class="note">${escape(tied(note))}</span>` : "";
   // A figure still being worked out says so to a screen reader too: "working" is its tone.

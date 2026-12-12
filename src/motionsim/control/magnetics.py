@@ -108,17 +108,11 @@ class Magnetics:
         return 1.5 * pole_pairs * (psi_d * i_q - psi_q * i_d)
 
 
-def calibrated(
-    ld: float,
-    lq: float,
-    psi_f: float,
-    i_rated: float,
-    d_share: float,
-    q_share: float,
-    cross_share: float,
-) -> Magnetics:
+def calibrated(ld: float, lq: float, psi_f: float, i_rated: float, shares: tuple[float, float, float]) -> Magnetics:
     """The map whose small-signal inductances at no load are ld and lq, and whose three shares
-    at the rated current are those given. ValueError, in words, where no proper map has them."""
+    at the rated current (d, q and cross, as `Magnetics.shares` keeps them) are those given.
+    ValueError, in words, where no proper map has them."""
+    d_share, q_share, cross_share = shares
     if min(ld, lq, psi_f, i_rated) <= 0:
         raise ValueError("the inductances, the magnet's flux and the rated current must be above nought")
     if not (0.2 <= d_share <= 1.0 and 0.2 <= q_share <= 1.0 and 0.0 <= cross_share <= 0.5):
@@ -183,7 +177,7 @@ def _least_inductance(m: Magnetics, i_rated: float) -> float:
 def usual(kind: str, ld: float, lq: float, psi_f: float, i_rated: float) -> Magnetics:
     """The map taken as usual for a motor of this kind ("surface" where Lq is within 10 % of Ld,
     else "interior"), where nothing better is known: said to be taken wherever it is used."""
-    return calibrated(ld, lq, psi_f, i_rated, *USUAL[kind])
+    return calibrated(ld, lq, psi_f, i_rated, USUAL[kind])
 
 
 def kind_of(ld: float, lq: float) -> str:

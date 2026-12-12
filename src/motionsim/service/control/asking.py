@@ -339,7 +339,7 @@ def _iron(data: dict, design: Design, machine: Machine, taken: list[str]) -> Mag
         # back toward the linear machine until a map holds, and that is said.
         tried = (1.0 - backed * (1.0 - shares[0]), 1.0 - backed * (1.0 - shares[1]), backed * shares[2])
         try:
-            iron = calibrated(machine.ld, machine.lq, machine.psi, design.limit, *tried)
+            iron = calibrated(machine.ld, machine.lq, machine.psi, design.limit, tried)
         except ValueError as e:
             if given != "saturating":
                 raise Refusal(

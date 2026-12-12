@@ -5,7 +5,9 @@ import { compareArea } from "./comparebar";
 import { limitsTab } from "./tabs/limits";
 import { lossesTab } from "./tabs/losses";
 import { motionTab } from "./tabs/motion";
-import { proposalTab } from "./tabs/verdict";
+import { heroFigure, proposalTab } from "./tabs/verdict";
+export { heroFigure };
+export { benchPlace, packPlace, watchBench } from "./places";
 
 export const TAB_BODY = {
   proposal: proposalTab,

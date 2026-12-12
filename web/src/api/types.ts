@@ -44,8 +44,9 @@ export interface DeviceSummary {
   positions: number;
   integrated_driver: boolean;
   example: boolean;
+  stage_part?: boolean; // a made-up part a stage is built with, opening no application (D292)
   /** What such an application's drives are usually built with; null for any other part. */
-  practice?: { icon: string; rows: { name: string; what: string; why: string }[] } | null;
+  practice?: { icon: string; rows: { name: string; what: string; why: string }[]; source?: string } | null;
   /** A made-up part's application in a few words; null for any other part. */
   use?: string | null;
   switching: string;
@@ -373,6 +374,10 @@ export interface LoadPreset extends PresetDuty {
 }
 
 /** For a device: the supply it suits, and how each kind of motor fits it. */
+/** The battery an application's products carry: its capacity (Ah), BMS limits (A) and what takes
+ *  the braking it cannot. */
+export type Pack = { capacity: number; i_discharge?: number; i_charge?: number; absorber?: "resistor" | "brakes" };
+
 export interface Suggest {
   v_supply: number;
   /** A made-up part's application: the load it opens on, how such products start their
@@ -380,7 +385,10 @@ export interface Suggest {
   // prettier-ignore
   application?: { id: string; label: string; start: string; supply: "one-way" | "battery"; swings?: boolean;
     /** Of the user's own part on a chosen application: whether it stands that supply, and the sentence where not. */
-    fits?: boolean; misfit?: string | null; mains?: boolean } | null;
+    fits?: boolean; misfit?: string | null; mains?: boolean;
+    /** The battery such products carry: its capacity (Ah), BMS limits (A) and what takes the
+     *  braking it cannot. */
+    pack?: Pack | null } | null;
   /** Why the part starts on the kind it does: its rating and the drives of its class. */
   why?: string;
   motors: Record<
@@ -435,11 +443,7 @@ export interface Reading {
 
 /** A part the engine in the browser was given, kept so that the next visit has it too: the
  *  request that made it, to be made again in the order the parts were brought. */
-export interface KeptPart {
-  id: string;
-  route: "/api/device" | "/api/measure";
-  body: Record<string, string>;
-}
+export type KeptPart = { id: string; route: "/api/device" | "/api/measure"; body: Record<string, string> };
 
 /** One edge of a switching event through time, in SI units: the gate, the device's voltage,
  *  its current and the power it loses, then what is read from them as a double-pulse test

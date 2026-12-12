@@ -213,6 +213,23 @@ export async function measure(page, name) {
           el.scrollWidth > el.clientWidth + 1,
       )
       .map((el) => el.textContent.trim().slice(0, 28));
+    // The drawing's strip of blocks and places: no press cut by its edge, at any width (7e).
+    const strip = document.querySelector("#model .model-doors");
+    const stripBox = strip?.getBoundingClientRect();
+    const cutChips = strip
+      ? [...strip.querySelectorAll("button")]
+          .filter(visible)
+          .filter((b) => {
+            const q = b.getBoundingClientRect();
+            return (
+              q.right > stripBox.right + 0.5 ||
+              q.left < stripBox.left - 0.5 ||
+              q.bottom > stripBox.bottom + 0.5 ||
+              q.top < stripBox.top - 0.5
+            );
+          })
+          .map((b) => b.textContent.trim())
+      : [];
     const hit = targets
       .filter((el) => !(el.tagName === "INPUT" && ["radio", "checkbox", "file"].includes(el.type)))
       .map((el) => ({ el, r: el.getBoundingClientRect() }));
@@ -266,6 +283,7 @@ export async function measure(page, name) {
       overlaps: [...new Set(overlaps)],
       spilled: [...new Set(spilled)],
       clipped: [...new Set(clipped)],
+      cutChips,
       stacked: [...new Set(stacked)],
       squeezed: [...new Set(squeezed)],
       above,
@@ -284,6 +302,7 @@ export async function measure(page, name) {
   for (const c of report.spilled.slice(0, 6))
     failures.push(`${name}: text spills out of its box or touches its sides: "${c}"`);
   for (const c of report.clipped.slice(0, 6)) failures.push(`${name}: text cut off by its box: "${c}"`);
+  for (const c of report.cutChips) failures.push(`${name}: a press of the drawing's strip cut by its edge: "${c}"`);
   for (const c of report.squeezed.slice(0, 6))
     failures.push(`${name}: a sentence squeezed into a narrow column beside something else: "${c}"`);
   for (const o of report.stacked.slice(0, 6)) failures.push(`${name}: two controls share ground: ${o}`);

@@ -70,7 +70,9 @@ const TONE: Record<VerdictState, VerdictWords["tone"]> = {
   "ruled-out": "fail",
 };
 
-export const STATE_ICON: Record<VerdictWords["tone"], string> = {
+/** "soon" is a block's mark while its verdict waits on a later run: never a verdict's own. */
+export const STATE_ICON: Record<VerdictWords["tone"] | "soon", string> = {
+  soon: "circle-dashed",
   ok: "circle-check",
   caution: "alert-triangle",
   fail: "circle-x",
@@ -113,7 +115,7 @@ export function verdictMarkup(w: VerdictWords, extra: VerdictPart[] = [], cls = 
     .join("");
   return (
     `<span class="${cls} ${w.tone}" data-state="${w.state}">${icon(w.icon)}${lead}` +
-    `<span class="v-word">${escape(w.word)}</span>${parts}</span>`
+    `<span class="v-says"><span class="v-word">${escape(w.word)}</span>${parts}</span></span>`
   );
 }
 

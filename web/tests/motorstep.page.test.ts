@@ -30,7 +30,7 @@ beforeEach(() => {
   connect();
   app.setup = structuredClone(setup);
   app.state = initial(setup);
-  Object.assign(app.state, { devices: ["example-mosfet"], added: ["example-mosfet"], reached: 4, step: MOTOR });
+  Object.assign(app.state, { devices: ["example-mosfet"], added: ["example-mosfet"], reached: 7, step: MOTOR });
   res.blocked = res.fault = res.waiting = null;
   res.fit = null;
   ui.notes.clear();
@@ -60,7 +60,7 @@ describe("the motor step of a permanent-magnet motor", () => {
     const wiring = document.querySelector<HTMLInputElement>('[data-entry="wiring"][value="line"]')!;
     expect(wiring.checked).toBe(true);
     expect(wiring.closest("fieldset")!.querySelector("legend")!.textContent).toBe(
-      "Resistance and inductance are given",
+      "How are resistance and inductance given?",
     );
   });
   it("sends the engine its own figures whichever way they are shown", () => {
@@ -220,6 +220,20 @@ describe("the kind of motor the device starts on", () => {
     expect(tagged[0].querySelector(".tag")!.textContent).toBe("Starting point for your device");
     expect(tagged[0].querySelector(".kind-why")!.textContent).toBe(
       "1200 V, 100 A IGBT module: industrial drives of this size run induction motors.",
+    );
+    res.suggestion = null;
+  });
+
+  it("is flagged once when an unusual kind is taken anyway, with the usual kind, and still judged", () => {
+    const suits = JSON.parse(readFileSync("tests/fixtures/suggest.json", "utf8"));
+    res.suggestion = { id: "example-mosfet", data: suits["module-1200v-100a"] };
+    renderPanel();
+    expect(document.querySelector(".unusual-flag")).toBeNull();
+    app.state.kind = "stepper";
+    renderPanel();
+    expect(document.querySelector<HTMLDetailsElement>(".other-kinds")!.open).toBe(true);
+    expect(document.querySelector(".unusual-flag")!.textContent).toMatch(
+      /^Not usual for .*: a stepper needs four legs.*; usual is three-phase induction\.$/,
     );
     res.suggestion = null;
   });

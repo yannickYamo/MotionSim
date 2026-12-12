@@ -14,7 +14,7 @@ from motionsim.engine import OperatingPoint
 from motionsim.engine.limits import hottest
 from motionsim.load import G, Gravity, Load, Profile, Segment
 from motionsim.motor import BrushedDc, Pmsm
-from motionsim.transient import Heatsink, follow
+from motionsim.transient import Heatsink, Standing, Travel, follow
 
 SRC = Source(kind="synthetic")
 NETWORK = FosterNetwork(r=[0.3, 0.7], tau=[0.002, 0.05], source=SRC)
@@ -43,7 +43,7 @@ def steady(speed: float, duration: float) -> Profile:
 
 def test_a_long_steady_motion_settles_at_the_steady_solution() -> None:
     load = Load(constant_torque=4.0)
-    _, trace = follow(device(), PMSM, load, steady(1500, 2.0), BASE)
+    _, trace = follow(device(), PMSM, BASE, Travel(load, steady(1500, 2.0)))
     point = at_speed_and_torque(device(), PMSM, 1500, 4.0, BASE)
     assert trace.tj[-1] == pytest.approx(hottest(point.result), abs=0.2)
     assert trace.tj[0] < trace.tj[-1]
@@ -54,7 +54,7 @@ def test_a_short_pulse_heats_the_chip_by_power_times_transient_impedance() -> No
     """A DC motor's chopping switch carries a constant loss: rise = P * Zth(t)."""
     load = Load(constant_torque=5.0)
     pulse = 0.004
-    cycle, trace = follow(device(), DC, load, steady(600, pulse), BASE, per_segment=1)
+    cycle, trace = follow(device(), DC, BASE, Travel(load, steady(600, pulse), per_segment=1))
     role = max(cycle.steps[0].point.result.roles, key=lambda r: r.hottest)
     loss = max(role.switch.total, role.diode.total)
     assert trace.tj[0] - BASE.t_sink == pytest.approx(loss * float(zth(NETWORK, pulse)), rel=1e-6)
@@ -69,14 +69,14 @@ def test_cooling_between_pulses_follows_the_network() -> None:
             Segment(duration=0.03, speed_start=600, speed_end=600),  # coast: none
         ]
     )
-    cycle, trace = follow(device(), DC, load, profile, BASE, per_segment=1)
+    cycle, trace = follow(device(), DC, BASE, Travel(load, profile, per_segment=1))
     role = max(cycle.steps[0].point.result.roles, key=lambda r: r.hottest)
     loss = role.switch.total
     stages = np.array(NETWORK.r) * (1 - np.exp(-0.02 / np.array(NETWORK.tau)))
     after = float((stages * np.exp(-0.03 / np.array(NETWORK.tau))).sum())
     # The coast reports its highest point, its start; one more instant shows the decayed value.
     profile.segments.append(Segment(duration=1e-6, speed_start=600, speed_end=600))
-    _, trace = follow(device(), DC, load, profile, BASE, per_segment=1)
+    _, trace = follow(device(), DC, BASE, Travel(load, profile, per_segment=1))
     assert trace.tj[-1] - BASE.t_sink == pytest.approx(loss * after, rel=1e-3)
 
 
@@ -85,7 +85,7 @@ def test_a_heatsink_warms_exponentially_towards_ambient_plus_loss_times_resistan
     sink = Heatsink(rth=0.5, capacity=40.0, t_ambient=30.0)
     base = OperatingPoint(**{**BASE.__dict__, "t_sink": 30.0})
     duration = 30.0
-    cycle, trace = follow(device(), PMSM, load, steady(1500, duration), base, heatsink=sink)
+    cycle, trace = follow(device(), PMSM, base, Travel(load, steady(1500, duration)), Standing(heatsink=sink))
     loss = cycle.steps[0].point.result.p_inverter
     expected = 30.0 + loss * sink.rth * (1 - math.exp(-duration / (sink.rth * sink.capacity)))
     assert trace.t_sink[-1] == pytest.approx(expected, rel=1e-3)
@@ -98,7 +98,7 @@ def test_a_slowly_turning_motor_reaches_the_peak_of_the_periodic_solution() -> N
     """At 1.5 rpm the output period is ten seconds; followed through several periods, the
     hottest junction must match the periodic steady solution found in the frequency domain."""
     load = Load(constant_torque=4.0)
-    _, trace = follow(device(), PMSM, load, steady(1.5, 30.0), BASE, per_segment=120)
+    _, trace = follow(device(), PMSM, BASE, Travel(load, steady(1.5, 30.0), per_segment=120))
     point = at_speed_and_torque(device(), PMSM, 1.5, 4.0, BASE)
     assert trace.tj[60:].max() == pytest.approx(hottest(point.result), abs=0.5)
 
@@ -106,7 +106,7 @@ def test_a_slowly_turning_motor_reaches_the_peak_of_the_periodic_solution() -> N
 def test_standstill_starts_at_the_worst_rotor_position() -> None:
     load = Load(gravity=Gravity(mass=2.0, arm=0.2))  # held horizontal: m * g * arm
     hold = Profile(start_angle_deg=90, segments=steady(0, 2.0).segments)
-    cycle, trace = follow(device(), PMSM, load, hold, BASE)
+    cycle, trace = follow(device(), PMSM, BASE, Travel(load, hold))
     torque = cycle.steps[0].sample.motor_torque
     assert torque == pytest.approx(2.0 * G * 0.2)
     point = at_speed_and_torque(device(), PMSM, 0, torque, BASE)
@@ -122,8 +122,8 @@ def test_repeating_a_motion_carries_the_heat_over() -> None:
             Segment(duration=0.02, speed_start=600, speed_end=0),
         ]
     )
-    _, once = follow(device(), DC, load, profile, BASE)
-    _, thrice = follow(device(), DC, load, profile, BASE, repeats=3)
+    _, once = follow(device(), DC, BASE, Travel(load, profile))
+    _, thrice = follow(device(), DC, BASE, Travel(load, profile, repeats=3))
     assert thrice.time[-1] == pytest.approx(3 * once.time[-1])
     assert thrice.peak > once.peak
 
@@ -146,7 +146,7 @@ def test_life_counts_the_swing_of_every_turn_of_the_motor() -> None:
     def life(rpm: float):
         load = Load(constant_torque=4.0)
         profile = Profile(segments=[Segment(duration=60.0, speed_start=rpm, speed_end=rpm)])
-        _, trace = follow(device, motor, load, profile, op)
+        _, trace = follow(device, motor, op, Travel(load, profile))
         return worst_of(trace.chips, trace.swings), trace
 
     slow, slow_trace = life(30.0)  # 2 Hz electrical

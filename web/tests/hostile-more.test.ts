@@ -85,7 +85,7 @@ function drawEverything(): void {
     renderPanel();
     renderStage();
   }
-  app.state.step = 4;
+  app.state.step = 7;
   for (const tab of TABS) {
     app.state.tab = tab;
     renderPanel();
@@ -100,7 +100,7 @@ beforeEach(() => {
   app.setup = structuredClone(setup);
   app.state = initial(setup);
   Object.assign(app.state, { devices: ["example-mosfet", "example"], added: ["example-mosfet", "example"] });
-  Object.assign(app.state, { reached: 4, focus: "example-mosfet", loadKind: "joint", step: 4 });
+  Object.assign(app.state, { reached: 7, focus: "example-mosfet", loadKind: "joint", step: 7 });
   ui.notes.clear();
   ui.followed = null;
   Object.assign(shown, { map: false, confirm: null, removed: null, editing: null, wrong: {} });

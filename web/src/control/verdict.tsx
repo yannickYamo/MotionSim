@@ -17,11 +17,12 @@ import "./verdict.css";
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { sentence } from "../format";
+import { takeInverterKhz } from "../actions/path";
 import { takeScheme } from "./actions";
 import { DESIGN_STEPS, openDesign } from "./designsteps";
 import { ExportCButton } from "./exportc";
 import { ReportButton } from "./fullscheme";
-import { aborted, control } from "./client";
+import { control } from "./client";
 import { chipsOf, targetOf } from "./findings";
 import type { Chip, Target, Tone } from "./findings";
 import { choiceWord, keyWord } from "./keys";
@@ -30,6 +31,7 @@ import { lab, useLab } from "./store";
 import type { Finding, Lever, Phrased, Presets, Quality, Run, Verdict as Judged, Value } from "./types";
 import { Icon } from "./ui";
 import { summaryAfterWord, VerdictWord } from "./verdictword";
+import { got, Line } from "../requests";
 
 /** The last run of each scheme as tuned, by design, scheme, test and fidelity. */
 const asTuned = new Map<string, Quality>();
@@ -67,25 +69,28 @@ function useVerdict(run: Run | null, design: string): Said | null {
     setSaid({ verdict: own, phrased: null });
     const before = baselineOf(design, q);
     const body = before ? { quality: q, before } : { quality: q };
-    const asked = new AbortController();
+    // One line for this run's verdict and its phrasing: let go when the run is another.
+    const asked = new Line();
     void (async () => {
       let verdict = own;
       if (before) {
         try {
-          verdict = await control.verdict(body, asked.signal);
+          const judged = await asked.ask((stop) => control.verdict(body, stop));
+          if (!got(judged)) return;
+          verdict = judged;
           setSaid({ verdict, phrased: null });
-        } catch (e) {
-          if (aborted(e)) return;
+        } catch {
+          // The engine's verdict of the run alone stands.
         }
       }
       try {
-        const phrased = await control.phrase(body, asked.signal);
-        if (phrased.summary && phrased.key === verdict.key) setSaid({ verdict, phrased });
+        const phrased = await asked.ask((stop) => control.phrase(body, stop));
+        if (got(phrased) && phrased.summary && phrased.key === verdict.key) setSaid({ verdict, phrased });
       } catch {
         // No model, a model that failed, or a page served without one: the engine's own sentences stand.
       }
     })();
-    return () => asked.abort();
+    return () => asked.letGo();
   }, [run, design]);
   return said;
 }
@@ -145,8 +150,15 @@ export function leverWords(lever: Lever, presets: Presets): string | null {
   }
   if (lever.kind === "tuned") return "Back to the scheme as tuned";
   if (lever.kind === "test") return `Test: ${keyWord(lever.param).toLowerCase()}`;
-  if (lever.kind === "design") return DESIGN_STEPS[lever.param]?.words ?? null;
+  if (lever.kind === "design") return designWords(lever);
   return null;
+}
+
+/** A lever on the design's own figures: the switching frequency it sets, or the block it opens at. */
+function designWords(lever: { param: string; to?: number | null }): string | null {
+  if (lever.param === "f_sw" && typeof lever.to === "number")
+    return `Set the switching frequency to ${written(lever.to / 1000, "kHz", 3)} · Power switch`;
+  return DESIGN_STEPS[lever.param]?.words ?? null;
 }
 
 export function pull(lever: Lever, presets: Presets): void {
@@ -162,6 +174,8 @@ export function pull(lever: Lever, presets: Presets): void {
     return;
   }
   if (lever.kind === "test") openTest(lever.param);
+  if (lever.kind === "design" && lever.param === "f_sw" && typeof lever.to === "number")
+    takeInverterKhz(lever.to / 1000);
   if (lever.kind === "design") openDesign(lever.param);
 }
 

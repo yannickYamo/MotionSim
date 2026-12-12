@@ -10,7 +10,9 @@ import { api, Refused } from "../api";
 import { escape, sentence } from "../format";
 import { icon } from "../icons";
 import { motionRequest, request } from "../state";
-import { DEVICE, RESULTS } from "../steps";
+import { controllerSent } from "../controllerstate";
+import { got, Line } from "../requests";
+import { DEVICE, RESULTS, WALK } from "../steps";
 import { app, conditionsGiven, draw, focused, pending, res, underTest } from "../store";
 import { fetchedOnce } from "../views/resultsload";
 import type { Presets } from "./types";
@@ -32,15 +34,20 @@ export function designOfPage(): { key: string; body: Record<string, unknown> } {
     ...(motionRequest(state).mission ? { mission: motionRequest(state).mission } : {}),
     ...(state.loadPicked ? { application: state.loadPicked } : {}),
   };
+  // The controller chosen, or the faster class proposed: the verdict's step is then said on it.
+  const controller = controllerSent(state);
+  if (controller) body.controller = controller;
   return { key: JSON.stringify(body), body };
 }
+
+/** The scheme's requests: the one asked last is the one wanted. */
+const asked = new Line();
 
 const held = {
   key: "",
   presets: null as Presets | null,
   refused: null as Refused | null,
   fault: "",
-  asked: null as AbortController | null,
   reopened: false,
   /** The rail's Control was pressed before the scheme was chosen: the lab opens once it is. */
   wanted: false,
@@ -54,23 +61,21 @@ const held = {
 /** What is held of a design cleared or replaced since is let go: no scheme of it is named. */
 function current(): void {
   if (held.epoch === carry.epoch()) return;
-  held.asked?.abort();
-  Object.assign(held, { key: "", presets: null, refused: null, fault: "", asked: null, wanted: false });
+  asked.letGo();
+  Object.assign(held, { key: "", presets: null, refused: null, fault: "", wanted: false });
   held.epoch = carry.epoch();
 }
 
 async function ask(key: string, body: Record<string, unknown>): Promise<void> {
-  held.asked?.abort();
-  const mine = (held.asked = new AbortController());
   Object.assign(held, { key, presets: null, refused: null, fault: "" });
   try {
-    held.presets = await askPresets(body, mine.signal);
+    const presets = await asked.ask((stop) => askPresets(body, stop));
+    if (!got(presets)) return;
+    held.presets = presets;
   } catch (e) {
-    if (mine.signal.aborted) return;
     if (e instanceof Refused) held.refused = e;
     else held.fault = (e as Error).message;
   }
-  if (held.asked !== mine) return;
   if (app.state.step === RESULTS) draw.panel(true);
   draw.rail();
   if (held.wanted && held.presets && app.state.step === RESULTS) {
@@ -146,28 +151,60 @@ export function entryWords(): string {
       : `The control lab could not be reached: ${escape(held.fault)}.`;
     return `<p class="quiet">${said}</p>`;
   }
-  const lead = "The control loop of this drive as a block diagram, run in time, with the loss and Tj of the run.";
-  if (!held.presets) return `<p class="quiet">${lead} Choosing a scheme for this design.</p>`;
+  if (!held.presets) return choosing;
   const label = recommended(held.presets);
   const on = schemeOpen();
   // Left on another scheme, the lab opens on that one again: said, so the press holds no surprise.
   const left = on && on !== label ? ` The lab is on <b>${escape(on)}</b>, as you left it.` : "";
-  const chosen = `<p><b>${escape(label)}</b> is chosen for this design: ${escape(held.presets.why)}.${left}</p>`;
-  const open = `<button type="button" class="ghost" data-control-open>${icon("route")}Open the control lab</button>`;
-  return `<p class="quiet">${lead}</p>${chosen}<p>${open}</p>`;
+  // One line: the scheme and that it is chosen for this design; why, a press under it.
+  // Keyed: the waiting lead is replaced, not rewritten in place, so no word of it seems to move.
+  const chosen =
+    `<p class="place-lead" data-key="lab-chosen"><b>${escape(label)}</b>, ` + `chosen for this design.${left}</p>`;
+  const why =
+    `<details class="place-more"><summary>Why</summary>` +
+    `<p class="small">${escape(sentence(held.presets.why))}.</p></details>`;
+  // The lab opens from the answer's foot, its one way in (the primary where the eye ends).
+  return `${chosen}${why}`;
 }
+
+/** While the scheme is chosen, the room of its Why is held unseen, so the places and the
+ *  comparison under them do not move down when the scheme comes (the 7c walk: 11 to 67 px). */
+const holdRows =
+  `<div class="place-hold" aria-hidden="true" inert>` +
+  `<div class="place-more"><span class="summary-hold">Why</span></div></div>`;
+
+/** While the scheme is chosen: what the lab is, and that its scheme is being chosen. */
+const choosing =
+  `<p class="quiet place-lead">This drive's control loop as a block diagram, run in time with its loss and Tj. ` +
+  `Choosing a scheme for this design.</p>${holdRows}`;
+
+/** The place's room, held at the fullest of its states from the first frame: what it says now,
+ *  over an unseen copy of its words while the scheme is chosen, the longest of them as a rule.
+ *  The lead before the answer is a line, the one while the scheme is chosen two or three, the
+ *  scheme's own between: each in turn moved the places and the comparison under them (the walk:
+ *  19 to 30 px). Where the lab runs elsewhere its words do not change, and nothing is held. */
+const room = (body: string): string =>
+  api.mode() !== "server"
+    ? body
+    : `<div class="place-room"><div class="place-now">${body}</div>` +
+      `<div class="place-ghost" aria-hidden="true" inert>${choosing}</div></div>`;
 
 /** The section under the results. It asks which scheme suits the design once the design
  *  can be worked out, and again when the design changes. */
 export function controlEntry(): string {
-  if (!conditionsGiven() || pending() || res.blocked || res.fault || !focused()?.result) return "";
+  const head = `<h3 id="control-entry-h">${icon("route")}Control lab</h3>`;
+  const place = (body: string) =>
+    `<section id="lab-place" class="place control-entry" tabindex="-1" aria-labelledby="control-entry-h">` +
+    `${head}${room(body)}</section>`;
+  // The first of the answer's three places keeps its room while the answer is worked out.
+  if (!conditionsGiven() || pending() || res.blocked || res.fault || !focused()?.result)
+    return place(`<p class="quiet">Its scheme is chosen once the answer is in.</p>${holdRows}`);
   if (api.mode() === "server") {
     current();
     const { key, body: design } = designOfPage();
     if (key !== held.key) void ask(key, design);
   }
-  const head = `<h3 id="control-entry-h">Control</h3>`;
-  return `<section class="control-entry" aria-labelledby="control-entry-h">${head}${entryWords()}</section>`;
+  return place(entryWords());
 }
 
 /** Whether the lab can be opened now: the scheme for this design is chosen. */
@@ -190,7 +227,7 @@ export function controlStatus(): { state: LabState; scheme: string } {
     return { state: "ready", scheme: schemeOpen() ?? recommended(presets) };
   }
   if (held.refused || held.fault) return { state: "unreachable", scheme: "" };
-  return { state: held.asked ? "choosing" : "waiting", scheme: "" };
+  return { state: held.key ? "choosing" : "waiting", scheme: "" };
 }
 
 /** The rail's control lab, under the steps: the lab when it can open, else the way to it.
@@ -234,22 +271,27 @@ let dialog: HTMLDialogElement | null = null;
 let opener = "[data-control-rail]";
 
 /** Open the lab over the page, fetching its code the first time. */
-export function openControl(): void {
+function openControl(): void {
   if (!held.presets) return;
   const { key, body: design } = designOfPage();
-  const from = document.activeElement?.closest("[data-control-rail], [data-control-open]");
-  if (from) opener = from.hasAttribute("data-control-rail") ? "[data-control-rail]" : "[data-control-open]";
+  if (document.activeElement?.closest("[data-control-rail]")) opener = "[data-control-rail]";
   if (!dialog) {
     dialog = document.body.appendChild(Object.assign(document.createElement("dialog"), { className: "control-lab" }));
     // Shut, the page names the scheme the lab was left on, and the press it was opened from is in hand again.
     dialog.addEventListener("close", () => {
+      // Shut by its own press, the entry its opening made is taken back, so Back goes where it went before.
+      if ((history.state as { lab?: boolean } | null)?.lab) history.back();
       if (app.state.step === RESULTS) draw.panel(true);
       draw.rail();
       document.querySelector<HTMLElement>(opener)?.focus({ preventScroll: true });
     });
   }
   dialog.setAttribute("aria-label", "Control lab");
-  if (!dialog.open) dialog.showModal();
+  if (!dialog.open) {
+    // The lab is a place of its own: the browser's Back leaves it for the page it was opened on.
+    history.pushState({ walk: WALK, step: app.state.step, lab: true }, "");
+    dialog.showModal();
+  }
   if (!dialog.childElementCount) {
     const turning = `<span class="spinner" aria-hidden="true"></span>`;
     dialog.innerHTML = `<p class="waiting" role="status">${turning}Opening the control lab.</p>`;

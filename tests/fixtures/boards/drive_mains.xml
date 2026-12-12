@@ -1,0 +1,528 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<IPC-2581 revision="C" xmlns="http://webstds.ipc.org/2581">
+  <!-- A made-up board for MotionSim's tests: no real product, no real part. -->
+  <Content roleRef="Owner">
+    <DictionaryStandard units="MILLIMETER">
+      <EntryStandard id="PAD_1"><RectCenter width="10" height="8"/></EntryStandard>
+      <EntryStandard id="PAD_2"><RectCenter width="1.2" height="3"/></EntryStandard>
+      <EntryStandard id="PAD_3"><RectCenter width="1.8" height="1.2"/></EntryStandard>
+      <EntryStandard id="PAD_4"><RectCenter width="1.5" height="0.6"/></EntryStandard>
+      <EntryStandard id="PAD_5"><RectCenter width="0.8" height="0.9"/></EntryStandard>
+      <EntryStandard id="PAD_6"><RectCenter width="3" height="2"/></EntryStandard>
+      <EntryStandard id="PAD_7"><RectCenter width="1.5" height="0.3"/></EntryStandard>
+      <EntryStandard id="PAD_8"><RectCenter width="0.3" height="1.5"/></EntryStandard>
+      <EntryStandard id="PAD_9"><RectCenter width="1.4" height="1.2"/></EntryStandard>
+      <EntryStandard id="PAD_10"><RectCenter width="1.8" height="1.8"/></EntryStandard>
+      <EntryStandard id="PAD_11"><RectCenter width="2.4" height="4"/></EntryStandard>
+      <EntryStandard id="PAD_12"><RectCenter width="1" height="1.8"/></EntryStandard>
+      <EntryStandard id="PAD_13"><RectCenter width="3.2" height="1.8"/></EntryStandard>
+      <EntryStandard id="PAD_14"><RectCenter width="0.9" height="0.8"/></EntryStandard>
+      <EntryStandard id="PAD_15"><RectCenter width="2.3" height="2.3"/></EntryStandard>
+      <EntryStandard id="PAD_16"><RectCenter width="2" height="2"/></EntryStandard>
+    </DictionaryStandard>
+    <DictionaryLineDesc units="MILLIMETER">
+      <EntryLineDesc id="LINE_1"><LineDesc lineEnd="ROUND" lineWidth="0.3"/></EntryLineDesc>
+      <EntryLineDesc id="LINE_2"><LineDesc lineEnd="ROUND" lineWidth="0.4"/></EntryLineDesc>
+      <EntryLineDesc id="LINE_3"><LineDesc lineEnd="ROUND" lineWidth="0.8"/></EntryLineDesc>
+      <EntryLineDesc id="LINE_4"><LineDesc lineEnd="ROUND" lineWidth="0.2"/></EntryLineDesc>
+    </DictionaryLineDesc>
+  </Content>
+  <Bom name="made_up"><BomHeader assembly="made_up" revision="1"/>
+    <BomItem OEMDesignNumberRef="made_up:TO-263-2" quantity="1" category="ELECTRICAL"><RefDes name="Q1" packageRef="made_up:TO-263-2" populate="true" layerRef="TOP"/>
+      <Characteristics category="ELECTRICAL"><Textual definitionSource="made_up" textualCharacteristicName="Value" textualCharacteristicValue="made-up 650 V MOSFET"/></Characteristics></BomItem>
+    <BomItem OEMDesignNumberRef="made_up:TO-263-2" quantity="1" category="ELECTRICAL"><RefDes name="Q2" packageRef="made_up:TO-263-2" populate="true" layerRef="TOP"/>
+      <Characteristics category="ELECTRICAL"><Textual definitionSource="made_up" textualCharacteristicName="Value" textualCharacteristicValue="made-up 650 V MOSFET"/></Characteristics></BomItem>
+    <BomItem OEMDesignNumberRef="made_up:C_1206" quantity="1" category="ELECTRICAL"><RefDes name="C1" packageRef="made_up:C_1206" populate="true" layerRef="TOP"/>
+      <Characteristics category="ELECTRICAL"><Textual definitionSource="made_up" textualCharacteristicName="Value" textualCharacteristicValue="1uF/100V"/></Characteristics></BomItem>
+    <BomItem OEMDesignNumberRef="made_up:C_1206" quantity="1" category="ELECTRICAL"><RefDes name="C2" packageRef="made_up:C_1206" populate="true" layerRef="TOP"/>
+      <Characteristics category="ELECTRICAL"><Textual definitionSource="made_up" textualCharacteristicName="Value" textualCharacteristicValue="1uF/100V"/></Characteristics></BomItem>
+    <BomItem OEMDesignNumberRef="made_up:SOIC-8" quantity="1" category="ELECTRICAL"><RefDes name="U1" packageRef="made_up:SOIC-8" populate="true" layerRef="TOP"/>
+      <Characteristics category="ELECTRICAL"><Textual definitionSource="made_up" textualCharacteristicName="Value" textualCharacteristicValue="made-up half-bridge driver"/></Characteristics></BomItem>
+    <BomItem OEMDesignNumberRef="made_up:R_0603" quantity="1" category="ELECTRICAL"><RefDes name="R1" packageRef="made_up:R_0603" populate="true" layerRef="TOP"/>
+      <Characteristics category="ELECTRICAL"><Textual definitionSource="made_up" textualCharacteristicName="Value" textualCharacteristicValue="4R7"/></Characteristics></BomItem>
+    <BomItem OEMDesignNumberRef="made_up:R_0603" quantity="1" category="ELECTRICAL"><RefDes name="R2" packageRef="made_up:R_0603" populate="true" layerRef="TOP"/>
+      <Characteristics category="ELECTRICAL"><Textual definitionSource="made_up" textualCharacteristicName="Value" textualCharacteristicValue="4R7"/></Characteristics></BomItem>
+    <BomItem OEMDesignNumberRef="made_up:R_1206" quantity="1" category="ELECTRICAL"><RefDes name="R10" packageRef="made_up:R_1206" populate="true" layerRef="TOP"/>
+      <Characteristics category="ELECTRICAL"><Textual definitionSource="made_up" textualCharacteristicName="Value" textualCharacteristicValue="2mR"/></Characteristics></BomItem>
+    <BomItem OEMDesignNumberRef="made_up:TO-263-2" quantity="1" category="ELECTRICAL"><RefDes name="Q3" packageRef="made_up:TO-263-2" populate="true" layerRef="TOP"/>
+      <Characteristics category="ELECTRICAL"><Textual definitionSource="made_up" textualCharacteristicName="Value" textualCharacteristicValue="made-up 650 V MOSFET"/></Characteristics></BomItem>
+    <BomItem OEMDesignNumberRef="made_up:TO-263-2" quantity="1" category="ELECTRICAL"><RefDes name="Q4" packageRef="made_up:TO-263-2" populate="true" layerRef="TOP"/>
+      <Characteristics category="ELECTRICAL"><Textual definitionSource="made_up" textualCharacteristicName="Value" textualCharacteristicValue="made-up 650 V MOSFET"/></Characteristics></BomItem>
+    <BomItem OEMDesignNumberRef="made_up:C_1206" quantity="1" category="ELECTRICAL"><RefDes name="C3" packageRef="made_up:C_1206" populate="true" layerRef="TOP"/>
+      <Characteristics category="ELECTRICAL"><Textual definitionSource="made_up" textualCharacteristicName="Value" textualCharacteristicValue="1uF/100V"/></Characteristics></BomItem>
+    <BomItem OEMDesignNumberRef="made_up:C_1206" quantity="1" category="ELECTRICAL"><RefDes name="C4" packageRef="made_up:C_1206" populate="true" layerRef="TOP"/>
+      <Characteristics category="ELECTRICAL"><Textual definitionSource="made_up" textualCharacteristicName="Value" textualCharacteristicValue="1uF/100V"/></Characteristics></BomItem>
+    <BomItem OEMDesignNumberRef="made_up:SOIC-8" quantity="1" category="ELECTRICAL"><RefDes name="U2" packageRef="made_up:SOIC-8" populate="true" layerRef="TOP"/>
+      <Characteristics category="ELECTRICAL"><Textual definitionSource="made_up" textualCharacteristicName="Value" textualCharacteristicValue="made-up half-bridge driver"/></Characteristics></BomItem>
+    <BomItem OEMDesignNumberRef="made_up:R_0603" quantity="1" category="ELECTRICAL"><RefDes name="R3" packageRef="made_up:R_0603" populate="true" layerRef="TOP"/>
+      <Characteristics category="ELECTRICAL"><Textual definitionSource="made_up" textualCharacteristicName="Value" textualCharacteristicValue="4R7"/></Characteristics></BomItem>
+    <BomItem OEMDesignNumberRef="made_up:R_0603" quantity="1" category="ELECTRICAL"><RefDes name="R4" packageRef="made_up:R_0603" populate="true" layerRef="TOP"/>
+      <Characteristics category="ELECTRICAL"><Textual definitionSource="made_up" textualCharacteristicName="Value" textualCharacteristicValue="4R7"/></Characteristics></BomItem>
+    <BomItem OEMDesignNumberRef="made_up:R_1206" quantity="1" category="ELECTRICAL"><RefDes name="R11" packageRef="made_up:R_1206" populate="true" layerRef="TOP"/>
+      <Characteristics category="ELECTRICAL"><Textual definitionSource="made_up" textualCharacteristicName="Value" textualCharacteristicValue="2mR"/></Characteristics></BomItem>
+    <BomItem OEMDesignNumberRef="made_up:TO-263-2" quantity="1" category="ELECTRICAL"><RefDes name="Q5" packageRef="made_up:TO-263-2" populate="true" layerRef="TOP"/>
+      <Characteristics category="ELECTRICAL"><Textual definitionSource="made_up" textualCharacteristicName="Value" textualCharacteristicValue="made-up 650 V MOSFET"/></Characteristics></BomItem>
+    <BomItem OEMDesignNumberRef="made_up:TO-263-2" quantity="1" category="ELECTRICAL"><RefDes name="Q6" packageRef="made_up:TO-263-2" populate="true" layerRef="TOP"/>
+      <Characteristics category="ELECTRICAL"><Textual definitionSource="made_up" textualCharacteristicName="Value" textualCharacteristicValue="made-up 650 V MOSFET"/></Characteristics></BomItem>
+    <BomItem OEMDesignNumberRef="made_up:C_1206" quantity="1" category="ELECTRICAL"><RefDes name="C5" packageRef="made_up:C_1206" populate="true" layerRef="TOP"/>
+      <Characteristics category="ELECTRICAL"><Textual definitionSource="made_up" textualCharacteristicName="Value" textualCharacteristicValue="1uF/100V"/></Characteristics></BomItem>
+    <BomItem OEMDesignNumberRef="made_up:C_1206" quantity="1" category="ELECTRICAL"><RefDes name="C6" packageRef="made_up:C_1206" populate="true" layerRef="TOP"/>
+      <Characteristics category="ELECTRICAL"><Textual definitionSource="made_up" textualCharacteristicName="Value" textualCharacteristicValue="1uF/100V"/></Characteristics></BomItem>
+    <BomItem OEMDesignNumberRef="made_up:SOIC-8" quantity="1" category="ELECTRICAL"><RefDes name="U3" packageRef="made_up:SOIC-8" populate="true" layerRef="TOP"/>
+      <Characteristics category="ELECTRICAL"><Textual definitionSource="made_up" textualCharacteristicName="Value" textualCharacteristicValue="made-up half-bridge driver"/></Characteristics></BomItem>
+    <BomItem OEMDesignNumberRef="made_up:R_0603" quantity="1" category="ELECTRICAL"><RefDes name="R5" packageRef="made_up:R_0603" populate="true" layerRef="TOP"/>
+      <Characteristics category="ELECTRICAL"><Textual definitionSource="made_up" textualCharacteristicName="Value" textualCharacteristicValue="4R7"/></Characteristics></BomItem>
+    <BomItem OEMDesignNumberRef="made_up:R_0603" quantity="1" category="ELECTRICAL"><RefDes name="R6" packageRef="made_up:R_0603" populate="true" layerRef="TOP"/>
+      <Characteristics category="ELECTRICAL"><Textual definitionSource="made_up" textualCharacteristicName="Value" textualCharacteristicValue="4R7"/></Characteristics></BomItem>
+    <BomItem OEMDesignNumberRef="made_up:R_1206" quantity="1" category="ELECTRICAL"><RefDes name="R12" packageRef="made_up:R_1206" populate="true" layerRef="TOP"/>
+      <Characteristics category="ELECTRICAL"><Textual definitionSource="made_up" textualCharacteristicName="Value" textualCharacteristicValue="2mR"/></Characteristics></BomItem>
+    <BomItem OEMDesignNumberRef="made_up:CP_Elec_8x10" quantity="1" category="ELECTRICAL"><RefDes name="C7" packageRef="made_up:CP_Elec_8x10" populate="true" layerRef="TOP"/>
+      <Characteristics category="ELECTRICAL"><Textual definitionSource="made_up" textualCharacteristicName="Value" textualCharacteristicValue="470uF/450V"/></Characteristics></BomItem>
+    <BomItem OEMDesignNumberRef="made_up:LQFP-48" quantity="1" category="ELECTRICAL"><RefDes name="U4" packageRef="made_up:LQFP-48" populate="true" layerRef="TOP"/>
+      <Characteristics category="ELECTRICAL"><Textual definitionSource="made_up" textualCharacteristicName="Value" textualCharacteristicValue="made-up controller"/></Characteristics></BomItem>
+    <BomItem OEMDesignNumberRef="made_up:Crystal_2" quantity="1" category="ELECTRICAL"><RefDes name="Y1" packageRef="made_up:Crystal_2" populate="true" layerRef="TOP"/>
+      <Characteristics category="ELECTRICAL"><Textual definitionSource="made_up" textualCharacteristicName="Value" textualCharacteristicValue="made-up 8 MHz crystal"/></Characteristics></BomItem>
+    <BomItem OEMDesignNumberRef="made_up:Pins_4" quantity="1" category="ELECTRICAL"><RefDes name="J3" packageRef="made_up:Pins_4" populate="true" layerRef="TOP"/>
+      <Characteristics category="ELECTRICAL"><Textual definitionSource="made_up" textualCharacteristicName="Value" textualCharacteristicValue="made-up debug header"/></Characteristics></BomItem>
+    <BomItem OEMDesignNumberRef="made_up:SOIC-8" quantity="1" category="ELECTRICAL"><RefDes name="U5" packageRef="made_up:SOIC-8" populate="true" layerRef="TOP"/>
+      <Characteristics category="ELECTRICAL"><Textual definitionSource="made_up" textualCharacteristicName="Value" textualCharacteristicValue="made-up buck regulator"/></Characteristics></BomItem>
+    <BomItem OEMDesignNumberRef="made_up:L_6x6" quantity="1" category="ELECTRICAL"><RefDes name="L1" packageRef="made_up:L_6x6" populate="true" layerRef="TOP"/>
+      <Characteristics category="ELECTRICAL"><Textual definitionSource="made_up" textualCharacteristicName="Value" textualCharacteristicValue="22uH"/></Characteristics></BomItem>
+    <BomItem OEMDesignNumberRef="made_up:C_1206" quantity="1" category="ELECTRICAL"><RefDes name="C8" packageRef="made_up:C_1206" populate="true" layerRef="TOP"/>
+      <Characteristics category="ELECTRICAL"><Textual definitionSource="made_up" textualCharacteristicName="Value" textualCharacteristicValue="10uF/25V"/></Characteristics></BomItem>
+    <BomItem OEMDesignNumberRef="made_up:SOT-223" quantity="1" category="ELECTRICAL"><RefDes name="U6" packageRef="made_up:SOT-223" populate="true" layerRef="TOP"/>
+      <Characteristics category="ELECTRICAL"><Textual definitionSource="made_up" textualCharacteristicName="Value" textualCharacteristicValue="made-up 3.3 V LDO"/></Characteristics></BomItem>
+    <BomItem OEMDesignNumberRef="made_up:C_0603" quantity="1" category="ELECTRICAL"><RefDes name="C9" packageRef="made_up:C_0603" populate="true" layerRef="TOP"/>
+      <Characteristics category="ELECTRICAL"><Textual definitionSource="made_up" textualCharacteristicName="Value" textualCharacteristicValue="100n"/></Characteristics></BomItem>
+    <BomItem OEMDesignNumberRef="made_up:Pins_3" quantity="1" category="ELECTRICAL"><RefDes name="J2" packageRef="made_up:Pins_3" populate="true" layerRef="TOP"/>
+      <Characteristics category="ELECTRICAL"><Textual definitionSource="made_up" textualCharacteristicName="Value" textualCharacteristicValue="made-up 3-pin motor terminal"/></Characteristics></BomItem>
+    <BomItem OEMDesignNumberRef="made_up:R_0603" quantity="1" category="ELECTRICAL"><RefDes name="R7" packageRef="made_up:R_0603" populate="true" layerRef="TOP"/>
+      <Characteristics category="ELECTRICAL"><Textual definitionSource="made_up" textualCharacteristicName="Value" textualCharacteristicValue="100R"/></Characteristics></BomItem>
+    <BomItem OEMDesignNumberRef="made_up:R_0603" quantity="1" category="ELECTRICAL"><RefDes name="R8" packageRef="made_up:R_0603" populate="true" layerRef="TOP"/>
+      <Characteristics category="ELECTRICAL"><Textual definitionSource="made_up" textualCharacteristicName="Value" textualCharacteristicValue="100R"/></Characteristics></BomItem>
+    <BomItem OEMDesignNumberRef="made_up:R_0603" quantity="1" category="ELECTRICAL"><RefDes name="R9" packageRef="made_up:R_0603" populate="true" layerRef="TOP"/>
+      <Characteristics category="ELECTRICAL"><Textual definitionSource="made_up" textualCharacteristicName="Value" textualCharacteristicValue="100R"/></Characteristics></BomItem>
+    <BomItem OEMDesignNumberRef="made_up:Pins_2" quantity="1" category="ELECTRICAL"><RefDes name="J1" packageRef="made_up:Pins_2" populate="true" layerRef="TOP"/>
+      <Characteristics category="ELECTRICAL"><Textual definitionSource="made_up" textualCharacteristicName="Value" textualCharacteristicValue="made-up mains inlet"/></Characteristics></BomItem>
+    <BomItem OEMDesignNumberRef="made_up:Bridge_4" quantity="1" category="ELECTRICAL"><RefDes name="BR1" packageRef="made_up:Bridge_4" populate="true" layerRef="TOP"/>
+      <Characteristics category="ELECTRICAL"><Textual definitionSource="made_up" textualCharacteristicName="Value" textualCharacteristicValue="made-up bridge rectifier"/></Characteristics></BomItem>
+  </Bom>
+  <Ecad name="made_up">
+    <CadHeader units="MILLIMETER"/>
+    <CadData>
+      <Layer name="TOP" layerFunction="CONDUCTOR" side="TOP" polarity="POSITIVE"/>
+      <Layer name="DIEL1" layerFunction="DIELCORE" side="INTERNAL" polarity="POSITIVE"/>
+      <Layer name="IN1" layerFunction="CONDUCTOR" side="INTERNAL" polarity="POSITIVE"/>
+      <Layer name="DIEL2" layerFunction="DIELCORE" side="INTERNAL" polarity="POSITIVE"/>
+      <Layer name="IN2" layerFunction="CONDUCTOR" side="INTERNAL" polarity="POSITIVE"/>
+      <Layer name="DIEL3" layerFunction="DIELCORE" side="INTERNAL" polarity="POSITIVE"/>
+      <Layer name="BOTTOM" layerFunction="CONDUCTOR" side="BOTTOM" polarity="POSITIVE"/>
+      <Layer name="DRILL_TOP_BOTTOM" layerFunction="DRILL" side="ALL" polarity="POSITIVE"><Span fromLayer="TOP" toLayer="BOTTOM"/></Layer>
+      <Stackup name="made_up" overallThickness="1.65" tolPlus="0" tolMinus="0" whereMeasured="METAL">
+        <StackupGroup name="all" thickness="1.6" tolPlus="0" tolMinus="0">
+          <StackupLayer layerOrGroupRef="TOP" thickness="0.07" tolPlus="0" tolMinus="0" sequence="1"/>
+          <StackupLayer layerOrGroupRef="DIEL1" thickness="0.2" tolPlus="0" tolMinus="0" sequence="2"/>
+          <StackupLayer layerOrGroupRef="IN1" thickness="0.035" tolPlus="0" tolMinus="0" sequence="3"/>
+          <StackupLayer layerOrGroupRef="DIEL2" thickness="1.04" tolPlus="0" tolMinus="0" sequence="4"/>
+          <StackupLayer layerOrGroupRef="IN2" thickness="0.035" tolPlus="0" tolMinus="0" sequence="5"/>
+          <StackupLayer layerOrGroupRef="DIEL3" thickness="0.2" tolPlus="0" tolMinus="0" sequence="6"/>
+          <StackupLayer layerOrGroupRef="BOTTOM" thickness="0.07" tolPlus="0" tolMinus="0" sequence="7"/>
+        </StackupGroup>
+      </Stackup>
+      <Step name="made_up">
+        <Component refDes="Q1" packageRef="made_up:TO-263-2" layerRef="TOP" part="made-up 650 V MOSFET" mountType="SMT"><Xform rotation="0"/><Location x="10" y="12"/></Component>
+        <Component refDes="Q2" packageRef="made_up:TO-263-2" layerRef="TOP" part="made-up 650 V MOSFET" mountType="SMT"><Xform rotation="0"/><Location x="10" y="29"/></Component>
+        <Component refDes="C1" packageRef="made_up:C_1206" layerRef="TOP" part="1uF/100V" mountType="SMT"><Xform rotation="0"/><Location x="17" y="15.6"/></Component>
+        <Component refDes="C2" packageRef="made_up:C_1206" layerRef="TOP" part="1uF/100V" mountType="SMT"><Xform rotation="0"/><Location x="20" y="15.6"/></Component>
+        <Component refDes="U1" packageRef="made_up:SOIC-8" layerRef="TOP" part="made-up half-bridge driver" mountType="SMT"><Xform rotation="0"/><Location x="-4" y="28"/></Component>
+        <Component refDes="R1" packageRef="made_up:R_0603" layerRef="TOP" part="4R7" mountType="SMT"><Xform rotation="0"/><Location x="2" y="21"/></Component>
+        <Component refDes="R2" packageRef="made_up:R_0603" layerRef="TOP" part="4R7" mountType="SMT"><Xform rotation="0"/><Location x="2" y="37.5"/></Component>
+        <Component refDes="R10" packageRef="made_up:R_1206" layerRef="TOP" part="2mR" mountType="SMT"><Xform rotation="0"/><Location x="12.5" y="41.2"/></Component>
+        <Component refDes="Q3" packageRef="made_up:TO-263-2" layerRef="TOP" part="made-up 650 V MOSFET" mountType="SMT"><Xform rotation="0"/><Location x="44" y="12"/></Component>
+        <Component refDes="Q4" packageRef="made_up:TO-263-2" layerRef="TOP" part="made-up 650 V MOSFET" mountType="SMT"><Xform rotation="0"/><Location x="44" y="29"/></Component>
+        <Component refDes="C3" packageRef="made_up:C_1206" layerRef="TOP" part="1uF/100V" mountType="SMT"><Xform rotation="0"/><Location x="51" y="15.6"/></Component>
+        <Component refDes="C4" packageRef="made_up:C_1206" layerRef="TOP" part="1uF/100V" mountType="SMT"><Xform rotation="0"/><Location x="54" y="15.6"/></Component>
+        <Component refDes="U2" packageRef="made_up:SOIC-8" layerRef="TOP" part="made-up half-bridge driver" mountType="SMT"><Xform rotation="0"/><Location x="30" y="28"/></Component>
+        <Component refDes="R3" packageRef="made_up:R_0603" layerRef="TOP" part="4R7" mountType="SMT"><Xform rotation="0"/><Location x="36" y="21"/></Component>
+        <Component refDes="R4" packageRef="made_up:R_0603" layerRef="TOP" part="4R7" mountType="SMT"><Xform rotation="0"/><Location x="36" y="37.5"/></Component>
+        <Component refDes="R11" packageRef="made_up:R_1206" layerRef="TOP" part="2mR" mountType="SMT"><Xform rotation="0"/><Location x="46.5" y="41.2"/></Component>
+        <Component refDes="Q5" packageRef="made_up:TO-263-2" layerRef="TOP" part="made-up 650 V MOSFET" mountType="SMT"><Xform rotation="0"/><Location x="78" y="12"/></Component>
+        <Component refDes="Q6" packageRef="made_up:TO-263-2" layerRef="TOP" part="made-up 650 V MOSFET" mountType="SMT"><Xform rotation="0"/><Location x="78" y="29"/></Component>
+        <Component refDes="C5" packageRef="made_up:C_1206" layerRef="TOP" part="1uF/100V" mountType="SMT"><Xform rotation="0"/><Location x="85" y="15.6"/></Component>
+        <Component refDes="C6" packageRef="made_up:C_1206" layerRef="TOP" part="1uF/100V" mountType="SMT"><Xform rotation="0"/><Location x="88" y="15.6"/></Component>
+        <Component refDes="U3" packageRef="made_up:SOIC-8" layerRef="TOP" part="made-up half-bridge driver" mountType="SMT"><Xform rotation="0"/><Location x="64" y="28"/></Component>
+        <Component refDes="R5" packageRef="made_up:R_0603" layerRef="TOP" part="4R7" mountType="SMT"><Xform rotation="0"/><Location x="70" y="21"/></Component>
+        <Component refDes="R6" packageRef="made_up:R_0603" layerRef="TOP" part="4R7" mountType="SMT"><Xform rotation="0"/><Location x="70" y="37.5"/></Component>
+        <Component refDes="R12" packageRef="made_up:R_1206" layerRef="TOP" part="2mR" mountType="SMT"><Xform rotation="0"/><Location x="80.5" y="41.2"/></Component>
+        <Component refDes="C7" packageRef="made_up:CP_Elec_8x10" layerRef="TOP" part="470uF/450V" mountType="SMT"><Xform rotation="0"/><Location x="-10" y="15.5"/></Component>
+        <Component refDes="U4" packageRef="made_up:LQFP-48" layerRef="TOP" part="made-up controller" mountType="SMT"><Xform rotation="0"/><Location x="40" y="66"/></Component>
+        <Component refDes="Y1" packageRef="made_up:Crystal_2" layerRef="TOP" part="made-up 8 MHz crystal" mountType="SMT"><Xform rotation="0"/><Location x="50" y="66"/></Component>
+        <Component refDes="J3" packageRef="made_up:Pins_4" layerRef="TOP" part="made-up debug header" mountType="SMT"><Xform rotation="0"/><Location x="62" y="66"/></Component>
+        <Component refDes="U5" packageRef="made_up:SOIC-8" layerRef="TOP" part="made-up buck regulator" mountType="SMT"><Xform rotation="0"/><Location x="6" y="62"/></Component>
+        <Component refDes="L1" packageRef="made_up:L_6x6" layerRef="TOP" part="22uH" mountType="SMT"><Xform rotation="0"/><Location x="6" y="72"/></Component>
+        <Component refDes="C8" packageRef="made_up:C_1206" layerRef="TOP" part="10uF/25V" mountType="SMT"><Xform rotation="0"/><Location x="16" y="72"/></Component>
+        <Component refDes="U6" packageRef="made_up:SOT-223" layerRef="TOP" part="made-up 3.3 V LDO" mountType="SMT"><Xform rotation="0"/><Location x="22" y="62"/></Component>
+        <Component refDes="C9" packageRef="made_up:C_0603" layerRef="TOP" part="100n" mountType="SMT"><Xform rotation="0"/><Location x="30" y="66"/></Component>
+        <Component refDes="J2" packageRef="made_up:Pins_3" layerRef="TOP" part="made-up 3-pin motor terminal" mountType="SMT"><Xform rotation="0"/><Location x="98" y="25"/></Component>
+        <Component refDes="R7" packageRef="made_up:R_0603" layerRef="TOP" part="100R" mountType="SMT"><Xform rotation="0"/><Location x="16" y="52"/></Component>
+        <Component refDes="R8" packageRef="made_up:R_0603" layerRef="TOP" part="100R" mountType="SMT"><Xform rotation="0"/><Location x="50" y="52"/></Component>
+        <Component refDes="R9" packageRef="made_up:R_0603" layerRef="TOP" part="100R" mountType="SMT"><Xform rotation="0"/><Location x="84" y="52"/></Component>
+        <Component refDes="J1" packageRef="made_up:Pins_2" layerRef="TOP" part="made-up mains inlet" mountType="SMT"><Xform rotation="0"/><Location x="-30" y="25"/></Component>
+        <Component refDes="BR1" packageRef="made_up:Bridge_4" layerRef="TOP" part="made-up bridge rectifier" mountType="SMT"><Xform rotation="0"/><Location x="-21" y="25"/></Component>
+        <LogicalNet name="3V3"><PinRef componentRef="U4" pin="1"/><PinRef componentRef="U4" pin="16"/><PinRef componentRef="J3" pin="1"/><PinRef componentRef="U6" pin="2"/><PinRef componentRef="U6" pin="4"/><PinRef componentRef="C9" pin="1"/></LogicalNet>
+        <LogicalNet name="AC_L"><PinRef componentRef="J1" pin="1"/><PinRef componentRef="BR1" pin="1"/></LogicalNet>
+        <LogicalNet name="AC_N"><PinRef componentRef="J1" pin="2"/><PinRef componentRef="BR1" pin="2"/></LogicalNet>
+        <LogicalNet name="EN"><PinRef componentRef="U5" pin="7"/></LogicalNet>
+        <LogicalNet name="FB"><PinRef componentRef="U5" pin="4"/></LogicalNet>
+        <LogicalNet name="GH_U"><PinRef componentRef="Q1" pin="1"/><PinRef componentRef="R1" pin="2"/></LogicalNet>
+        <LogicalNet name="GH_V"><PinRef componentRef="Q3" pin="1"/><PinRef componentRef="R3" pin="2"/></LogicalNet>
+        <LogicalNet name="GH_W"><PinRef componentRef="Q5" pin="1"/><PinRef componentRef="R5" pin="2"/></LogicalNet>
+        <LogicalNet name="GL_U"><PinRef componentRef="Q2" pin="1"/><PinRef componentRef="R2" pin="2"/></LogicalNet>
+        <LogicalNet name="GL_V"><PinRef componentRef="Q4" pin="1"/><PinRef componentRef="R4" pin="2"/></LogicalNet>
+        <LogicalNet name="GL_W"><PinRef componentRef="Q6" pin="1"/><PinRef componentRef="R6" pin="2"/></LogicalNet>
+        <LogicalNet name="GND"><PinRef componentRef="C1" pin="2"/><PinRef componentRef="C2" pin="2"/><PinRef componentRef="U1" pin="4"/><PinRef componentRef="R10" pin="2"/><PinRef componentRef="C3" pin="2"/><PinRef componentRef="C4" pin="2"/><PinRef componentRef="U2" pin="4"/><PinRef componentRef="R11" pin="2"/><PinRef componentRef="C5" pin="2"/><PinRef componentRef="C6" pin="2"/><PinRef componentRef="U3" pin="4"/><PinRef componentRef="R12" pin="2"/><PinRef componentRef="C7" pin="2"/><PinRef componentRef="U4" pin="2"/><PinRef componentRef="U4" pin="17"/><PinRef componentRef="J3" pin="4"/><PinRef componentRef="U5" pin="3"/><PinRef componentRef="U5" pin="6"/><PinRef componentRef="C8" pin="2"/><PinRef componentRef="U6" pin="1"/><PinRef componentRef="C9" pin="2"/><PinRef componentRef="BR1" pin="4"/></LogicalNet>
+        <LogicalNet name="HIN_U"><PinRef componentRef="U1" pin="2"/><PinRef componentRef="U4" pin="7"/></LogicalNet>
+        <LogicalNet name="HIN_V"><PinRef componentRef="U2" pin="2"/><PinRef componentRef="U4" pin="9"/></LogicalNet>
+        <LogicalNet name="HIN_W"><PinRef componentRef="U3" pin="2"/><PinRef componentRef="U4" pin="11"/></LogicalNet>
+        <LogicalNet name="HO_U"><PinRef componentRef="U1" pin="7"/><PinRef componentRef="R1" pin="1"/></LogicalNet>
+        <LogicalNet name="HO_V"><PinRef componentRef="U2" pin="7"/><PinRef componentRef="R3" pin="1"/></LogicalNet>
+        <LogicalNet name="HO_W"><PinRef componentRef="U3" pin="7"/><PinRef componentRef="R5" pin="1"/></LogicalNet>
+        <LogicalNet name="ISEN_U"><PinRef componentRef="U4" pin="13"/><PinRef componentRef="R7" pin="2"/></LogicalNet>
+        <LogicalNet name="ISEN_V"><PinRef componentRef="U4" pin="14"/><PinRef componentRef="R8" pin="2"/></LogicalNet>
+        <LogicalNet name="ISEN_W"><PinRef componentRef="U4" pin="15"/><PinRef componentRef="R9" pin="2"/></LogicalNet>
+        <LogicalNet name="LIN_U"><PinRef componentRef="U1" pin="3"/><PinRef componentRef="U4" pin="8"/></LogicalNet>
+        <LogicalNet name="LIN_V"><PinRef componentRef="U2" pin="3"/><PinRef componentRef="U4" pin="10"/></LogicalNet>
+        <LogicalNet name="LIN_W"><PinRef componentRef="U3" pin="3"/><PinRef componentRef="U4" pin="12"/></LogicalNet>
+        <LogicalNet name="LO_U"><PinRef componentRef="U1" pin="5"/><PinRef componentRef="R2" pin="1"/></LogicalNet>
+        <LogicalNet name="LO_V"><PinRef componentRef="U2" pin="5"/><PinRef componentRef="R4" pin="1"/></LogicalNet>
+        <LogicalNet name="LO_W"><PinRef componentRef="U3" pin="5"/><PinRef componentRef="R6" pin="1"/></LogicalNet>
+        <LogicalNet name="MCU_P18"><PinRef componentRef="U4" pin="18"/></LogicalNet>
+        <LogicalNet name="MCU_P19"><PinRef componentRef="U4" pin="19"/></LogicalNet>
+        <LogicalNet name="MCU_P20"><PinRef componentRef="U4" pin="20"/></LogicalNet>
+        <LogicalNet name="MCU_P21"><PinRef componentRef="U4" pin="21"/></LogicalNet>
+        <LogicalNet name="MCU_P22"><PinRef componentRef="U4" pin="22"/></LogicalNet>
+        <LogicalNet name="MCU_P23"><PinRef componentRef="U4" pin="23"/></LogicalNet>
+        <LogicalNet name="MCU_P24"><PinRef componentRef="U4" pin="24"/></LogicalNet>
+        <LogicalNet name="MCU_P25"><PinRef componentRef="U4" pin="25"/></LogicalNet>
+        <LogicalNet name="MCU_P26"><PinRef componentRef="U4" pin="26"/></LogicalNet>
+        <LogicalNet name="MCU_P27"><PinRef componentRef="U4" pin="27"/></LogicalNet>
+        <LogicalNet name="MCU_P28"><PinRef componentRef="U4" pin="28"/></LogicalNet>
+        <LogicalNet name="MCU_P29"><PinRef componentRef="U4" pin="29"/></LogicalNet>
+        <LogicalNet name="MCU_P30"><PinRef componentRef="U4" pin="30"/></LogicalNet>
+        <LogicalNet name="MCU_P31"><PinRef componentRef="U4" pin="31"/></LogicalNet>
+        <LogicalNet name="MCU_P32"><PinRef componentRef="U4" pin="32"/></LogicalNet>
+        <LogicalNet name="MCU_P33"><PinRef componentRef="U4" pin="33"/></LogicalNet>
+        <LogicalNet name="MCU_P34"><PinRef componentRef="U4" pin="34"/></LogicalNet>
+        <LogicalNet name="MCU_P35"><PinRef componentRef="U4" pin="35"/></LogicalNet>
+        <LogicalNet name="MCU_P36"><PinRef componentRef="U4" pin="36"/></LogicalNet>
+        <LogicalNet name="MCU_P37"><PinRef componentRef="U4" pin="37"/></LogicalNet>
+        <LogicalNet name="MCU_P38"><PinRef componentRef="U4" pin="38"/></LogicalNet>
+        <LogicalNet name="MCU_P39"><PinRef componentRef="U4" pin="39"/></LogicalNet>
+        <LogicalNet name="MCU_P40"><PinRef componentRef="U4" pin="40"/></LogicalNet>
+        <LogicalNet name="MCU_P41"><PinRef componentRef="U4" pin="41"/></LogicalNet>
+        <LogicalNet name="MCU_P42"><PinRef componentRef="U4" pin="42"/></LogicalNet>
+        <LogicalNet name="MCU_P43"><PinRef componentRef="U4" pin="43"/></LogicalNet>
+        <LogicalNet name="MCU_P44"><PinRef componentRef="U4" pin="44"/></LogicalNet>
+        <LogicalNet name="MCU_P45"><PinRef componentRef="U4" pin="45"/></LogicalNet>
+        <LogicalNet name="MCU_P46"><PinRef componentRef="U4" pin="46"/></LogicalNet>
+        <LogicalNet name="MCU_P47"><PinRef componentRef="U4" pin="47"/></LogicalNet>
+        <LogicalNet name="MCU_P48"><PinRef componentRef="U4" pin="48"/></LogicalNet>
+        <LogicalNet name="SH_U"><PinRef componentRef="Q2" pin="3"/><PinRef componentRef="R10" pin="1"/><PinRef componentRef="R7" pin="1"/></LogicalNet>
+        <LogicalNet name="SH_V"><PinRef componentRef="Q4" pin="3"/><PinRef componentRef="R11" pin="1"/><PinRef componentRef="R8" pin="1"/></LogicalNet>
+        <LogicalNet name="SH_W"><PinRef componentRef="Q6" pin="3"/><PinRef componentRef="R12" pin="1"/><PinRef componentRef="R9" pin="1"/></LogicalNet>
+        <LogicalNet name="SWA"><PinRef componentRef="U5" pin="2"/><PinRef componentRef="L1" pin="1"/></LogicalNet>
+        <LogicalNet name="SWCLK"><PinRef componentRef="U4" pin="6"/><PinRef componentRef="J3" pin="3"/></LogicalNet>
+        <LogicalNet name="SWDIO"><PinRef componentRef="U4" pin="5"/><PinRef componentRef="J3" pin="2"/></LogicalNet>
+        <LogicalNet name="SW_U"><PinRef componentRef="Q1" pin="3"/><PinRef componentRef="Q2" pin="2"/><PinRef componentRef="U1" pin="6"/><PinRef componentRef="J2" pin="1"/></LogicalNet>
+        <LogicalNet name="SW_V"><PinRef componentRef="Q3" pin="3"/><PinRef componentRef="Q4" pin="2"/><PinRef componentRef="U2" pin="6"/><PinRef componentRef="J2" pin="2"/></LogicalNet>
+        <LogicalNet name="SW_W"><PinRef componentRef="Q5" pin="3"/><PinRef componentRef="Q6" pin="2"/><PinRef componentRef="U3" pin="6"/><PinRef componentRef="J2" pin="3"/></LogicalNet>
+        <LogicalNet name="VBUS"><PinRef componentRef="Q1" pin="2"/><PinRef componentRef="C1" pin="1"/><PinRef componentRef="C2" pin="1"/><PinRef componentRef="Q3" pin="2"/><PinRef componentRef="C3" pin="1"/><PinRef componentRef="C4" pin="1"/><PinRef componentRef="Q5" pin="2"/><PinRef componentRef="C5" pin="1"/><PinRef componentRef="C6" pin="1"/><PinRef componentRef="C7" pin="1"/><PinRef componentRef="U5" pin="1"/><PinRef componentRef="U5" pin="8"/><PinRef componentRef="BR1" pin="3"/></LogicalNet>
+        <LogicalNet name="VB_U"><PinRef componentRef="U1" pin="8"/></LogicalNet>
+        <LogicalNet name="VB_V"><PinRef componentRef="U2" pin="8"/></LogicalNet>
+        <LogicalNet name="VB_W"><PinRef componentRef="U3" pin="8"/></LogicalNet>
+        <LogicalNet name="VCC"><PinRef componentRef="U1" pin="1"/><PinRef componentRef="U2" pin="1"/><PinRef componentRef="U3" pin="1"/><PinRef componentRef="U5" pin="5"/><PinRef componentRef="L1" pin="2"/><PinRef componentRef="C8" pin="1"/><PinRef componentRef="U6" pin="3"/></LogicalNet>
+        <LogicalNet name="XTAL1"><PinRef componentRef="U4" pin="3"/><PinRef componentRef="Y1" pin="1"/></LogicalNet>
+        <LogicalNet name="XTAL2"><PinRef componentRef="U4" pin="4"/><PinRef componentRef="Y1" pin="2"/></LogicalNet>
+        <LayerFeature layerRef="TOP">
+          <Set net="VBUS"><Pad><Location x="10" y="12"/><StandardPrimitiveRef id="PAD_1"/><PinRef componentRef="Q1" pin="2"/></Pad></Set>
+          <Set net="GH_U"><Pad><Location x="7.5" y="22"/><StandardPrimitiveRef id="PAD_2"/><PinRef componentRef="Q1" pin="1"/></Pad></Set>
+          <Set net="SW_U"><Pad><Location x="12.5" y="22"/><StandardPrimitiveRef id="PAD_2"/><PinRef componentRef="Q1" pin="3"/></Pad></Set>
+          <Set net="SW_U"><Pad><Location x="10" y="29"/><StandardPrimitiveRef id="PAD_1"/><PinRef componentRef="Q2" pin="2"/></Pad></Set>
+          <Set net="GL_U"><Pad><Location x="7.5" y="39"/><StandardPrimitiveRef id="PAD_2"/><PinRef componentRef="Q2" pin="1"/></Pad></Set>
+          <Set net="SH_U"><Pad><Location x="12.5" y="39"/><StandardPrimitiveRef id="PAD_2"/><PinRef componentRef="Q2" pin="3"/></Pad></Set>
+          <Set net="VBUS"><Pad><Location x="17" y="14"/><StandardPrimitiveRef id="PAD_3"/><PinRef componentRef="C1" pin="1"/></Pad></Set>
+          <Set net="GND"><Pad><Location x="17" y="17.2"/><StandardPrimitiveRef id="PAD_3"/><PinRef componentRef="C1" pin="2"/></Pad></Set>
+          <Set net="VBUS"><Pad><Location x="20" y="14"/><StandardPrimitiveRef id="PAD_3"/><PinRef componentRef="C2" pin="1"/></Pad></Set>
+          <Set net="GND"><Pad><Location x="20" y="17.2"/><StandardPrimitiveRef id="PAD_3"/><PinRef componentRef="C2" pin="2"/></Pad></Set>
+          <Set net="VCC"><Pad><Location x="-6.7" y="26.095"/><StandardPrimitiveRef id="PAD_4"/><PinRef componentRef="U1" pin="1"/></Pad></Set>
+          <Set net="HIN_U"><Pad><Location x="-6.7" y="27.365"/><StandardPrimitiveRef id="PAD_4"/><PinRef componentRef="U1" pin="2"/></Pad></Set>
+          <Set net="LIN_U"><Pad><Location x="-6.7" y="28.635"/><StandardPrimitiveRef id="PAD_4"/><PinRef componentRef="U1" pin="3"/></Pad></Set>
+          <Set net="GND"><Pad><Location x="-6.7" y="29.905"/><StandardPrimitiveRef id="PAD_4"/><PinRef componentRef="U1" pin="4"/></Pad></Set>
+          <Set net="VB_U"><Pad><Location x="-1.3" y="26.095"/><StandardPrimitiveRef id="PAD_4"/><PinRef componentRef="U1" pin="8"/></Pad></Set>
+          <Set net="HO_U"><Pad><Location x="-1.3" y="27.365"/><StandardPrimitiveRef id="PAD_4"/><PinRef componentRef="U1" pin="7"/></Pad></Set>
+          <Set net="SW_U"><Pad><Location x="-1.3" y="28.635"/><StandardPrimitiveRef id="PAD_4"/><PinRef componentRef="U1" pin="6"/></Pad></Set>
+          <Set net="LO_U"><Pad><Location x="-1.3" y="29.905"/><StandardPrimitiveRef id="PAD_4"/><PinRef componentRef="U1" pin="5"/></Pad></Set>
+          <Set net="HO_U"><Pad><Location x="1.2" y="21"/><StandardPrimitiveRef id="PAD_5"/><PinRef componentRef="R1" pin="1"/></Pad></Set>
+          <Set net="GH_U"><Pad><Location x="2.8" y="21"/><StandardPrimitiveRef id="PAD_5"/><PinRef componentRef="R1" pin="2"/></Pad></Set>
+          <Set net="LO_U"><Pad><Location x="1.2" y="37.5"/><StandardPrimitiveRef id="PAD_5"/><PinRef componentRef="R2" pin="1"/></Pad></Set>
+          <Set net="GL_U"><Pad><Location x="2.8" y="37.5"/><StandardPrimitiveRef id="PAD_5"/><PinRef componentRef="R2" pin="2"/></Pad></Set>
+          <Set net="SH_U"><Pad><Location x="12.5" y="39.6"/><StandardPrimitiveRef id="PAD_3"/><PinRef componentRef="R10" pin="1"/></Pad></Set>
+          <Set net="GND"><Pad><Location x="12.5" y="42.8"/><StandardPrimitiveRef id="PAD_3"/><PinRef componentRef="R10" pin="2"/></Pad></Set>
+          <Set net="VBUS"><Pad><Location x="44" y="12"/><StandardPrimitiveRef id="PAD_1"/><PinRef componentRef="Q3" pin="2"/></Pad></Set>
+          <Set net="GH_V"><Pad><Location x="41.5" y="22"/><StandardPrimitiveRef id="PAD_2"/><PinRef componentRef="Q3" pin="1"/></Pad></Set>
+          <Set net="SW_V"><Pad><Location x="46.5" y="22"/><StandardPrimitiveRef id="PAD_2"/><PinRef componentRef="Q3" pin="3"/></Pad></Set>
+          <Set net="SW_V"><Pad><Location x="44" y="29"/><StandardPrimitiveRef id="PAD_1"/><PinRef componentRef="Q4" pin="2"/></Pad></Set>
+          <Set net="GL_V"><Pad><Location x="41.5" y="39"/><StandardPrimitiveRef id="PAD_2"/><PinRef componentRef="Q4" pin="1"/></Pad></Set>
+          <Set net="SH_V"><Pad><Location x="46.5" y="39"/><StandardPrimitiveRef id="PAD_2"/><PinRef componentRef="Q4" pin="3"/></Pad></Set>
+          <Set net="VBUS"><Pad><Location x="51" y="14"/><StandardPrimitiveRef id="PAD_3"/><PinRef componentRef="C3" pin="1"/></Pad></Set>
+          <Set net="GND"><Pad><Location x="51" y="17.2"/><StandardPrimitiveRef id="PAD_3"/><PinRef componentRef="C3" pin="2"/></Pad></Set>
+          <Set net="VBUS"><Pad><Location x="54" y="14"/><StandardPrimitiveRef id="PAD_3"/><PinRef componentRef="C4" pin="1"/></Pad></Set>
+          <Set net="GND"><Pad><Location x="54" y="17.2"/><StandardPrimitiveRef id="PAD_3"/><PinRef componentRef="C4" pin="2"/></Pad></Set>
+          <Set net="VCC"><Pad><Location x="27.3" y="26.095"/><StandardPrimitiveRef id="PAD_4"/><PinRef componentRef="U2" pin="1"/></Pad></Set>
+          <Set net="HIN_V"><Pad><Location x="27.3" y="27.365"/><StandardPrimitiveRef id="PAD_4"/><PinRef componentRef="U2" pin="2"/></Pad></Set>
+          <Set net="LIN_V"><Pad><Location x="27.3" y="28.635"/><StandardPrimitiveRef id="PAD_4"/><PinRef componentRef="U2" pin="3"/></Pad></Set>
+          <Set net="GND"><Pad><Location x="27.3" y="29.905"/><StandardPrimitiveRef id="PAD_4"/><PinRef componentRef="U2" pin="4"/></Pad></Set>
+          <Set net="VB_V"><Pad><Location x="32.7" y="26.095"/><StandardPrimitiveRef id="PAD_4"/><PinRef componentRef="U2" pin="8"/></Pad></Set>
+          <Set net="HO_V"><Pad><Location x="32.7" y="27.365"/><StandardPrimitiveRef id="PAD_4"/><PinRef componentRef="U2" pin="7"/></Pad></Set>
+          <Set net="SW_V"><Pad><Location x="32.7" y="28.635"/><StandardPrimitiveRef id="PAD_4"/><PinRef componentRef="U2" pin="6"/></Pad></Set>
+          <Set net="LO_V"><Pad><Location x="32.7" y="29.905"/><StandardPrimitiveRef id="PAD_4"/><PinRef componentRef="U2" pin="5"/></Pad></Set>
+          <Set net="HO_V"><Pad><Location x="35.2" y="21"/><StandardPrimitiveRef id="PAD_5"/><PinRef componentRef="R3" pin="1"/></Pad></Set>
+          <Set net="GH_V"><Pad><Location x="36.8" y="21"/><StandardPrimitiveRef id="PAD_5"/><PinRef componentRef="R3" pin="2"/></Pad></Set>
+          <Set net="LO_V"><Pad><Location x="35.2" y="37.5"/><StandardPrimitiveRef id="PAD_5"/><PinRef componentRef="R4" pin="1"/></Pad></Set>
+          <Set net="GL_V"><Pad><Location x="36.8" y="37.5"/><StandardPrimitiveRef id="PAD_5"/><PinRef componentRef="R4" pin="2"/></Pad></Set>
+          <Set net="SH_V"><Pad><Location x="46.5" y="39.6"/><StandardPrimitiveRef id="PAD_3"/><PinRef componentRef="R11" pin="1"/></Pad></Set>
+          <Set net="GND"><Pad><Location x="46.5" y="42.8"/><StandardPrimitiveRef id="PAD_3"/><PinRef componentRef="R11" pin="2"/></Pad></Set>
+          <Set net="VBUS"><Pad><Location x="78" y="12"/><StandardPrimitiveRef id="PAD_1"/><PinRef componentRef="Q5" pin="2"/></Pad></Set>
+          <Set net="GH_W"><Pad><Location x="75.5" y="22"/><StandardPrimitiveRef id="PAD_2"/><PinRef componentRef="Q5" pin="1"/></Pad></Set>
+          <Set net="SW_W"><Pad><Location x="80.5" y="22"/><StandardPrimitiveRef id="PAD_2"/><PinRef componentRef="Q5" pin="3"/></Pad></Set>
+          <Set net="SW_W"><Pad><Location x="78" y="29"/><StandardPrimitiveRef id="PAD_1"/><PinRef componentRef="Q6" pin="2"/></Pad></Set>
+          <Set net="GL_W"><Pad><Location x="75.5" y="39"/><StandardPrimitiveRef id="PAD_2"/><PinRef componentRef="Q6" pin="1"/></Pad></Set>
+          <Set net="SH_W"><Pad><Location x="80.5" y="39"/><StandardPrimitiveRef id="PAD_2"/><PinRef componentRef="Q6" pin="3"/></Pad></Set>
+          <Set net="VBUS"><Pad><Location x="85" y="14"/><StandardPrimitiveRef id="PAD_3"/><PinRef componentRef="C5" pin="1"/></Pad></Set>
+          <Set net="GND"><Pad><Location x="85" y="17.2"/><StandardPrimitiveRef id="PAD_3"/><PinRef componentRef="C5" pin="2"/></Pad></Set>
+          <Set net="VBUS"><Pad><Location x="88" y="14"/><StandardPrimitiveRef id="PAD_3"/><PinRef componentRef="C6" pin="1"/></Pad></Set>
+          <Set net="GND"><Pad><Location x="88" y="17.2"/><StandardPrimitiveRef id="PAD_3"/><PinRef componentRef="C6" pin="2"/></Pad></Set>
+          <Set net="VCC"><Pad><Location x="61.3" y="26.095"/><StandardPrimitiveRef id="PAD_4"/><PinRef componentRef="U3" pin="1"/></Pad></Set>
+          <Set net="HIN_W"><Pad><Location x="61.3" y="27.365"/><StandardPrimitiveRef id="PAD_4"/><PinRef componentRef="U3" pin="2"/></Pad></Set>
+          <Set net="LIN_W"><Pad><Location x="61.3" y="28.635"/><StandardPrimitiveRef id="PAD_4"/><PinRef componentRef="U3" pin="3"/></Pad></Set>
+          <Set net="GND"><Pad><Location x="61.3" y="29.905"/><StandardPrimitiveRef id="PAD_4"/><PinRef componentRef="U3" pin="4"/></Pad></Set>
+          <Set net="VB_W"><Pad><Location x="66.7" y="26.095"/><StandardPrimitiveRef id="PAD_4"/><PinRef componentRef="U3" pin="8"/></Pad></Set>
+          <Set net="HO_W"><Pad><Location x="66.7" y="27.365"/><StandardPrimitiveRef id="PAD_4"/><PinRef componentRef="U3" pin="7"/></Pad></Set>
+          <Set net="SW_W"><Pad><Location x="66.7" y="28.635"/><StandardPrimitiveRef id="PAD_4"/><PinRef componentRef="U3" pin="6"/></Pad></Set>
+          <Set net="LO_W"><Pad><Location x="66.7" y="29.905"/><StandardPrimitiveRef id="PAD_4"/><PinRef componentRef="U3" pin="5"/></Pad></Set>
+          <Set net="HO_W"><Pad><Location x="69.2" y="21"/><StandardPrimitiveRef id="PAD_5"/><PinRef componentRef="R5" pin="1"/></Pad></Set>
+          <Set net="GH_W"><Pad><Location x="70.8" y="21"/><StandardPrimitiveRef id="PAD_5"/><PinRef componentRef="R5" pin="2"/></Pad></Set>
+          <Set net="LO_W"><Pad><Location x="69.2" y="37.5"/><StandardPrimitiveRef id="PAD_5"/><PinRef componentRef="R6" pin="1"/></Pad></Set>
+          <Set net="GL_W"><Pad><Location x="70.8" y="37.5"/><StandardPrimitiveRef id="PAD_5"/><PinRef componentRef="R6" pin="2"/></Pad></Set>
+          <Set net="SH_W"><Pad><Location x="80.5" y="39.6"/><StandardPrimitiveRef id="PAD_3"/><PinRef componentRef="R12" pin="1"/></Pad></Set>
+          <Set net="GND"><Pad><Location x="80.5" y="42.8"/><StandardPrimitiveRef id="PAD_3"/><PinRef componentRef="R12" pin="2"/></Pad></Set>
+          <Set net="VBUS"><Pad><Location x="-10" y="12"/><StandardPrimitiveRef id="PAD_6"/><PinRef componentRef="C7" pin="1"/></Pad></Set>
+          <Set net="GND"><Pad><Location x="-10" y="19"/><StandardPrimitiveRef id="PAD_6"/><PinRef componentRef="C7" pin="2"/></Pad></Set>
+          <Set net="3V3"><Pad><Location x="35.7" y="63.25"/><StandardPrimitiveRef id="PAD_7"/><PinRef componentRef="U4" pin="1"/></Pad></Set>
+          <Set net="GND"><Pad><Location x="35.7" y="63.75"/><StandardPrimitiveRef id="PAD_7"/><PinRef componentRef="U4" pin="2"/></Pad></Set>
+          <Set net="XTAL1"><Pad><Location x="35.7" y="64.25"/><StandardPrimitiveRef id="PAD_7"/><PinRef componentRef="U4" pin="3"/></Pad></Set>
+          <Set net="XTAL2"><Pad><Location x="35.7" y="64.75"/><StandardPrimitiveRef id="PAD_7"/><PinRef componentRef="U4" pin="4"/></Pad></Set>
+          <Set net="SWDIO"><Pad><Location x="35.7" y="65.25"/><StandardPrimitiveRef id="PAD_7"/><PinRef componentRef="U4" pin="5"/></Pad></Set>
+          <Set net="SWCLK"><Pad><Location x="35.7" y="65.75"/><StandardPrimitiveRef id="PAD_7"/><PinRef componentRef="U4" pin="6"/></Pad></Set>
+          <Set net="HIN_U"><Pad><Location x="35.7" y="66.25"/><StandardPrimitiveRef id="PAD_7"/><PinRef componentRef="U4" pin="7"/></Pad></Set>
+          <Set net="LIN_U"><Pad><Location x="35.7" y="66.75"/><StandardPrimitiveRef id="PAD_7"/><PinRef componentRef="U4" pin="8"/></Pad></Set>
+          <Set net="HIN_V"><Pad><Location x="35.7" y="67.25"/><StandardPrimitiveRef id="PAD_7"/><PinRef componentRef="U4" pin="9"/></Pad></Set>
+          <Set net="LIN_V"><Pad><Location x="35.7" y="67.75"/><StandardPrimitiveRef id="PAD_7"/><PinRef componentRef="U4" pin="10"/></Pad></Set>
+          <Set net="HIN_W"><Pad><Location x="35.7" y="68.25"/><StandardPrimitiveRef id="PAD_7"/><PinRef componentRef="U4" pin="11"/></Pad></Set>
+          <Set net="LIN_W"><Pad><Location x="35.7" y="68.75"/><StandardPrimitiveRef id="PAD_7"/><PinRef componentRef="U4" pin="12"/></Pad></Set>
+          <Set net="ISEN_U"><Pad><Location x="37.25" y="70.3"/><StandardPrimitiveRef id="PAD_8"/><PinRef componentRef="U4" pin="13"/></Pad></Set>
+          <Set net="ISEN_V"><Pad><Location x="37.75" y="70.3"/><StandardPrimitiveRef id="PAD_8"/><PinRef componentRef="U4" pin="14"/></Pad></Set>
+          <Set net="ISEN_W"><Pad><Location x="38.25" y="70.3"/><StandardPrimitiveRef id="PAD_8"/><PinRef componentRef="U4" pin="15"/></Pad></Set>
+          <Set net="3V3"><Pad><Location x="38.75" y="70.3"/><StandardPrimitiveRef id="PAD_8"/><PinRef componentRef="U4" pin="16"/></Pad></Set>
+          <Set net="GND"><Pad><Location x="39.25" y="70.3"/><StandardPrimitiveRef id="PAD_8"/><PinRef componentRef="U4" pin="17"/></Pad></Set>
+          <Set net="MCU_P18"><Pad><Location x="39.75" y="70.3"/><StandardPrimitiveRef id="PAD_8"/><PinRef componentRef="U4" pin="18"/></Pad></Set>
+          <Set net="MCU_P19"><Pad><Location x="40.25" y="70.3"/><StandardPrimitiveRef id="PAD_8"/><PinRef componentRef="U4" pin="19"/></Pad></Set>
+          <Set net="MCU_P20"><Pad><Location x="40.75" y="70.3"/><StandardPrimitiveRef id="PAD_8"/><PinRef componentRef="U4" pin="20"/></Pad></Set>
+          <Set net="MCU_P21"><Pad><Location x="41.25" y="70.3"/><StandardPrimitiveRef id="PAD_8"/><PinRef componentRef="U4" pin="21"/></Pad></Set>
+          <Set net="MCU_P22"><Pad><Location x="41.75" y="70.3"/><StandardPrimitiveRef id="PAD_8"/><PinRef componentRef="U4" pin="22"/></Pad></Set>
+          <Set net="MCU_P23"><Pad><Location x="42.25" y="70.3"/><StandardPrimitiveRef id="PAD_8"/><PinRef componentRef="U4" pin="23"/></Pad></Set>
+          <Set net="MCU_P24"><Pad><Location x="42.75" y="70.3"/><StandardPrimitiveRef id="PAD_8"/><PinRef componentRef="U4" pin="24"/></Pad></Set>
+          <Set net="MCU_P25"><Pad><Location x="44.3" y="68.75"/><StandardPrimitiveRef id="PAD_7"/><PinRef componentRef="U4" pin="25"/></Pad></Set>
+          <Set net="MCU_P26"><Pad><Location x="44.3" y="68.25"/><StandardPrimitiveRef id="PAD_7"/><PinRef componentRef="U4" pin="26"/></Pad></Set>
+          <Set net="MCU_P27"><Pad><Location x="44.3" y="67.75"/><StandardPrimitiveRef id="PAD_7"/><PinRef componentRef="U4" pin="27"/></Pad></Set>
+          <Set net="MCU_P28"><Pad><Location x="44.3" y="67.25"/><StandardPrimitiveRef id="PAD_7"/><PinRef componentRef="U4" pin="28"/></Pad></Set>
+          <Set net="MCU_P29"><Pad><Location x="44.3" y="66.75"/><StandardPrimitiveRef id="PAD_7"/><PinRef componentRef="U4" pin="29"/></Pad></Set>
+          <Set net="MCU_P30"><Pad><Location x="44.3" y="66.25"/><StandardPrimitiveRef id="PAD_7"/><PinRef componentRef="U4" pin="30"/></Pad></Set>
+          <Set net="MCU_P31"><Pad><Location x="44.3" y="65.75"/><StandardPrimitiveRef id="PAD_7"/><PinRef componentRef="U4" pin="31"/></Pad></Set>
+          <Set net="MCU_P32"><Pad><Location x="44.3" y="65.25"/><StandardPrimitiveRef id="PAD_7"/><PinRef componentRef="U4" pin="32"/></Pad></Set>
+          <Set net="MCU_P33"><Pad><Location x="44.3" y="64.75"/><StandardPrimitiveRef id="PAD_7"/><PinRef componentRef="U4" pin="33"/></Pad></Set>
+          <Set net="MCU_P34"><Pad><Location x="44.3" y="64.25"/><StandardPrimitiveRef id="PAD_7"/><PinRef componentRef="U4" pin="34"/></Pad></Set>
+          <Set net="MCU_P35"><Pad><Location x="44.3" y="63.75"/><StandardPrimitiveRef id="PAD_7"/><PinRef componentRef="U4" pin="35"/></Pad></Set>
+          <Set net="MCU_P36"><Pad><Location x="44.3" y="63.25"/><StandardPrimitiveRef id="PAD_7"/><PinRef componentRef="U4" pin="36"/></Pad></Set>
+          <Set net="MCU_P37"><Pad><Location x="42.75" y="61.7"/><StandardPrimitiveRef id="PAD_8"/><PinRef componentRef="U4" pin="37"/></Pad></Set>
+          <Set net="MCU_P38"><Pad><Location x="42.25" y="61.7"/><StandardPrimitiveRef id="PAD_8"/><PinRef componentRef="U4" pin="38"/></Pad></Set>
+          <Set net="MCU_P39"><Pad><Location x="41.75" y="61.7"/><StandardPrimitiveRef id="PAD_8"/><PinRef componentRef="U4" pin="39"/></Pad></Set>
+          <Set net="MCU_P40"><Pad><Location x="41.25" y="61.7"/><StandardPrimitiveRef id="PAD_8"/><PinRef componentRef="U4" pin="40"/></Pad></Set>
+          <Set net="MCU_P41"><Pad><Location x="40.75" y="61.7"/><StandardPrimitiveRef id="PAD_8"/><PinRef componentRef="U4" pin="41"/></Pad></Set>
+          <Set net="MCU_P42"><Pad><Location x="40.25" y="61.7"/><StandardPrimitiveRef id="PAD_8"/><PinRef componentRef="U4" pin="42"/></Pad></Set>
+          <Set net="MCU_P43"><Pad><Location x="39.75" y="61.7"/><StandardPrimitiveRef id="PAD_8"/><PinRef componentRef="U4" pin="43"/></Pad></Set>
+          <Set net="MCU_P44"><Pad><Location x="39.25" y="61.7"/><StandardPrimitiveRef id="PAD_8"/><PinRef componentRef="U4" pin="44"/></Pad></Set>
+          <Set net="MCU_P45"><Pad><Location x="38.75" y="61.7"/><StandardPrimitiveRef id="PAD_8"/><PinRef componentRef="U4" pin="45"/></Pad></Set>
+          <Set net="MCU_P46"><Pad><Location x="38.25" y="61.7"/><StandardPrimitiveRef id="PAD_8"/><PinRef componentRef="U4" pin="46"/></Pad></Set>
+          <Set net="MCU_P47"><Pad><Location x="37.75" y="61.7"/><StandardPrimitiveRef id="PAD_8"/><PinRef componentRef="U4" pin="47"/></Pad></Set>
+          <Set net="MCU_P48"><Pad><Location x="37.25" y="61.7"/><StandardPrimitiveRef id="PAD_8"/><PinRef componentRef="U4" pin="48"/></Pad></Set>
+          <Set net="XTAL1"><Pad><Location x="50" y="64.5"/><StandardPrimitiveRef id="PAD_9"/><PinRef componentRef="Y1" pin="1"/></Pad></Set>
+          <Set net="XTAL2"><Pad><Location x="50" y="67.5"/><StandardPrimitiveRef id="PAD_9"/><PinRef componentRef="Y1" pin="2"/></Pad></Set>
+          <Set net="3V3"><Pad><Location x="62" y="62.19"/><StandardPrimitiveRef id="PAD_10"/><PinRef componentRef="J3" pin="1"/></Pad></Set>
+          <Set net="SWDIO"><Pad><Location x="62" y="64.73"/><StandardPrimitiveRef id="PAD_10"/><PinRef componentRef="J3" pin="2"/></Pad></Set>
+          <Set net="SWCLK"><Pad><Location x="62" y="67.27"/><StandardPrimitiveRef id="PAD_10"/><PinRef componentRef="J3" pin="3"/></Pad></Set>
+          <Set net="GND"><Pad><Location x="62" y="69.81"/><StandardPrimitiveRef id="PAD_10"/><PinRef componentRef="J3" pin="4"/></Pad></Set>
+          <Set net="VBUS"><Pad><Location x="3.3" y="60.095"/><StandardPrimitiveRef id="PAD_4"/><PinRef componentRef="U5" pin="1"/></Pad></Set>
+          <Set net="SWA"><Pad><Location x="3.3" y="61.365"/><StandardPrimitiveRef id="PAD_4"/><PinRef componentRef="U5" pin="2"/></Pad></Set>
+          <Set net="GND"><Pad><Location x="3.3" y="62.635"/><StandardPrimitiveRef id="PAD_4"/><PinRef componentRef="U5" pin="3"/></Pad></Set>
+          <Set net="FB"><Pad><Location x="3.3" y="63.905"/><StandardPrimitiveRef id="PAD_4"/><PinRef componentRef="U5" pin="4"/></Pad></Set>
+          <Set net="VBUS"><Pad><Location x="8.7" y="60.095"/><StandardPrimitiveRef id="PAD_4"/><PinRef componentRef="U5" pin="8"/></Pad></Set>
+          <Set net="EN"><Pad><Location x="8.7" y="61.365"/><StandardPrimitiveRef id="PAD_4"/><PinRef componentRef="U5" pin="7"/></Pad></Set>
+          <Set net="GND"><Pad><Location x="8.7" y="62.635"/><StandardPrimitiveRef id="PAD_4"/><PinRef componentRef="U5" pin="6"/></Pad></Set>
+          <Set net="VCC"><Pad><Location x="8.7" y="63.905"/><StandardPrimitiveRef id="PAD_4"/><PinRef componentRef="U5" pin="5"/></Pad></Set>
+          <Set net="SWA"><Pad><Location x="3.5" y="72"/><StandardPrimitiveRef id="PAD_11"/><PinRef componentRef="L1" pin="1"/></Pad></Set>
+          <Set net="VCC"><Pad><Location x="8.5" y="72"/><StandardPrimitiveRef id="PAD_11"/><PinRef componentRef="L1" pin="2"/></Pad></Set>
+          <Set net="VCC"><Pad><Location x="16" y="70.4"/><StandardPrimitiveRef id="PAD_3"/><PinRef componentRef="C8" pin="1"/></Pad></Set>
+          <Set net="GND"><Pad><Location x="16" y="73.6"/><StandardPrimitiveRef id="PAD_3"/><PinRef componentRef="C8" pin="2"/></Pad></Set>
+          <Set net="GND"><Pad><Location x="19.7" y="65"/><StandardPrimitiveRef id="PAD_12"/><PinRef componentRef="U6" pin="1"/></Pad></Set>
+          <Set net="3V3"><Pad><Location x="22" y="65"/><StandardPrimitiveRef id="PAD_12"/><PinRef componentRef="U6" pin="2"/></Pad></Set>
+          <Set net="VCC"><Pad><Location x="24.3" y="65"/><StandardPrimitiveRef id="PAD_12"/><PinRef componentRef="U6" pin="3"/></Pad></Set>
+          <Set net="3V3"><Pad><Location x="22" y="59"/><StandardPrimitiveRef id="PAD_13"/><PinRef componentRef="U6" pin="4"/></Pad></Set>
+          <Set net="3V3"><Pad><Location x="30" y="65.2"/><StandardPrimitiveRef id="PAD_14"/><PinRef componentRef="C9" pin="1"/></Pad></Set>
+          <Set net="GND"><Pad><Location x="30" y="66.8"/><StandardPrimitiveRef id="PAD_14"/><PinRef componentRef="C9" pin="2"/></Pad></Set>
+          <Set net="SW_U"><Pad><Location x="98" y="19.92"/><StandardPrimitiveRef id="PAD_15"/><PinRef componentRef="J2" pin="1"/></Pad></Set>
+          <Set net="SW_V"><Pad><Location x="98" y="25"/><StandardPrimitiveRef id="PAD_15"/><PinRef componentRef="J2" pin="2"/></Pad></Set>
+          <Set net="SW_W"><Pad><Location x="98" y="30.08"/><StandardPrimitiveRef id="PAD_15"/><PinRef componentRef="J2" pin="3"/></Pad></Set>
+          <Set net="SH_U"><Pad><Location x="15.2" y="52"/><StandardPrimitiveRef id="PAD_5"/><PinRef componentRef="R7" pin="1"/></Pad></Set>
+          <Set net="ISEN_U"><Pad><Location x="16.8" y="52"/><StandardPrimitiveRef id="PAD_5"/><PinRef componentRef="R7" pin="2"/></Pad></Set>
+          <Set net="SH_V"><Pad><Location x="49.2" y="52"/><StandardPrimitiveRef id="PAD_5"/><PinRef componentRef="R8" pin="1"/></Pad></Set>
+          <Set net="ISEN_V"><Pad><Location x="50.8" y="52"/><StandardPrimitiveRef id="PAD_5"/><PinRef componentRef="R8" pin="2"/></Pad></Set>
+          <Set net="SH_W"><Pad><Location x="83.2" y="52"/><StandardPrimitiveRef id="PAD_5"/><PinRef componentRef="R9" pin="1"/></Pad></Set>
+          <Set net="ISEN_W"><Pad><Location x="84.8" y="52"/><StandardPrimitiveRef id="PAD_5"/><PinRef componentRef="R9" pin="2"/></Pad></Set>
+          <Set net="AC_L"><Pad><Location x="-30" y="21.25"/><StandardPrimitiveRef id="PAD_15"/><PinRef componentRef="J1" pin="1"/></Pad></Set>
+          <Set net="AC_N"><Pad><Location x="-30" y="28.75"/><StandardPrimitiveRef id="PAD_15"/><PinRef componentRef="J1" pin="2"/></Pad></Set>
+          <Set net="AC_L"><Pad><Location x="-24" y="21"/><StandardPrimitiveRef id="PAD_16"/><PinRef componentRef="BR1" pin="1"/></Pad></Set>
+          <Set net="AC_N"><Pad><Location x="-24" y="29"/><StandardPrimitiveRef id="PAD_16"/><PinRef componentRef="BR1" pin="2"/></Pad></Set>
+          <Set net="VBUS"><Pad><Location x="-18" y="21"/><StandardPrimitiveRef id="PAD_16"/><PinRef componentRef="BR1" pin="3"/></Pad></Set>
+          <Set net="GND"><Pad><Location x="-18" y="29"/><StandardPrimitiveRef id="PAD_16"/><PinRef componentRef="BR1" pin="4"/></Pad></Set>
+          <Set net="HO_U"><Features><Line startX="-1.3" startY="27.365" endX="0.5" endY="27.365"><LineDescRef id="LINE_1"/></Line></Features></Set>
+          <Set net="HO_U"><Features><Line startX="0.5" startY="27.365" endX="0.5" endY="21"><LineDescRef id="LINE_1"/></Line></Features></Set>
+          <Set net="HO_U"><Features><Line startX="0.5" startY="21" endX="1.2" endY="21"><LineDescRef id="LINE_1"/></Line></Features></Set>
+          <Set net="GH_U"><Features><Line startX="2.8" startY="21" endX="7.5" endY="21"><LineDescRef id="LINE_1"/></Line></Features></Set>
+          <Set net="GH_U"><Features><Line startX="7.5" startY="21" endX="7.5" endY="22"><LineDescRef id="LINE_1"/></Line></Features></Set>
+          <Set net="SW_U"><Features><Line startX="-1.3" startY="28.635" endX="3.5" endY="28.635"><LineDescRef id="LINE_1"/></Line></Features></Set>
+          <Set net="LO_U"><Features><Line startX="-1.3" startY="29.905" endX="0.5" endY="29.905"><LineDescRef id="LINE_1"/></Line></Features></Set>
+          <Set net="LO_U"><Features><Line startX="0.5" startY="29.905" endX="0.5" endY="37.5"><LineDescRef id="LINE_1"/></Line></Features></Set>
+          <Set net="LO_U"><Features><Line startX="0.5" startY="37.5" endX="1.2" endY="37.5"><LineDescRef id="LINE_1"/></Line></Features></Set>
+          <Set net="GL_U"><Features><Line startX="2.8" startY="37.5" endX="7.5" endY="37.5"><LineDescRef id="LINE_1"/></Line></Features></Set>
+          <Set net="GL_U"><Features><Line startX="7.5" startY="37.5" endX="7.5" endY="39"><LineDescRef id="LINE_1"/></Line></Features></Set>
+          <Set net="GND"><Features><Line startX="-6.7" startY="29.905" endX="-6.7" endY="31.5"><LineDescRef id="LINE_2"/></Line></Features></Set>
+          <Set net="HO_V"><Features><Line startX="32.7" startY="27.365" endX="34.5" endY="27.365"><LineDescRef id="LINE_1"/></Line></Features></Set>
+          <Set net="HO_V"><Features><Line startX="34.5" startY="27.365" endX="34.5" endY="21"><LineDescRef id="LINE_1"/></Line></Features></Set>
+          <Set net="HO_V"><Features><Line startX="34.5" startY="21" endX="35.2" endY="21"><LineDescRef id="LINE_1"/></Line></Features></Set>
+          <Set net="GH_V"><Features><Line startX="36.8" startY="21" endX="41.5" endY="21"><LineDescRef id="LINE_1"/></Line></Features></Set>
+          <Set net="GH_V"><Features><Line startX="41.5" startY="21" endX="41.5" endY="22"><LineDescRef id="LINE_1"/></Line></Features></Set>
+          <Set net="SW_V"><Features><Line startX="32.7" startY="28.635" endX="37.5" endY="28.635"><LineDescRef id="LINE_1"/></Line></Features></Set>
+          <Set net="LO_V"><Features><Line startX="32.7" startY="29.905" endX="34.5" endY="29.905"><LineDescRef id="LINE_1"/></Line></Features></Set>
+          <Set net="LO_V"><Features><Line startX="34.5" startY="29.905" endX="34.5" endY="37.5"><LineDescRef id="LINE_1"/></Line></Features></Set>
+          <Set net="LO_V"><Features><Line startX="34.5" startY="37.5" endX="35.2" endY="37.5"><LineDescRef id="LINE_1"/></Line></Features></Set>
+          <Set net="GL_V"><Features><Line startX="36.8" startY="37.5" endX="41.5" endY="37.5"><LineDescRef id="LINE_1"/></Line></Features></Set>
+          <Set net="GL_V"><Features><Line startX="41.5" startY="37.5" endX="41.5" endY="39"><LineDescRef id="LINE_1"/></Line></Features></Set>
+          <Set net="GND"><Features><Line startX="27.3" startY="29.905" endX="27.3" endY="31.5"><LineDescRef id="LINE_2"/></Line></Features></Set>
+          <Set net="HO_W"><Features><Line startX="66.7" startY="27.365" endX="68.5" endY="27.365"><LineDescRef id="LINE_1"/></Line></Features></Set>
+          <Set net="HO_W"><Features><Line startX="68.5" startY="27.365" endX="68.5" endY="21"><LineDescRef id="LINE_1"/></Line></Features></Set>
+          <Set net="HO_W"><Features><Line startX="68.5" startY="21" endX="69.2" endY="21"><LineDescRef id="LINE_1"/></Line></Features></Set>
+          <Set net="GH_W"><Features><Line startX="70.8" startY="21" endX="75.5" endY="21"><LineDescRef id="LINE_1"/></Line></Features></Set>
+          <Set net="GH_W"><Features><Line startX="75.5" startY="21" endX="75.5" endY="22"><LineDescRef id="LINE_1"/></Line></Features></Set>
+          <Set net="SW_W"><Features><Line startX="66.7" startY="28.635" endX="71.5" endY="28.635"><LineDescRef id="LINE_1"/></Line></Features></Set>
+          <Set net="LO_W"><Features><Line startX="66.7" startY="29.905" endX="68.5" endY="29.905"><LineDescRef id="LINE_1"/></Line></Features></Set>
+          <Set net="LO_W"><Features><Line startX="68.5" startY="29.905" endX="68.5" endY="37.5"><LineDescRef id="LINE_1"/></Line></Features></Set>
+          <Set net="LO_W"><Features><Line startX="68.5" startY="37.5" endX="69.2" endY="37.5"><LineDescRef id="LINE_1"/></Line></Features></Set>
+          <Set net="GL_W"><Features><Line startX="70.8" startY="37.5" endX="75.5" endY="37.5"><LineDescRef id="LINE_1"/></Line></Features></Set>
+          <Set net="GL_W"><Features><Line startX="75.5" startY="37.5" endX="75.5" endY="39"><LineDescRef id="LINE_1"/></Line></Features></Set>
+          <Set net="GND"><Features><Line startX="61.3" startY="29.905" endX="61.3" endY="31.5"><LineDescRef id="LINE_2"/></Line></Features></Set>
+          <Set net="3V3"><Features><Line startX="22" startY="59" endX="22" endY="56"><LineDescRef id="LINE_2"/></Line></Features></Set>
+          <Set net="3V3"><Features><Line startX="22" startY="56" endX="35.7" endY="56"><LineDescRef id="LINE_2"/></Line></Features></Set>
+          <Set net="3V3"><Features><Line startX="35.7" startY="56" endX="35.7" endY="63.25"><LineDescRef id="LINE_2"/></Line></Features></Set>
+          <Set net="VCC"><Features><Line startX="8.5" startY="72" endX="16" endY="70.4"><LineDescRef id="LINE_3"/></Line></Features></Set>
+          <Set net="SWA"><Features><Line startX="3.5" startY="72" endX="3.3" endY="63.9"><LineDescRef id="LINE_3"/></Line></Features></Set>
+          <Set net="XTAL1"><Features><Line startX="37.25" startY="61.7" endX="37.25" endY="60"><LineDescRef id="LINE_4"/></Line></Features></Set>
+          <Set net="XTAL1"><Features><Line startX="37.25" startY="60" endX="50" endY="60"><LineDescRef id="LINE_4"/></Line></Features></Set>
+          <Set net="XTAL1"><Features><Line startX="50" startY="60" endX="50" endY="64.5"><LineDescRef id="LINE_4"/></Line></Features></Set>
+          <Set net="VBUS"><Features><Contour><Polygon><PolyBegin x="-14" y="5"/><PolyStepSegment x="92" y="5"/><PolyStepSegment x="92" y="16"/><PolyStepSegment x="-14" y="16"/><PolyStepSegment x="-14" y="5"/></Polygon></Contour></Features></Set>
+          <Set net="GND"><Features><Contour><Polygon><PolyBegin x="-14" y="41.5"/><PolyStepSegment x="92" y="41.5"/><PolyStepSegment x="92" y="46"/><PolyStepSegment x="-14" y="46"/><PolyStepSegment x="-14" y="41.5"/></Polygon></Contour></Features></Set>
+          <Set net="SW_U"><Features><Contour><Polygon><PolyBegin x="10.9" y="18.4"/><PolyStepSegment x="19" y="18.4"/><PolyStepSegment x="19" y="34"/><PolyStepSegment x="3" y="34"/><PolyStepSegment x="3" y="24.5"/><PolyStepSegment x="10.9" y="24.5"/><PolyStepSegment x="10.9" y="18.4"/></Polygon></Contour></Features></Set>
+          <Set net="SW_V"><Features><Contour><Polygon><PolyBegin x="44.9" y="18.4"/><PolyStepSegment x="53" y="18.4"/><PolyStepSegment x="53" y="34"/><PolyStepSegment x="37" y="34"/><PolyStepSegment x="37" y="24.5"/><PolyStepSegment x="44.9" y="24.5"/><PolyStepSegment x="44.9" y="18.4"/></Polygon></Contour></Features></Set>
+          <Set net="SW_W"><Features><Contour><Polygon><PolyBegin x="78.9" y="18.4"/><PolyStepSegment x="87" y="18.4"/><PolyStepSegment x="87" y="34"/><PolyStepSegment x="71" y="34"/><PolyStepSegment x="71" y="24.5"/><PolyStepSegment x="78.9" y="24.5"/><PolyStepSegment x="78.9" y="18.4"/></Polygon></Contour></Features></Set>
+        </LayerFeature>
+        <LayerFeature layerRef="IN1">
+          <Set net="GND"><Features><Contour><Polygon><PolyBegin x="-14" y="2"/><PolyStepSegment x="5" y="2"/><PolyStepSegment x="5" y="6.9"/><PolyStepSegment x="4.4" y="6.9"/><PolyStepSegment x="4.4" y="8.1"/><PolyStepSegment x="5.6" y="8.1"/><PolyStepSegment x="5.6" y="6.9"/><PolyStepSegment x="5" y="6.9"/><PolyStepSegment x="5" y="2"/><PolyStepSegment x="15" y="2"/><PolyStepSegment x="15" y="6.9"/><PolyStepSegment x="14.4" y="6.9"/><PolyStepSegment x="14.4" y="8.1"/><PolyStepSegment x="15.6" y="8.1"/><PolyStepSegment x="15.6" y="6.9"/><PolyStepSegment x="15" y="6.9"/><PolyStepSegment x="15" y="2"/><PolyStepSegment x="39" y="2"/><PolyStepSegment x="39" y="6.9"/><PolyStepSegment x="38.4" y="6.9"/><PolyStepSegment x="38.4" y="8.1"/><PolyStepSegment x="39.6" y="8.1"/><PolyStepSegment x="39.6" y="6.9"/><PolyStepSegment x="39" y="6.9"/><PolyStepSegment x="39" y="2"/><PolyStepSegment x="49" y="2"/><PolyStepSegment x="49" y="6.9"/><PolyStepSegment x="48.4" y="6.9"/><PolyStepSegment x="48.4" y="8.1"/><PolyStepSegment x="49.6" y="8.1"/><PolyStepSegment x="49.6" y="6.9"/><PolyStepSegment x="49" y="6.9"/><PolyStepSegment x="49" y="2"/><PolyStepSegment x="73" y="2"/><PolyStepSegment x="73" y="6.9"/><PolyStepSegment x="72.4" y="6.9"/><PolyStepSegment x="72.4" y="8.1"/><PolyStepSegment x="73.6" y="8.1"/><PolyStepSegment x="73.6" y="6.9"/><PolyStepSegment x="73" y="6.9"/><PolyStepSegment x="73" y="2"/><PolyStepSegment x="83" y="2"/><PolyStepSegment x="83" y="6.9"/><PolyStepSegment x="82.4" y="6.9"/><PolyStepSegment x="82.4" y="8.1"/><PolyStepSegment x="83.6" y="8.1"/><PolyStepSegment x="83.6" y="6.9"/><PolyStepSegment x="83" y="6.9"/><PolyStepSegment x="83" y="2"/><PolyStepSegment x="92" y="2"/><PolyStepSegment x="92" y="48"/><PolyStepSegment x="-14" y="48"/><PolyStepSegment x="-14" y="2"/></Polygon></Contour></Features></Set>
+        </LayerFeature>
+        <LayerFeature layerRef="IN2">
+          <Set net="VBUS"><Features><Contour><Polygon><PolyBegin x="-14" y="2"/><PolyStepSegment x="-10" y="2"/><PolyStepSegment x="-10" y="18.4"/><PolyStepSegment x="-10.6" y="18.4"/><PolyStepSegment x="-10.6" y="19.6"/><PolyStepSegment x="-9.4" y="19.6"/><PolyStepSegment x="-9.4" y="18.4"/><PolyStepSegment x="-10" y="18.4"/><PolyStepSegment x="-10" y="2"/><PolyStepSegment x="-6.7" y="2"/><PolyStepSegment x="-6.7" y="30.9"/><PolyStepSegment x="-7.3" y="30.9"/><PolyStepSegment x="-7.3" y="32.1"/><PolyStepSegment x="-6.1" y="32.1"/><PolyStepSegment x="-6.1" y="30.9"/><PolyStepSegment x="-6.7" y="30.9"/><PolyStepSegment x="-6.7" y="2"/><PolyStepSegment x="9.5" y="2"/><PolyStepSegment x="9.5" y="42.4"/><PolyStepSegment x="8.9" y="42.4"/><PolyStepSegment x="8.9" y="43.6"/><PolyStepSegment x="10.1" y="43.6"/><PolyStepSegment x="10.1" y="42.4"/><PolyStepSegment x="9.5" y="42.4"/><PolyStepSegment x="9.5" y="2"/><PolyStepSegment x="11" y="2"/><PolyStepSegment x="11" y="42.4"/><PolyStepSegment x="10.4" y="42.4"/><PolyStepSegment x="10.4" y="43.6"/><PolyStepSegment x="11.6" y="43.6"/><PolyStepSegment x="11.6" y="42.4"/><PolyStepSegment x="11" y="42.4"/><PolyStepSegment x="11" y="2"/><PolyStepSegment x="12.5" y="2"/><PolyStepSegment x="12.5" y="42.4"/><PolyStepSegment x="11.9" y="42.4"/><PolyStepSegment x="11.9" y="43.6"/><PolyStepSegment x="13.1" y="43.6"/><PolyStepSegment x="13.1" y="42.4"/><PolyStepSegment x="12.5" y="42.4"/><PolyStepSegment x="12.5" y="2"/><PolyStepSegment x="14" y="2"/><PolyStepSegment x="14" y="42.4"/><PolyStepSegment x="13.4" y="42.4"/><PolyStepSegment x="13.4" y="43.6"/><PolyStepSegment x="14.6" y="43.6"/><PolyStepSegment x="14.6" y="42.4"/><PolyStepSegment x="14" y="42.4"/><PolyStepSegment x="14" y="2"/><PolyStepSegment x="15.5" y="2"/><PolyStepSegment x="15.5" y="42.4"/><PolyStepSegment x="14.9" y="42.4"/><PolyStepSegment x="14.9" y="43.6"/><PolyStepSegment x="16.1" y="43.6"/><PolyStepSegment x="16.1" y="42.4"/><PolyStepSegment x="15.5" y="42.4"/><PolyStepSegment x="15.5" y="2"/><PolyStepSegment x="17" y="2"/><PolyStepSegment x="17" y="16.6"/><PolyStepSegment x="16.4" y="16.6"/><PolyStepSegment x="16.4" y="17.8"/><PolyStepSegment x="17.6" y="17.8"/><PolyStepSegment x="17.6" y="16.6"/><PolyStepSegment x="17" y="16.6"/><PolyStepSegment x="17" y="2"/><PolyStepSegment x="20" y="2"/><PolyStepSegment x="20" y="16.6"/><PolyStepSegment x="19.4" y="16.6"/><PolyStepSegment x="19.4" y="17.8"/><PolyStepSegment x="20.6" y="17.8"/><PolyStepSegment x="20.6" y="16.6"/><PolyStepSegment x="20" y="16.6"/><PolyStepSegment x="20" y="2"/><PolyStepSegment x="27.3" y="2"/><PolyStepSegment x="27.3" y="30.9"/><PolyStepSegment x="26.7" y="30.9"/><PolyStepSegment x="26.7" y="32.1"/><PolyStepSegment x="27.9" y="32.1"/><PolyStepSegment x="27.9" y="30.9"/><PolyStepSegment x="27.3" y="30.9"/><PolyStepSegment x="27.3" y="2"/><PolyStepSegment x="43.5" y="2"/><PolyStepSegment x="43.5" y="42.4"/><PolyStepSegment x="42.9" y="42.4"/><PolyStepSegment x="42.9" y="43.6"/><PolyStepSegment x="44.1" y="43.6"/><PolyStepSegment x="44.1" y="42.4"/><PolyStepSegment x="43.5" y="42.4"/><PolyStepSegment x="43.5" y="2"/><PolyStepSegment x="45" y="2"/><PolyStepSegment x="45" y="42.4"/><PolyStepSegment x="44.4" y="42.4"/><PolyStepSegment x="44.4" y="43.6"/><PolyStepSegment x="45.6" y="43.6"/><PolyStepSegment x="45.6" y="42.4"/><PolyStepSegment x="45" y="42.4"/><PolyStepSegment x="45" y="2"/><PolyStepSegment x="46.5" y="2"/><PolyStepSegment x="46.5" y="42.4"/><PolyStepSegment x="45.9" y="42.4"/><PolyStepSegment x="45.9" y="43.6"/><PolyStepSegment x="47.1" y="43.6"/><PolyStepSegment x="47.1" y="42.4"/><PolyStepSegment x="46.5" y="42.4"/><PolyStepSegment x="46.5" y="2"/><PolyStepSegment x="48" y="2"/><PolyStepSegment x="48" y="42.4"/><PolyStepSegment x="47.4" y="42.4"/><PolyStepSegment x="47.4" y="43.6"/><PolyStepSegment x="48.6" y="43.6"/><PolyStepSegment x="48.6" y="42.4"/><PolyStepSegment x="48" y="42.4"/><PolyStepSegment x="48" y="2"/><PolyStepSegment x="49.5" y="2"/><PolyStepSegment x="49.5" y="42.4"/><PolyStepSegment x="48.9" y="42.4"/><PolyStepSegment x="48.9" y="43.6"/><PolyStepSegment x="50.1" y="43.6"/><PolyStepSegment x="50.1" y="42.4"/><PolyStepSegment x="49.5" y="42.4"/><PolyStepSegment x="49.5" y="2"/><PolyStepSegment x="51" y="2"/><PolyStepSegment x="51" y="16.6"/><PolyStepSegment x="50.4" y="16.6"/><PolyStepSegment x="50.4" y="17.8"/><PolyStepSegment x="51.6" y="17.8"/><PolyStepSegment x="51.6" y="16.6"/><PolyStepSegment x="51" y="16.6"/><PolyStepSegment x="51" y="2"/><PolyStepSegment x="54" y="2"/><PolyStepSegment x="54" y="16.6"/><PolyStepSegment x="53.4" y="16.6"/><PolyStepSegment x="53.4" y="17.8"/><PolyStepSegment x="54.6" y="17.8"/><PolyStepSegment x="54.6" y="16.6"/><PolyStepSegment x="54" y="16.6"/><PolyStepSegment x="54" y="2"/><PolyStepSegment x="61.3" y="2"/><PolyStepSegment x="61.3" y="30.9"/><PolyStepSegment x="60.7" y="30.9"/><PolyStepSegment x="60.7" y="32.1"/><PolyStepSegment x="61.9" y="32.1"/><PolyStepSegment x="61.9" y="30.9"/><PolyStepSegment x="61.3" y="30.9"/><PolyStepSegment x="61.3" y="2"/><PolyStepSegment x="77.5" y="2"/><PolyStepSegment x="77.5" y="42.4"/><PolyStepSegment x="76.9" y="42.4"/><PolyStepSegment x="76.9" y="43.6"/><PolyStepSegment x="78.1" y="43.6"/><PolyStepSegment x="78.1" y="42.4"/><PolyStepSegment x="77.5" y="42.4"/><PolyStepSegment x="77.5" y="2"/><PolyStepSegment x="79" y="2"/><PolyStepSegment x="79" y="42.4"/><PolyStepSegment x="78.4" y="42.4"/><PolyStepSegment x="78.4" y="43.6"/><PolyStepSegment x="79.6" y="43.6"/><PolyStepSegment x="79.6" y="42.4"/><PolyStepSegment x="79" y="42.4"/><PolyStepSegment x="79" y="2"/><PolyStepSegment x="80.5" y="2"/><PolyStepSegment x="80.5" y="42.4"/><PolyStepSegment x="79.9" y="42.4"/><PolyStepSegment x="79.9" y="43.6"/><PolyStepSegment x="81.1" y="43.6"/><PolyStepSegment x="81.1" y="42.4"/><PolyStepSegment x="80.5" y="42.4"/><PolyStepSegment x="80.5" y="2"/><PolyStepSegment x="82" y="2"/><PolyStepSegment x="82" y="42.4"/><PolyStepSegment x="81.4" y="42.4"/><PolyStepSegment x="81.4" y="43.6"/><PolyStepSegment x="82.6" y="43.6"/><PolyStepSegment x="82.6" y="42.4"/><PolyStepSegment x="82" y="42.4"/><PolyStepSegment x="82" y="2"/><PolyStepSegment x="83.5" y="2"/><PolyStepSegment x="83.5" y="42.4"/><PolyStepSegment x="82.9" y="42.4"/><PolyStepSegment x="82.9" y="43.6"/><PolyStepSegment x="84.1" y="43.6"/><PolyStepSegment x="84.1" y="42.4"/><PolyStepSegment x="83.5" y="42.4"/><PolyStepSegment x="83.5" y="2"/><PolyStepSegment x="85" y="2"/><PolyStepSegment x="85" y="16.6"/><PolyStepSegment x="84.4" y="16.6"/><PolyStepSegment x="84.4" y="17.8"/><PolyStepSegment x="85.6" y="17.8"/><PolyStepSegment x="85.6" y="16.6"/><PolyStepSegment x="85" y="16.6"/><PolyStepSegment x="85" y="2"/><PolyStepSegment x="88" y="2"/><PolyStepSegment x="88" y="16.6"/><PolyStepSegment x="87.4" y="16.6"/><PolyStepSegment x="87.4" y="17.8"/><PolyStepSegment x="88.6" y="17.8"/><PolyStepSegment x="88.6" y="16.6"/><PolyStepSegment x="88" y="16.6"/><PolyStepSegment x="88" y="2"/><PolyStepSegment x="92" y="2"/><PolyStepSegment x="92" y="48"/><PolyStepSegment x="-14" y="48"/><PolyStepSegment x="-14" y="2"/></Polygon></Contour></Features></Set>
+        </LayerFeature>
+        <LayerFeature layerRef="BOTTOM">
+          <Set net="3V3"><Pad><Location x="62" y="62.19"/><StandardPrimitiveRef id="PAD_10"/><PinRef componentRef="J3" pin="1"/></Pad></Set>
+          <Set net="SWDIO"><Pad><Location x="62" y="64.73"/><StandardPrimitiveRef id="PAD_10"/><PinRef componentRef="J3" pin="2"/></Pad></Set>
+          <Set net="SWCLK"><Pad><Location x="62" y="67.27"/><StandardPrimitiveRef id="PAD_10"/><PinRef componentRef="J3" pin="3"/></Pad></Set>
+          <Set net="GND"><Pad><Location x="62" y="69.81"/><StandardPrimitiveRef id="PAD_10"/><PinRef componentRef="J3" pin="4"/></Pad></Set>
+          <Set net="SW_U"><Pad><Location x="98" y="19.92"/><StandardPrimitiveRef id="PAD_15"/><PinRef componentRef="J2" pin="1"/></Pad></Set>
+          <Set net="SW_V"><Pad><Location x="98" y="25"/><StandardPrimitiveRef id="PAD_15"/><PinRef componentRef="J2" pin="2"/></Pad></Set>
+          <Set net="SW_W"><Pad><Location x="98" y="30.08"/><StandardPrimitiveRef id="PAD_15"/><PinRef componentRef="J2" pin="3"/></Pad></Set>
+          <Set net="AC_L"><Pad><Location x="-30" y="21.25"/><StandardPrimitiveRef id="PAD_15"/><PinRef componentRef="J1" pin="1"/></Pad></Set>
+          <Set net="AC_N"><Pad><Location x="-30" y="28.75"/><StandardPrimitiveRef id="PAD_15"/><PinRef componentRef="J1" pin="2"/></Pad></Set>
+          <Set net="AC_L"><Pad><Location x="-24" y="21"/><StandardPrimitiveRef id="PAD_16"/><PinRef componentRef="BR1" pin="1"/></Pad></Set>
+          <Set net="AC_N"><Pad><Location x="-24" y="29"/><StandardPrimitiveRef id="PAD_16"/><PinRef componentRef="BR1" pin="2"/></Pad></Set>
+          <Set net="VBUS"><Pad><Location x="-18" y="21"/><StandardPrimitiveRef id="PAD_16"/><PinRef componentRef="BR1" pin="3"/></Pad></Set>
+          <Set net="GND"><Pad><Location x="-18" y="29"/><StandardPrimitiveRef id="PAD_16"/><PinRef componentRef="BR1" pin="4"/></Pad></Set>
+        </LayerFeature>
+        <LayerFeature layerRef="DRILL_TOP_BOTTOM">
+          <Set net="3V3"><Hole name="H" diameter="1" platingStatus="PLATED" plusTol="0" minusTol="0" x="62" y="62.19"/></Set>
+          <Set net="SWDIO"><Hole name="H" diameter="1" platingStatus="PLATED" plusTol="0" minusTol="0" x="62" y="64.73"/></Set>
+          <Set net="SWCLK"><Hole name="H" diameter="1" platingStatus="PLATED" plusTol="0" minusTol="0" x="62" y="67.27"/></Set>
+          <Set net="GND"><Hole name="H" diameter="1" platingStatus="PLATED" plusTol="0" minusTol="0" x="62" y="69.81"/></Set>
+          <Set net="SW_U"><Hole name="H" diameter="1.5" platingStatus="PLATED" plusTol="0" minusTol="0" x="98" y="19.92"/></Set>
+          <Set net="SW_V"><Hole name="H" diameter="1.5" platingStatus="PLATED" plusTol="0" minusTol="0" x="98" y="25"/></Set>
+          <Set net="SW_W"><Hole name="H" diameter="1.5" platingStatus="PLATED" plusTol="0" minusTol="0" x="98" y="30.08"/></Set>
+          <Set net="AC_L"><Hole name="H" diameter="1.5" platingStatus="PLATED" plusTol="0" minusTol="0" x="-30" y="21.25"/></Set>
+          <Set net="AC_N"><Hole name="H" diameter="1.5" platingStatus="PLATED" plusTol="0" minusTol="0" x="-30" y="28.75"/></Set>
+          <Set net="AC_L"><Hole name="H" diameter="1.2" platingStatus="PLATED" plusTol="0" minusTol="0" x="-24" y="21"/></Set>
+          <Set net="AC_N"><Hole name="H" diameter="1.2" platingStatus="PLATED" plusTol="0" minusTol="0" x="-24" y="29"/></Set>
+          <Set net="VBUS"><Hole name="H" diameter="1.2" platingStatus="PLATED" plusTol="0" minusTol="0" x="-18" y="21"/></Set>
+          <Set net="GND"><Hole name="H" diameter="1.2" platingStatus="PLATED" plusTol="0" minusTol="0" x="-18" y="29"/></Set>
+          <Set net="GND"><Hole name="V" diameter="0.3" platingStatus="VIA" plusTol="0" minusTol="0" x="17" y="17.2"/></Set>
+          <Set net="GND"><Hole name="V" diameter="0.3" platingStatus="VIA" plusTol="0" minusTol="0" x="20" y="17.2"/></Set>
+          <Set net="GND"><Hole name="V" diameter="0.3" platingStatus="VIA" plusTol="0" minusTol="0" x="-6.7" y="31.5"/></Set>
+          <Set net="GND"><Hole name="V" diameter="0.3" platingStatus="VIA" plusTol="0" minusTol="0" x="9.5" y="43"/></Set>
+          <Set net="GND"><Hole name="V" diameter="0.3" platingStatus="VIA" plusTol="0" minusTol="0" x="11" y="43"/></Set>
+          <Set net="GND"><Hole name="V" diameter="0.3" platingStatus="VIA" plusTol="0" minusTol="0" x="12.5" y="43"/></Set>
+          <Set net="GND"><Hole name="V" diameter="0.3" platingStatus="VIA" plusTol="0" minusTol="0" x="14" y="43"/></Set>
+          <Set net="GND"><Hole name="V" diameter="0.3" platingStatus="VIA" plusTol="0" minusTol="0" x="15.5" y="43"/></Set>
+          <Set net="VBUS"><Hole name="V" diameter="0.3" platingStatus="VIA" plusTol="0" minusTol="0" x="5" y="7.5"/></Set>
+          <Set net="VBUS"><Hole name="V" diameter="0.3" platingStatus="VIA" plusTol="0" minusTol="0" x="15" y="7.5"/></Set>
+          <Set net="GND"><Hole name="V" diameter="0.3" platingStatus="VIA" plusTol="0" minusTol="0" x="51" y="17.2"/></Set>
+          <Set net="GND"><Hole name="V" diameter="0.3" platingStatus="VIA" plusTol="0" minusTol="0" x="54" y="17.2"/></Set>
+          <Set net="GND"><Hole name="V" diameter="0.3" platingStatus="VIA" plusTol="0" minusTol="0" x="27.3" y="31.5"/></Set>
+          <Set net="GND"><Hole name="V" diameter="0.3" platingStatus="VIA" plusTol="0" minusTol="0" x="43.5" y="43"/></Set>
+          <Set net="GND"><Hole name="V" diameter="0.3" platingStatus="VIA" plusTol="0" minusTol="0" x="45" y="43"/></Set>
+          <Set net="GND"><Hole name="V" diameter="0.3" platingStatus="VIA" plusTol="0" minusTol="0" x="46.5" y="43"/></Set>
+          <Set net="GND"><Hole name="V" diameter="0.3" platingStatus="VIA" plusTol="0" minusTol="0" x="48" y="43"/></Set>
+          <Set net="GND"><Hole name="V" diameter="0.3" platingStatus="VIA" plusTol="0" minusTol="0" x="49.5" y="43"/></Set>
+          <Set net="VBUS"><Hole name="V" diameter="0.3" platingStatus="VIA" plusTol="0" minusTol="0" x="39" y="7.5"/></Set>
+          <Set net="VBUS"><Hole name="V" diameter="0.3" platingStatus="VIA" plusTol="0" minusTol="0" x="49" y="7.5"/></Set>
+          <Set net="GND"><Hole name="V" diameter="0.3" platingStatus="VIA" plusTol="0" minusTol="0" x="85" y="17.2"/></Set>
+          <Set net="GND"><Hole name="V" diameter="0.3" platingStatus="VIA" plusTol="0" minusTol="0" x="88" y="17.2"/></Set>
+          <Set net="GND"><Hole name="V" diameter="0.3" platingStatus="VIA" plusTol="0" minusTol="0" x="61.3" y="31.5"/></Set>
+          <Set net="GND"><Hole name="V" diameter="0.3" platingStatus="VIA" plusTol="0" minusTol="0" x="77.5" y="43"/></Set>
+          <Set net="GND"><Hole name="V" diameter="0.3" platingStatus="VIA" plusTol="0" minusTol="0" x="79" y="43"/></Set>
+          <Set net="GND"><Hole name="V" diameter="0.3" platingStatus="VIA" plusTol="0" minusTol="0" x="80.5" y="43"/></Set>
+          <Set net="GND"><Hole name="V" diameter="0.3" platingStatus="VIA" plusTol="0" minusTol="0" x="82" y="43"/></Set>
+          <Set net="GND"><Hole name="V" diameter="0.3" platingStatus="VIA" plusTol="0" minusTol="0" x="83.5" y="43"/></Set>
+          <Set net="VBUS"><Hole name="V" diameter="0.3" platingStatus="VIA" plusTol="0" minusTol="0" x="73" y="7.5"/></Set>
+          <Set net="VBUS"><Hole name="V" diameter="0.3" platingStatus="VIA" plusTol="0" minusTol="0" x="83" y="7.5"/></Set>
+          <Set net="GND"><Hole name="V" diameter="0.3" platingStatus="VIA" plusTol="0" minusTol="0" x="-10" y="19"/></Set>
+        </LayerFeature>
+      </Step>
+    </CadData>
+  </Ecad>
+</IPC-2581>

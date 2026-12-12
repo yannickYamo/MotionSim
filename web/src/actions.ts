@@ -10,9 +10,10 @@ import { presetsFor } from "./engine/loads";
 import { suggestFor } from "./engine/suggest";
 import { readMission } from "./mission";
 import { save } from "./state";
-import { DEVICE, LOAD, MOTOR, RESULTS, STEPS } from "./steps";
-import { app, conditionsGiven, draw, invalidate, res, ui } from "./store";
+import { DESIGN, DEVICE, MOTOR, RESULTS, STEPS, WALK } from "./steps";
+import { app, draw, invalidate, pointJudged, res, ui } from "./store";
 import { $, reduced } from "./views/html";
+import { unitOn } from "./unit/journey";
 
 /** Take a mission profile from a file. What cannot be a mission is refused here, where the
  *  file was given, and what was done to the file on the way in is said under it. */
@@ -43,10 +44,9 @@ export function goTo(step: number, fromHistory = false): void {
   const { state } = app;
   ui.missionFault = null; // a file refused is said where it was refused, not for ever after
   addedSaid(step);
-  if (!fromHistory && step !== state.step) history.pushState({ step }, "");
+  if (!fromHistory && step !== state.step) history.pushState({ walk: WALK, step }, "");
   const way = Math.sign(step - state.step); // forward from the right, back from the left
-  void suggestFor();
-  if (step >= LOAD) void presetsFor();
+  askAhead(step);
   state.step = Math.max(0, Math.min(STEPS.length - 1, step));
   state.reached = Math.max(state.reached, state.step);
   if (!state.visited.includes(state.step)) state.visited = [...state.visited, state.step].sort();
@@ -55,10 +55,11 @@ export function goTo(step: number, fromHistory = false): void {
     draw.panel();
     draw.rail();
     draw.stage();
-    // On a phone the drawing and its figures come before the form: arriving at the results,
-    // the verdict and the first figure are what is wanted, just under the bar at the top.
+    // On a phone the answer leads the step, over the drawing, and the strip that names the
+    // verdict elsewhere is hidden there: arriving at the results brings the answer's own head
+    // just under the bar at the top, whatever was scrolled on the step before.
     const phone = matchMedia("(max-width: 900px)").matches;
-    const to = state.step === RESULTS && phone ? $("#verdict-strip") : $("#panel").querySelector("h2");
+    const to = state.step === RESULTS && phone ? $("#panel") : $("#panel").querySelector("h2");
     to?.scrollIntoView({ block: "start" });
   };
   // The new step is drawn at once, in the frame of the press, and eases in from the side it
@@ -76,7 +77,21 @@ export function goTo(step: number, fromHistory = false): void {
     );
     entrance.finished?.catch(() => undefined);
   }
-  if (conditionsGiven() && !res.proposal && !res.blocked) void compute();
+  workOut();
+}
+
+/** What a step to come will want, asked ahead: the part's suggestion, the loads to pick. */
+function askAhead(step: number): void {
+  if (unitOn()) return;
+  void suggestFor();
+  if (step >= DESIGN) void presetsFor();
+}
+
+/** The design worked out for the step opened. The unit asks the engine on its answer step only,
+ *  from its own panel: no drive is worked out for it. */
+function workOut(): void {
+  if (unitOn()) return;
+  if (pointJudged() && !res.proposal && !res.blocked) void compute();
   else void deep();
-  if (state.step === MOTOR) fitFor(true);
+  if (app.state.step === MOTOR) fitFor(true);
 }

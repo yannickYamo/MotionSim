@@ -13,7 +13,8 @@ import { coolingWords, packaging } from "./html";
 import { charged } from "./protect";
 import { EDGE_CHOICES } from "./supply";
 import { lifeBlock } from "./tabs/motion";
-import { verdictSaid } from "./verdictline";
+import { pathRefusal } from "./pathanswer";
+import { verdictFinal, verdictSaid } from "./verdictline";
 
 /** What the stage runs from, in the report's own words. */
 const SUPPLIED: Record<string, (mains: string) => string> = {
@@ -32,7 +33,7 @@ const list = (items: string[]) =>
 function chargedTo(state: typeof app.state): string {
   if (state.supply !== "battery") return "";
   const k = state.conditions;
-  return `, ${num(Number(k.v_charged) || charged(Number(k.v_dc) || 0), 3)} V at full charge`;
+  return `, ${num(Number(k.v_charged) || charged(Number(k.v_dc) || 0, k.pack_chemistry), 3)} V at full charge`;
 }
 
 /** What was tested: the device, the motor, the supply, the point, the switching, the cooling. */
@@ -59,6 +60,14 @@ function tested(c: Candidate): string {
   ]);
 }
 
+/** The verdict as the report says it: only once it is final, the power path with it. */
+function reportVerdict(c: Candidate): string {
+  if (verdictFinal(c)) return verdictSaid(c);
+  const refused = pathRefusal(c);
+  if (refused) return `No verdict: the power path cannot be built as it stands (${refused.message})`;
+  return "No verdict yet: still being worked out";
+}
+
 /** The result at the design point, as the rows of a table. */
 function atPoint(c: Candidate, r: Result): string {
   const share = (w: number) => percent(w / Math.max(r.loss, 1e-9), 0);
@@ -67,7 +76,7 @@ function atPoint(c: Candidate, r: Result): string {
     ? `, ${Math.round(r.tj_range![0])} to ${Math.round(r.tj_range![1])} °C across the thermal assumptions`
     : "";
   return rows([
-    ["Verdict", escape(verdictSaid(c))],
+    ["Verdict", escape(reportVerdict(c))],
     ["Power-stage loss", watts(r.loss)],
     ["Conduction", `${watts(r.conduction)} (${share(r.conduction)})`],
     ["Switching", `${watts(r.switching)} (${share(r.switching)})`],

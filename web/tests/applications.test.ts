@@ -11,7 +11,7 @@ import { motionSvg } from "../src/charts/motionfull";
 import { applyPreset } from "../src/engine/loads";
 import { onClick } from "../src/events/presses";
 import { initial, motionRequest, request, writtenOut } from "../src/state";
-import { app, res, ui } from "../src/store";
+import { app, res, rework, ui } from "../src/store";
 import { connect, frame, renderPanel, topBar } from "../src/views/render";
 import { renderStage } from "../src/views/stage";
 
@@ -27,7 +27,7 @@ beforeEach(() => {
   connect();
   app.setup = structuredClone(setup);
   app.state = initial(setup);
-  Object.assign(app.state, { devices: ["example"], added: ["example"], reached: 4, focus: "example" });
+  Object.assign(app.state, { devices: ["example"], added: ["example"], reached: 7, focus: "example" });
   ui.notes.clear();
   Object.assign(res, { stage: answers.stage.stage, advice: answers.stage.advice, proposal: answers.proposal });
   const sized = (answers.loads.loads as LoadPreset[]).filter((p) => p.id !== "drum");
@@ -46,7 +46,7 @@ describe("how long a motion is said to last", () => {
 
 describe("the applications offered in step 4", () => {
   it("each is a choice with a line saying what it is, and the washer says how long it runs", () => {
-    app.state.step = 3;
+    app.state.step = 6;
     renderPanel();
     const kinds = [...document.querySelectorAll<HTMLInputElement>("[data-load]")];
     expect(kinds.map((k) => k.value)).toContain("drum");
@@ -71,7 +71,7 @@ describe("the applications offered in step 4", () => {
     const sent = motionRequest(app.state);
     expect(sent.profile).toHaveProperty("phases");
     expect(sent.load).toHaveProperty("tumble");
-    app.state.step = 3;
+    app.state.step = 6;
     renderPanel();
     const names = [...document.querySelectorAll("table.phases th[scope=row]")].map((x) => x.textContent);
     expect(names).toEqual(phases.map((p) => p.name));
@@ -93,8 +93,15 @@ describe("the applications offered in step 4", () => {
   it("shorts the motor on a trip where the application's drives do, and sends the drive's yes or no", () => {
     const washer = { ...duty.preset, trip_short: true };
     app.state.conditions.trip_short = "";
+    const was = rework.now;
+    rework.now = vi.fn();
     applyPreset(washer);
     expect(app.state.conditions.trip_short).toBe("1");
+    // The answer is worked out again for the trip, once: set already, it changes nothing.
+    expect(rework.now).toHaveBeenCalledTimes(1);
+    applyPreset(washer);
+    expect(rework.now).toHaveBeenCalledTimes(1);
+    rework.now = was;
     app.state.conditions.miller_clamp = "1";
     app.state.supply = "battery";
     app.state.conditions.v_charged = "";
@@ -116,7 +123,7 @@ describe("the applications offered in step 4", () => {
     app.state.motors.pmsm = { ...app.state.motors.pmsm, rs: 9.99 };
     app.state.pointOf = { pmsm: { torque: 7 } };
     app.state.conditions.torque = 7;
-    app.state.step = 3;
+    app.state.step = 6;
     renderPanel();
     const offer = document.querySelector<HTMLButtonElement>('[data-usual-motor="drum"]');
     expect(offer).not.toBeNull();
@@ -137,7 +144,7 @@ describe("a duty in the Motion tab", () => {
     applyPreset(duty.preset);
     app.state.loadKind = "drum";
     res.cycle = duty.cycle;
-    app.state.step = 4;
+    app.state.step = 7;
     app.state.tab = "motion";
   });
 
@@ -198,7 +205,7 @@ describe("the life under thermal cycling, in what a product lasts", () => {
   const lifeText = (life: Partial<Cycle["life"]>, kind = "drum"): string => {
     app.state.loadKind = kind;
     res.cycle = { ...duty.cycle, life: { ...duty.cycle.life, ...life } };
-    app.state.step = 4;
+    app.state.step = 7;
     app.state.tab = "motion";
     renderPanel();
     return document.querySelector("#tab-body")!.textContent;

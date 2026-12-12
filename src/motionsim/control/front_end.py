@@ -17,7 +17,7 @@ followed by a phase-locked loop. A rectifier has no control: its capacitor follo
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 import numpy as np
 
@@ -73,20 +73,21 @@ class Gains:
         return out | {"slow": float(self.slow), "feed_forward": 1.0 if self.feed_forward else 0.0}
 
 
-def tuned(
-    mains: Mains,
-    v_ref: float,
-    p_rated: float,
-    inductance: float,
-    capacitance: float,
-    f_s: float,
-    *,
-    returns: bool,
-    feed_forward: bool = True,
-) -> Gains:
+@dataclass(frozen=True)
+class Stage:
+    """A stage that shapes the mains current, as its gains are worked from it."""
+
+    p_rated: float  # W, what it is sized for
+    inductance: float  # H, each phase's
+    capacitance: float  # F, the link's
+    returns: bool  # whether it gives power back to the mains
+
+
+def tuned(mains: Mains, stage: Stage, v_ref: float, f_s: float, *, feed_forward: bool = True) -> Gains:
     """The gains for a stage by rule: the link's loop at a fifth of the mains frequency with
     its zero a quarter of that, the current's loop at a fifteenth of the sampling frequency
     with its zero a tenth of that, a notch at twice the mains on one phase."""
+    p_rated, inductance, capacitance, returns = stage.p_rated, stage.inductance, stage.capacitance, stage.returns
     ts = 1.0 / f_s
     slow = max(1, round(f_s / (SLOW_PER_PERIOD * mains.f)))
     t_slow = slow * ts
@@ -195,6 +196,21 @@ class Controller:
     def fast3(self, e_abc: tuple[float, float, float], i_abc: tuple[float, float, float], v_dc: float):
         """Three phases: each leg's duty cycle from the mains voltages (to neutral), the line
         currents (into the stage) and the link's voltage."""
+        va, vb, vc, err_d, err_q = self.asked3(e_abc, i_abc)
+        # Centred between the rails: the room of space-vector modulation.
+        mid = -0.5 * (max(va, vb, vc) + min(va, vb, vc))
+        da = 0.5 + (va + mid) / v_dc
+        db = 0.5 + (vb + mid) / v_dc
+        dc = 0.5 + (vc + mid) / v_dc
+        sa = min(max(da, 0.0), 1.0)
+        sb = min(max(db, 0.0), 1.0)
+        sc = min(max(dc, 0.0), 1.0)
+        self.turned(sa == da and sb == db and sc == dc, err_d, err_q)
+        return sa, sb, sc
+
+    def asked3(self, e_abc: tuple[float, float, float], i_abc: tuple[float, float, float]) -> tuple:
+        """Three phases: the voltage each leg is asked for (to the neutral of the three, V) and
+        the current loop's two errors (A), with the mains' angle followed."""
         g = self.g
         ea, eb, ec = e_abc
         ia, ib, ic = i_abc
@@ -224,21 +240,18 @@ class Controller:
         va = v_al
         vb = -0.5 * v_al + 0.5 * SQRT3 * v_be
         vc = -0.5 * v_al - 0.5 * SQRT3 * v_be
-        # Centred between the rails: the room of space-vector modulation.
-        mid = -0.5 * (max(va, vb, vc) + min(va, vb, vc))
-        da = 0.5 + (va + mid) / v_dc
-        db = 0.5 + (vb + mid) / v_dc
-        dc = 0.5 + (vc + mid) / v_dc
-        sa = min(max(da, 0.0), 1.0)
-        sb = min(max(db, 0.0), 1.0)
-        sc = min(max(dc, 0.0), 1.0)
-        if sa == da and sb == db and sc == dc:
+        return va, vb, vc, err_d, err_q
+
+    def turned(self, free: bool, err_d: float, err_q: float) -> None:
+        """The end of a three-phase sample: the current loop's integrators run where no leg met
+        its limit (free), and the angle turns on."""
+        g = self.g
+        if free:
             self.xd = self.xd + g.ki_i * err_d
             self.xq = self.xq + g.ki_i * err_q
         self.theta = self.theta + self.w * g.ts
         if self.theta > TWO_PI:
             self.theta = self.theta - TWO_PI
-        return sa, sb, sc
 
 
 @dataclass
@@ -272,27 +285,49 @@ def _distortion(current: np.ndarray) -> float:
     return rest / first if first > 0 else 0.0
 
 
+@dataclass(frozen=True)
+class DcLink:
+    """The link a run is taken through: its capacitor, and the voltage it stands at as a
+    rectifier's run begins (a stage that shapes the current starts at its own set point)."""
+
+    capacitance: float  # F
+    v_start: float  # V
+
+
+@dataclass(frozen=True)
+class Draw:
+    """What the inverter draws from the link at each of a run's instants."""
+
+    time: np.ndarray  # s
+    power: np.ndarray  # W, negative where the motor brakes
+
+
 def link_through(
-    mains: Mains,
-    shapes: bool,
-    gains: Gains | None,
-    capacitance: float,
-    time: np.ndarray,
-    power: np.ndarray,
-    *,
-    v_start: float,
-    record: int = 0,
+    mains: Mains, shapes: bool, gains: Gains | None, link: DcLink, draw: Draw, *, record: int = 0
 ) -> Linked:
-    """The link through a run of the motor's control. time, power: what the inverter draws from
-    the link at each of the run's instants, W (negative where the motor brakes). A stage that
-    shapes the current is run with its controller (gains); a rectifier follows the crests.
-    record: how many of the controller's samples to keep for the C's replay."""
+    """The link through a run of the motor's control. A stage that shapes the current is run
+    with its controller (gains); a rectifier follows the crests. record: how many of the
+    controller's samples to keep for the C's replay."""
     if shapes and gains is not None:
-        return _controlled(mains, gains, capacitance, time, power, record)
-    return _uncontrolled(mains, capacitance, time, power, v_start)
+        return _controlled(mains, gains, link.capacitance, draw.time, draw.power, record)
+    return _uncontrolled(mains, link.capacitance, draw.time, draw.power, link.v_start)
 
 
-def _summed(mains: Mains, t, v, p, i, time, v_ref, thd, recorded, collapsed=False):
+@dataclass(frozen=True)
+class _Waves:
+    """The link as a stage's run steps it, at that run's own instants (those before nought are
+    the mains periods it settles through)."""
+
+    t: np.ndarray  # s
+    v: np.ndarray  # V, the link's voltage
+    p: np.ndarray  # W drawn from the mains
+    i: np.ndarray  # A, the line current
+
+
+def _summed(mains: Mains, waves: _Waves, time: np.ndarray, v_ref: float, thd: float | None) -> Linked:
+    """The link at the motor run's instants, with its figures over the run and over the last
+    period of the mains."""
+    t, v, p, i = waves.t, waves.v, waves.p, waves.i
     last = t >= t[-1] - 1.0 / mains.f
     run = t >= 0.0
     return Linked(
@@ -306,8 +341,6 @@ def _summed(mains: Mains, t, v, p, i, time, v_ref, thd, recorded, collapsed=Fals
         ripple=float(v[last].max() - v[last].min()),
         thd=thd,
         i_peak=float(np.abs(i[run]).max()),
-        recorded=recorded,
-        collapsed=collapsed,
     )
 
 
@@ -400,7 +433,8 @@ def _controlled(mains: Mains, g: Gains, capacitance: float, time: np.ndarray, po
         v[k] = v_dc
     per = round(1.0 / (mains.f * ts))
     thd = _distortion(i_line[-per:]) if n > per and not collapsed else None
-    return _summed(mains, t, v, p_in, i_line, time, g.v_ref, thd, keep if record else {}, collapsed)
+    found = _summed(mains, _Waves(t, v, p_in, i_line), time, g.v_ref, thd)
+    return replace(found, recorded=keep if record else {}, collapsed=collapsed)
 
 
 def _uncontrolled(mains: Mains, capacitance: float, time: np.ndarray, power: np.ndarray, v_start: float) -> Linked:
@@ -437,4 +471,4 @@ def _uncontrolled(mains: Mains, capacitance: float, time: np.ndarray, power: np.
         else:
             v_dc = alone
         v[k] = v_dc
-    return _summed(mains, t, v, p_in, i_line, time, float(np.mean(v[t >= t[-1] - 1.0 / mains.f])), None, {})
+    return _summed(mains, _Waves(t, v, p_in, i_line), time, float(np.mean(v[t >= t[-1] - 1.0 / mains.f])), None)

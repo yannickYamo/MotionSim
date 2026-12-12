@@ -99,10 +99,10 @@ def test_a_rippled_step_settles_on_its_switching_period_mean() -> None:
     t = np.arange(0.0, 0.012, 1e-5)
     smooth = np.where(t >= 0.002, 1.0 - np.exp(-(t - 0.002) / 2e-4), 0.0)
     rippled = smooth + 0.08 * np.where(t >= 0.002, np.sign(np.sin(2 * math.pi * 13000 * t)), 0.0)
-    raw = metrics.step_response(t, rippled, 0.002, 0.0, 1.0)
+    raw = metrics.step_response(t, rippled, metrics.Step(0.002, 0.0, 1.0))
     # On the raw signal the ripple is taken for overshoot and the step never settles.
     assert raw["settling_time"] is None and raw["overshoot"] > 0.07
-    read = metrics.step_response(t, rippled, 0.002, 0.0, 1.0, window=1 / 13000)
+    read = metrics.step_response(t, rippled, metrics.Step(0.002, 0.0, 1.0), window=1 / 13000)
     assert read["settling_time"] is not None and read["settling_time"] < 0.003
     assert read["overshoot"] < 0.03 and read["reached"]
 
@@ -110,7 +110,7 @@ def test_a_rippled_step_settles_on_its_switching_period_mean() -> None:
 def test_a_step_that_only_enters_its_band_at_the_end_is_not_settled() -> None:
     t = np.linspace(0.0, 0.01, 1001)
     y = np.clip(t / 0.01, 0.0, 1.0)  # a ramp that comes within 2 % only in its last 2 %
-    got = metrics.step_response(t, y, 0.0, 0.0, 1.0)
+    got = metrics.step_response(t, y, metrics.Step(0.0, 0.0, 1.0))
     assert got["settling_time"] is None
 
 

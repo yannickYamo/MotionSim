@@ -6,7 +6,7 @@ MotionSim is for engineers who design motor drives, from robot joints and drones
 
 [Try it in your browser](https://yannickyamo.github.io/MotionSim/). It runs entirely in the page, with no install and no account.
 
-![The MotionSim page for a 1200 V SiC module driving an electric car's motor from an 800 V battery: the inverter drawn with each switch's loss and temperature, the verdict in one word, then loss, hottest junction and load margin](https://raw.githubusercontent.com/yannickYamo/MotionSim/main/docs/images/page.png)
+![The design for an electric car: the car drawn cut away to its battery pack, inverter and drive unit, the power switch opened on its board with what goes in and what comes out, and each block of the design in a row beside it](https://raw.githubusercontent.com/yannickYamo/MotionSim/main/docs/images/page.png)
 
 ## Everything in one place
 
@@ -42,17 +42,20 @@ It runs in the browser, on your own machine for your own datasheets, from a term
 
 ## The journey
 
-You start by choosing the application. Pick a robot joint, a drone, a power tool, a washing machine, a vacuum cleaner, an air conditioner or an electric car, and MotionSim introduces it: what such drives run from, which switch they use, which motor, which control, each with its reason.
+You start by choosing what you are building. A drive: a robot joint, a drone, a power tool, a washing machine, a vacuum cleaner, an air conditioner or an electric car. Or a power unit: a battery power unit, a home battery, a solar inverter or a portable power station. Each opens on a drawing of the product itself, cut away to the motor and the board that drives it.
 
-It then proposes the whole drive in five steps on one page, with the power stage drawn beside them. Each step is filled in for your application and can be changed. Bring a different part and the motor, the supply and the load are sized to it again.
+![Six of the applications as MotionSim draws them: a robot joint cut away on its motor and board, a drone, a washing machine, a power tool, a battery power unit with its racks and charger posts, and a portable power station with its folding solar panel](https://raw.githubusercontent.com/yannickYamo/MotionSim/main/docs/images/applications.png)
 
-1. **The part.** The switch we propose for the application, or your own: drop a datasheet or type a few of its figures. A part outside the application's voltage class is flagged where you choose it.
-2. **The motor.** The one such products have, sized to the part.
-3. **The supply.** What the application runs from: a battery, a DC supply or the AC mains with the front end that suits the part.
-4. **The load.** The application's own duty, or your own profile.
-5. **The answer.** Passes, ruled out, or undecided on this data, with what limits the part and what to change.
+MotionSim then proposes the whole design and walks it with you in four steps, with the product drawn beside them.
 
-From there, open the control lab on the scheme chosen for the application, close the loop and take the code. And take the lab plan to the bench: the tests that matter, in bring-up order, each with its operating points, instrument, prediction and limits.
+1. **Application.** What you are building and what such products are built with: the supply, the switch, the motor and the control, each with its reason.
+2. **What it must do.** The duty in the application's own terms: the mass and top speed of a car, the torque and speed of a joint.
+3. **The design.** One row for each block: power budget, power switch, motor, supply, controller and control. Open a block and its part lights in the drawing, with what goes into it and what comes out. Take what is proposed, modify it, or import your own part from its datasheet.
+4. **The answer.** Passes, ruled out, or undecided on this data, with the load margin, what limits the design and what to change.
+
+![The answer for the electric car: the part passes, it would carry 2.14 times this load with the motor's current limit coming first, and under it the control lab, the bench rehearsal and the Design Pack](https://raw.githubusercontent.com/yannickYamo/MotionSim/main/docs/images/answer.png)
+
+From the answer, open the control lab on the scheme chosen for the application, close the loop and take the code. The bench rehearsal runs your first bench day in simulation and says what would fail there, before you build. The Design Pack is everything to build and test the design, in one zip: the datasheet, the parts with their reasons, the magnetics, the board's requirements, the bench plan and the control code.
 
 ### One design, start to finish
 

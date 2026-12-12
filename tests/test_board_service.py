@@ -63,6 +63,7 @@ def test_the_answer_has_the_shape_the_service_says(three) -> None:
         "layout",
         "warnings",
         "hints",
+        "recognised",
     ]
     assert (three["format"], three["name"], three["parts"], three["taken"]) == (
         "kicad",

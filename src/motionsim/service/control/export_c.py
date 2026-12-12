@@ -20,8 +20,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from motionsim.control.codegen import SCHEMES, check, generate
+from motionsim.control import mcu, scenario
+from motionsim.control.codegen import SCHEMES, check, fw_project, generate, link
 from motionsim.control.codegen import front_end as front_end_c
+from motionsim.control.codegen import three_level_loops as tl_cg
 from motionsim.control.codegen.bundle import files_of, readme, sampled_words, zipped
 from motionsim.control.codegen.chips import listed
 from motionsim.control.codegen.replay import (
@@ -35,10 +37,15 @@ from motionsim.control.codegen.replay import (
 )
 from motionsim.control.codegen.unit import one_line
 from motionsim.control.codegen.writer import Generated
+from motionsim.control.kernel import Trace
 from motionsim.control.presets import Design
+from motionsim.control.scheme import Scheme
+from motionsim.control.verdict_chip import STEPS, float_words, in_float
 from motionsim.errors import Refusal
 from motionsim.service.control import linking
+from motionsim.service.control.judging import _blocks
 from motionsim.service.control.running import Ready, execute, prepared
+from motionsim.service.controller import target_line, target_md, target_of
 from motionsim.service.workspace import Workspace
 
 
@@ -108,46 +115,56 @@ class Made:
     about: dict
 
 
-def made_for(data: dict, workspace: Workspace, run_replay: bool = True) -> Made:
-    """The bundle for a lab request, with its parts."""
-    ready = prepared(data, workspace)
-    check(ready.compiled)
-    _without_handback(ready.compiled)
-    generated = generate(ready.compiled, ready.ctx, _design_lines(ready.design))
-    ran = _ran(data, workspace, ready)
-    trace = ran.trace
-    settled = ready.planned.test.settled
-    scheme = ready.scheme
-    # The label as every file of the bundle says it: on one line, whatever was typed.
-    label = one_line(scheme.label) or scheme.id
-    about_run = f"{label} ({scheme.id}), the {ready.kind} test, {trace.time.size} sampling instants"
-    as_run = recorded(generated, trace.wires, trace.values, settled)
+def _law_in_float(ready: Ready, said: str, chip: mcu.Chip | None = None) -> dict:
+    """Where single precision does not hold this law to the lab's run, though its C steps as the
+    engine's blocks do on single-precision reads: said in the replay's verdict, with the double
+    build's cost on the chip (control/verdict_chip.py), estimated on a chip it was not measured on."""
+    salient = ready.ctx.ld != ready.ctx.lq
+    parted = in_float(ready.scheme.id, _blocks(ready.scheme), salient)
+    if parted is None:
+        return {}
+    worst = STEPS[ready.scheme.id]["salient" if salient else "surface"][1]
+    words = float_words(parted, ready.ctx.ts0, chip, worst)
+    return {
+        "law_in_float": {"passed": False, **parted, "said": words},
+        "said": f"{said}; the law in single precision: FAILED, {words}",
+    }
+
+
+def _label(scheme: Scheme) -> str:
+    """The scheme's label as every file of the bundle says it: on one line, whatever was typed."""
+    return one_line(scheme.label) or scheme.id
+
+
+def _replay_data(generated: Generated, ready: Ready, trace: Trace) -> dict[str, str]:
+    """The two data files the replay reads: the run for the double-precision build (the run
+    itself, or anchored on it where the scheme closes a loop inside the controller), and the
+    run anchored for the single-precision build."""
+    scheme, settled = ready.scheme, ready.planned.test.settled
+    about_run = f"{_label(scheme)} ({scheme.id}), the {ready.kind} test, {trace.time.size} sampling instants"
+    as_run = recorded(generated, trace, settled)
     said_run = f"{about_run}: the run itself"
     if closes_inner_loop(scheme):
-        as_run = anchored(generated, scheme, ready.ctx, trace.wires, trace.values, settled, single=False)
+        as_run = anchored(generated, scheme, ready.ctx, trace, settled, single=False)
         said_run = (
             f"{about_run}: anchored on the run, as this scheme closes a loop inside the controller that a free "
             "replay with no motor would amplify"
         )
-    files_at = files_of(
-        generated,
-        replay_c(generated, scales(generated, ready.design)),
-        {
-            "replay_data.txt": data_text(generated, as_run, said_run),
-            "replay_data_float.txt": data_text(
-                generated,
-                anchored(generated, scheme, ready.ctx, trace.wires, trace.values, settled),
-                f"{about_run}: anchored on the run, each block's reads in single precision",
-            ),
-        },
-        scheme.data(),
-        {k: data[k] for k in ("motor", "conditions", "load", "shaft", "application") if data.get(k) is not None},
-    )
-    replay = (
-        replay_in(files_at) if run_replay else {"ran": False, "passed": None, "said": "the replay was not asked for"}
-    )
-    about = {
-        "label": label,
+    return {
+        "replay_data.txt": data_text(generated, as_run, said_run),
+        "replay_data_float.txt": data_text(
+            generated,
+            anchored(generated, scheme, ready.ctx, trace, settled),
+            f"{about_run}: anchored on the run, each block's reads in single precision",
+        ),
+    }
+
+
+def _about(ready: Ready) -> dict:
+    """What the bundle's README says the law is for: the scheme, the design and its timing."""
+    scheme = ready.scheme
+    return {
+        "label": _label(scheme),
         "id": scheme.id,
         "design": _design_lines(ready.design),
         "ts": ready.ctx.ts0,
@@ -157,7 +174,52 @@ def made_for(data: dict, workspace: Workspace, run_replay: bool = True) -> Made:
         "test": ready.kind,
         "f_sw": ready.design.f_sw,
     }
-    files_at["README.md"] = readme(generated, about, replay)
+
+
+def firmware_of(ready: Ready, generated: Generated) -> fw_project.Made:
+    """The firmware project of the bundle (firmware/stm32g4/): the fixed template, its levels from
+    the design's limits and the switch's ratings."""
+    device = ready.rest.get("device")
+    ratings = None if device is None else device.ratings
+    return fw_project.project(
+        generated,
+        ready.design,
+        (ready.ctx.ts0, bool(ready.ctx.delay)),
+        scenario._encoded(ready.scheme),
+        (None, None, None) if ratings is None else (ratings.v_max, ratings.tj_max, ratings.i_pulsed),
+    )
+
+
+def made_for(data: dict, workspace: Workspace, run_replay: bool = True) -> Made:
+    """The bundle for a lab request, with its parts."""
+    ready = prepared(data, workspace)
+    check(ready.compiled)
+    _without_handback(ready.compiled)
+    generated = generate(ready.compiled, ready.ctx, _design_lines(ready.design))
+    ran = _ran(data, workspace, ready)
+    trace = ran.trace
+    scheme = ready.scheme
+    files_at = files_of(
+        generated,
+        replay_c(generated, scales(generated, ready.design)),
+        _replay_data(generated, ready, trace),
+        scheme.data(),
+        {k: data[k] for k in ("motor", "conditions", "load", "shaft", "application") if data.get(k) is not None},
+    )
+    files_at |= link.bundled(generated, ready.ctx.ts0, ready.ctx.delay)
+    firmware = firmware_of(ready, generated)
+    files_at |= {f"firmware/{fw_project.CHIP}/{name}": text for name, text in firmware.files.items()}
+    replay = (
+        replay_in(files_at) if run_replay else {"ran": False, "passed": None, "said": "the replay was not asked for"}
+    )
+    held = mcu.carried(data.get("controller"))
+    chip = None if held is None else mcu.resolved(held)
+    replay |= _law_in_float(ready, str(replay["said"]), chip)
+    about = _about(ready)
+    files_at["README.md"] = readme(generated, about, replay) + "\n" + "\n".join(fw_project.readme(firmware))
+    if chip is not None:
+        files_at["TARGET.md"] = target_md(chip, ready.design.f_sw, 1.0 / ready.ctx.ts0)
+        files_at["README.md"] += "\n" + target_line(chip)
     front = _front_end(ran, data, workspace, files_at, about["design"], run_replay)
     answer = {
         "scheme": scheme.id,
@@ -173,6 +235,8 @@ def made_for(data: dict, workspace: Workspace, run_replay: bool = True) -> Made:
         "chips": listed(),
         "front_end": front,
     }
+    if chip is not None:
+        answer["target"] = target_of(chip)
     return Made(answer, files_at, generated, about)
 
 
@@ -189,7 +253,12 @@ def _front_end(ran, data: dict, workspace: Workspace, files_at: dict, design: li
     made = linking.c_files(link, design)
     files_at.update(made)
     not_run = {"ran": False, "passed": None, "said": "the replay was not asked for"}
-    replay = front_end_c.replay(made) if run_replay else not_run
+    if not run_replay:
+        replay = not_run
+    elif any(name.startswith("t_type/") for name in made):
+        replay = tl_cg.replay(made)
+    else:
+        replay = front_end_c.replay(made)
     files_at["README.md"] += "\n" + "\n".join(linking.c_readme(link, replay))
     return {"stage": link.read["stage"], "name": link.read["name"], "replay": replay, "files": sorted(made)}
 
@@ -208,7 +277,6 @@ def export_c(
     scenario: dict | None = None,
     device: str | None = None,
     out: str | Path | None = None,
-    workspace: Workspace | None = None,
     replay: bool = True,
 ) -> dict[str, Any]:
     """The C export of a scheme for a design, for a caller in Python.
@@ -218,25 +286,18 @@ def export_c(
     the design); `scenario` the test replayed (None: its default). With `out` the zip is
     written there and its path returned; without, its bytes. Returns {"path" | "bytes",
     "replay", "scheme", "files", ...}. Refusals are `motionsim.errors.Refusal`."""
-    if workspace is None:
-        with tempfile.TemporaryDirectory() as temporary:
-            return export_c(
-                design,
-                scheme,
-                scenario=scenario,
-                device=device,
-                out=out,
-                workspace=Workspace(Path(temporary)),
-                replay=replay,
-            )
-    request = dict(design) if isinstance(design, dict) else _design_file(design, workspace, device)
-    if device and isinstance(design, dict):
-        request["device"] = device
-    if scheme is not None:
-        request["scheme"] = scheme
-    if scenario is not None:
-        request["scenario"] = scenario
-    made = bundle(request, workspace, run_replay=replay)
+    # A caller in Python has no folder of devices of its own: the export is made in one that
+    # lasts as long as the call.
+    with tempfile.TemporaryDirectory() as temporary:
+        workspace = Workspace(Path(temporary))
+        request = dict(design) if isinstance(design, dict) else _design_file(design, workspace, device)
+        if device and isinstance(design, dict):
+            request["device"] = device
+        if scheme is not None:
+            request["scheme"] = scheme
+        if scenario is not None:
+            request["scenario"] = scenario
+        made = bundle(request, workspace, run_replay=replay)
     raw = made.pop("zip")
     if out is None:
         return made | {"bytes": raw}

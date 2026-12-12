@@ -46,7 +46,8 @@ import numpy as np
 from motionsim.control.blocks import Context
 from motionsim.control.codegen.firmware import outside
 from motionsim.control.codegen.unit import one_line
-from motionsim.control.codegen.writer import Generated
+from motionsim.control.codegen.writer import COUNT, Generated, taken
+from motionsim.control.kernel import Trace
 from motionsim.control.observers import wrapped
 from motionsim.control.presets import Design
 from motionsim.control.scheme import SOURCES, Scheme, compile_scheme
@@ -84,23 +85,30 @@ class Recording:
 
 
 def _sources(generated: Generated, names: list[str], values: np.ndarray) -> np.ndarray:
-    """The kernel's own wires at each instant, the angle brought within half a turn where no
-    encoder reads it as it is."""
+    """The kernel's own wires at each instant, the angle brought within half a turn as a sensor
+    gives it, where it is not counted by an encoder (which counts the shaft's whole angle)."""
     out = values[:, : len(SOURCES)].astype(float).copy()
     assert names[: len(SOURCES)] == list(SOURCES)
-    if not generated.raw_angle:
+    if generated.encoder is None:
         k = names.index("plant.theta_e")
         out[:, k] = [wrapped(float(x)) for x in out[:, k]]
     return out
 
 
 def _inputs(generated: Generated, sources: np.ndarray) -> np.ndarray:
+    """What the law is handed at each instant: its inputs' wires, an encoder's count made of the angle."""
     places = [list(SOURCES).index(wire) for wire, _, _ in generated.inputs]
-    return sources[:, places]
+    out = sources[:, places].copy()
+    for k, (_, member, _) in enumerate(generated.inputs):
+        if member == COUNT:
+            out[:, k] = [generated.sensed(member, float(x)) for x in out[:, k]]
+    return out
 
 
-def recorded(generated: Generated, names: list[str], values: np.ndarray, settled: dict | None) -> Recording:
-    """The lab run itself: its inputs, and every wire as the engine wrote it."""
+def recorded(generated: Generated, trace: Trace, settled: dict | None) -> Recording:
+    """The lab run itself (`trace`, from the state it was `settled` in): its inputs, and every
+    wire as the engine wrote it."""
+    names, values = trace.wires, trace.values
     at = {n: k for k, n in enumerate(names)}
     wires = values[:, [at[w.name] for w in generated.wires]].astype(float)
     return Recording(_inputs(generated, _sources(generated, names, values)), wires, _settled(settled))
@@ -137,18 +145,14 @@ def _anchored(
 
 
 def anchored(
-    generated: Generated,
-    scheme: Scheme,
-    ctx: Context,
-    names: list[str],
-    values: np.ndarray,
-    settled: dict | None,
-    single: bool = True,
+    generated: Generated, scheme: Scheme, ctx: Context, trace: Trace, settled: dict | None, single: bool = True
 ) -> Recording:
-    """The single-precision build's replay: the run's inputs rounded to single precision, the
-    run's wires to anchor on, and the engine's blocks on those reads as the wires expected.
-    With `single` false, the same in double precision: for a scheme that closes a loop inside
-    the controller (INNER_LOOPS), which a free replay with no motor would amplify."""
+    """The single-precision build's replay of a lab run (`trace`, from the state it was
+    `settled` in): the run's inputs rounded to single precision, the run's wires to anchor on,
+    and the engine's blocks on those reads as the wires expected. With `single` false, the same
+    in double precision: for a scheme that closes a loop inside the controller (INNER_LOOPS),
+    which a free replay with no motor would amplify."""
+    names, values = trace.wires, trace.values
     sources = _sources(generated, names, values)
     if single:
         sources = sources.astype(np.float32).astype(float)
@@ -179,8 +183,8 @@ def data_text(generated: Generated, rec: Recording, about: str) -> str:
     return "\n".join(head) + "\n" + body + "\n"
 
 
-def scales(generated: Generated, design: Design) -> list[float]:
-    """The drive's full scale in each wire's unit (0 where it has none: the run's own largest)."""
+def scale_of(unit: str, design: Design) -> float:
+    """The drive's full scale in a unit (0 where it has none: the run's own largest is taken)."""
     by_unit = {
         "A": design.limit,
         "V": design.v_dc,
@@ -190,7 +194,12 @@ def scales(generated: Generated, design: Design) -> list[float]:
         "": 1.0,
         "Wb": design.psi,
     }
-    return [float(by_unit.get(w.unit, 0.0)) for w in generated.wires]
+    return float(by_unit.get(unit, 0.0))
+
+
+def scales(generated: Generated, design: Design) -> list[float]:
+    """The drive's full scale in each wire's unit (0 where it has none: the run's own largest)."""
+    return [scale_of(w.unit, design) for w in generated.wires]
 
 
 def replay_c(generated: Generated, wire_scales: list[float]) -> str:
@@ -201,7 +210,7 @@ def replay_c(generated: Generated, wire_scales: list[float]) -> str:
     angle = ", ".join("1" if w.unit == "rad" else "0" for w in generated.wires)
     scale = ", ".join(repr(s) for s in wire_scales)
     block = ", ".join(str(w.block) for w in generated.wires)
-    take = "\n".join(f"    in->{m} = (ms_real)v[{k}];" for k, (_, m, _) in enumerate(generated.inputs))
+    take = "\n".join(f"    in->{m} = {taken(m, f'v[{k}]')};" for k, (_, m, _) in enumerate(generated.inputs))
     tables = f"""#define N_IN {n_in}
 #define N_WIRES {n_w}
 

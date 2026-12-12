@@ -20,7 +20,7 @@ import pytest
 from evals.reader import score, sheets
 from motionsim.engine import OperatingPoint
 from motionsim.engine.mosfet import charge_energies
-from motionsim.event import Detail, switching_event
+from motionsim.event import Counted, Detail, switching_event
 from motionsim.event.check import against_datasheet
 from motionsim.event.defaults import CHANNEL_POWER
 from motionsim.fit import build_device
@@ -83,7 +83,7 @@ def test_a_field_effect_transistors_current_rises_as_its_gate_charge_says(name) 
     )
     e_on, e_off = (float(e[0]) for e in charge_energies(device.switch, np.array([current]), op, 25.0, sheet.technology))
     given = Detail(l_loop=0.3e-9, l_cs=0.0, rg_on=rg, rg_off=rg, v_on=drive, v_off=0.0)
-    ev = switching_event(device, v_dc=v_dc, current=current, tj=25.0, e_on=e_on, e_off=e_off, given=given)
+    ev = switching_event(device, v_dc=v_dc, current=current, tj=25.0, counted=Counted(e_on, e_off), given=given)
     c_in = c.q_gs / c.v_plateau
     v_th = c.q_g_th / c_in
     n = CHANNEL_POWER[family(sheet.technology)]  # how the channel's current rises above threshold

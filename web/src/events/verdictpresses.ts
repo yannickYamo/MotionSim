@@ -6,7 +6,8 @@ import { deep } from "../engine/deep";
 import { save } from "../state";
 import { app, draw, ui } from "../store";
 import { moreRows } from "../views/comparison";
-import { at, say } from "../views/html";
+import { at, reduced, say } from "../views/html";
+import { openTo, pressLevel } from "../views/answerlevel";
 
 /** The rows of one device and of the stage around it, opened or shut in the table. */
 export function toggleMoreRows(): void {
@@ -31,6 +32,7 @@ export function useThisLoad(): void {
 export function openFinding(fold: string): void {
   const { state } = app;
   ui.folds.set(fold, true);
+  openTo(1);
   if (state.tab !== "proposal") {
     state.tab = "proposal";
     save(state);
@@ -38,9 +40,10 @@ export function openFinding(fold: string): void {
   draw.panel(true);
   const row = at<HTMLDetailsElement>(`details[data-fold="${CSS.escape(fold)}"]`);
   if (row) row.open = true;
-  const summary = row?.querySelector<HTMLElement>("summary");
-  summary?.scrollIntoView({ block: "nearest" });
-  summary?.focus({ preventScroll: true });
+  // A finding said whole in a line of its own (the motion's) takes the keyboard itself.
+  const to = row?.querySelector<HTMLElement>("summary") ?? at<HTMLElement>(`[data-finding="${CSS.escape(fold)}"]`);
+  to?.scrollIntoView({ block: "nearest" });
+  to?.focus({ preventScroll: true });
 }
 
 /** The lab plan, from its line on the verdict: the Limits tab opened at the plan itself. */
@@ -56,4 +59,30 @@ export function openLabPlan(): void {
     head.scrollIntoView({ block: "start" });
   }
   void deep();
+}
+
+/** A press of the answer's levels: the next level opened, or the one it opened shut. Shut to
+ *  the verdict, the tabs go back to the verdict's. What opens comes in once, plainly. */
+export function openLevel(el: HTMLElement): void {
+  const asked = Number(el.dataset.answerLevel) === 2 ? 2 : 1;
+  const level = pressLevel(asked);
+  ui.answerLevel = level;
+  if (level < 2 && app.state.tab !== "proposal") {
+    app.state.tab = "proposal";
+    save(app.state);
+  }
+  draw.panel(true);
+  const opened = at<HTMLElement>(`[data-level-body="${asked}"]:not([hidden])`);
+  if (opened && !reduced()) opened.classList.add("is-opening");
+  at<HTMLElement>(`[data-answer-level="${asked}"]`)?.focus({ preventScroll: true });
+  if (level === 2) void deep();
+}
+
+/** To a place of the journey's end (the bench, the Design Pack): brought into view, the
+ *  keyboard on it. */
+export function toPlace(el: HTMLElement): void {
+  const place = at<HTMLElement>(`#${CSS.escape(el.dataset.toPlace ?? "")}`);
+  if (!place) return;
+  place.scrollIntoView({ block: "start", behavior: reduced() ? "auto" : "smooth" });
+  place.focus({ preventScroll: true });
 }

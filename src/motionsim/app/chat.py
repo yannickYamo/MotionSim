@@ -5,6 +5,11 @@ on a bench of its own whose writes are logged with the source "chat": every figu
 through the checks the page's requests go through, a refusal comes back to it by the figure at
 fault, and every change shows on the page with Undo.
 
+"Describe it" on the first screen is the same chat asked for a draft (`Chat.draft`): Haiku, once,
+with one tool whose input is the draft (the product and what it must do, each figure with the words
+it came from). What comes back is checked against the products and their requirements here, and a
+figure outside its requirement's bounds is left proposed: nothing the model says is taken unread.
+
 Two models, never a larger one. Haiku reads every message first, with the tools that read and
 one more, `hand_to_designer`, that hands a request to change the design or the lab to Sonnet,
 which has the tools that write. What is fixed (the instructions, the user's and the agent's
@@ -19,8 +24,10 @@ from __future__ import annotations
 
 import asyncio
 import json
+import math
 import threading
 from collections.abc import Callable
+from dataclasses import dataclass
 from typing import Any
 
 from motionsim.observe import provider
@@ -71,6 +78,94 @@ sentences what you changed and what the run or the results now say; the user can
 from the page."""
 
 
+DRAFT = "draft_design"
+DRAFTER = """You turn a few sentences about a product an engineer is designing into a draft of what \
+it must do, for MotionSim. Call draft_design once. Choose the one product below it is, or "none" \
+when it is none of them. Give a requirement only where the user's words give its figure (convert \
+units where needed), with the words it came from; leave every other one out: MotionSim proposes \
+it. Never guess a figure. Do not name a semiconductor maker or a real part number."""
+
+
+def _products() -> dict[str, tuple[str, str]]:
+    """The products a draft may name: the page's id, its words and the application its requirements
+    are asked under (service/requirements.py)."""
+    from motionsim.service.requirements import UNIT_LABELS
+    from motionsim.service.workspace import USES
+
+    drives = {k: (u.said, u.application) for k, u in USES.items()}
+    return drives | {k: (label.lower(), k) for k, label in UNIT_LABELS.items()}
+
+
+def _draft_tool() -> dict:
+    """The one tool of a draft: its input is the draft. Each product's requirements are listed in
+    its description, by id, with their units and bounds."""
+    from motionsim.service.requirements import NEEDS
+
+    lines = []
+    for key, (words, app) in _products().items():
+        needs = "; ".join(f"{n.id}: {n.label} in {n.unit}, {n.low:g} to {n.high:g}" for n in NEEDS.get(app, ()))
+        lines.append(f"{key} ({words}): {needs or 'sized from its design point'}")
+    figure = {
+        "type": "object",
+        "properties": {
+            "id": {"type": "string"},
+            "value": {"type": "number"},
+            "words": {"type": "string", "description": "the user's words it came from"},
+        },
+        "required": ["id", "value", "words"],
+    }
+    return {
+        "name": DRAFT,
+        "description": "The draft of what the product must do. Products and their requirements:\n" + "\n".join(lines),
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "product": {"type": "string", "enum": [*_products(), "none"]},
+                "why": {"type": "string", "description": "one line: why this product"},
+                "requirements": {"type": "array", "items": figure},
+            },
+            "required": ["product", "why", "requirements"],
+        },
+    }
+
+
+def _figure(value: object) -> float | None:
+    """A figure as the model gave it, or None where it is not one."""
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        return None
+    return float(value) if math.isfinite(value) else None
+
+
+def draft_of(given: dict) -> dict:
+    """The model's draft checked here: a product of ours or none, and for each of its requirements
+    the figure said (inside its bounds) with its words, else proposed. Never more than ours."""
+    from motionsim.service.requirements import NEEDS
+
+    products = _products()
+    product = given.get("product")
+    if not isinstance(product, str) or product not in products:
+        return {"product": None, "label": None, "why": "", "requirements": []}
+    words, app = products[product]
+    said = {r.get("id"): r for r in given.get("requirements") or [] if isinstance(r, dict)}
+    rows = []
+    for need in NEEDS.get(app, ()):
+        r = said.get(need.id) or {}
+        value = _figure(r.get("value"))
+        inside = value is not None and need.low <= value <= need.high
+        rows.append(
+            {
+                "key": f"{app}.{need.id}",
+                "label": need.label,
+                "unit": need.unit,
+                "value": value if inside else None,
+                "prov": "said" if inside else "proposed",
+                "words": str(r.get("words") or "")[:200],
+                "outside": value is not None and not inside,
+            }
+        )
+    return {"product": product, "label": words, "why": str(given.get("why") or "")[:300], "requirements": rows}
+
+
 class ChatUnavailable(RuntimeError):
     """No Anthropic key, or the library is not installed: said to the user as such."""
 
@@ -94,6 +189,16 @@ def _guides() -> str:
     from motionsim.app.agent import _guide
 
     return "\n\n".join(f"<guide name={name!r}>\n{_guide(name)}\n</guide>" for name in ("GUIDE", "agent"))
+
+
+@dataclass(frozen=True)
+class Asked:
+    """What one model is asked: its instructions, the tools it may call and the conversation so far."""
+
+    model: str  # ANSWER_MODEL or DESIGN_MODEL
+    system: list  # the instructions and guides, as the model's library takes them
+    tools: list  # the tools this model may call
+    messages: list  # the conversation, ending with the user's message
 
 
 class Chat:
@@ -146,7 +251,8 @@ class Chat:
             asked = [*self.history[-KEPT_TURNS:], {"role": "user", "content": message}]
             spent: dict[str, list[int]] = {}
             changes: list[str] = []
-            text, handed = self._loop(client, ANSWER_MODEL, self.system, self._answer_tools(), asked, spent, changes)
+            first = Asked(ANSWER_MODEL, self.system, self._answer_tools(), asked)
+            text, handed = self._loop(client, first, spent, changes)
             model = ANSWER_MODEL
             if handed is not None:
                 system = [*self.system, {"type": "text", "text": DESIGNER}]
@@ -154,10 +260,40 @@ class Chat:
                     *self.history[-KEPT_TURNS:],
                     {"role": "user", "content": f"{message}\n\n(Handed over: {handed})"},
                 ]
-                text, _ = self._loop(client, DESIGN_MODEL, system, self.tools, asked, spent, changes)
+                text, _ = self._loop(client, Asked(DESIGN_MODEL, system, self.tools, asked), spent, changes)
                 model = DESIGN_MODEL
             self.history += [{"role": "user", "content": message}, {"role": "assistant", "content": text}]
             return {"reply": text, "model": model, "changes": changes, "cost": _cost(spent)}
+
+    def draft(self, message: str) -> dict:
+        """Describe it: a few sentences made a draft of what the product must do, in one call of the
+        answering model with the draft as its one tool. Nothing is written to the session."""
+        message = message.strip()[:MOST_MESSAGE]
+        if not message:
+            return {"draft": None, "reply": "Say what it must do in a few sentences.", "cost": 0.0}
+        with self.lock:
+            try:
+                client = self.client_of()
+            except ChatUnavailable as why:
+                return {"draft": None, "reply": _sentence(why), "cost": 0.0}
+            spent: dict[str, list[int]] = {}
+            response = client.messages.create(
+                model=ANSWER_MODEL,
+                max_tokens=MOST_TOKENS[ANSWER_MODEL],
+                system=[{"type": "text", "text": DRAFTER}],
+                tools=[_draft_tool()],
+                tool_choice={"type": "tool", "name": DRAFT},
+                messages=[{"role": "user", "content": message}],
+            )
+            _spent(spent, ANSWER_MODEL, response.usage)
+            used = next((b for b in response.content if b.type == "tool_use" and b.name == DRAFT), None)
+            if used is None:
+                return {
+                    "draft": None,
+                    "reply": "No draft came back: say the product and a figure or two.",
+                    "cost": _cost(spent),
+                }
+            return {"draft": draft_of(dict(used.input or {})), "reply": "", "cost": _cost(spent)}
 
     def ready(self) -> dict:
         """Whether it can answer, and why not: a client is made, no model is asked."""
@@ -170,11 +306,10 @@ class Chat:
     def _answer_tools(self) -> list[dict]:
         return self.reading
 
-    def _loop(
-        self, client: Any, model: str, system: list, tools: list, messages: list, spent: dict, changes: list
-    ) -> tuple[str, str | None]:
+    def _loop(self, client: Any, asked: Asked, spent: dict, changes: list) -> tuple[str, str | None]:
         """Calls of one model with its tools until it answers; the request it handed over, if it did."""
-        messages = list(messages)
+        model, system, tools = asked.model, asked.system, asked.tools
+        messages = list(asked.messages)
         for _ in range(MOST_STEPS[model]):
             response = client.messages.create(
                 model=model, max_tokens=MOST_TOKENS[model], system=system, tools=tools, messages=messages

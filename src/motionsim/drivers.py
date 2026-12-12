@@ -10,7 +10,7 @@ from motionsim.device.schema import Device
 from motionsim.engine.limits import hottest
 from motionsim.engine.link import capacitor_ripple, phase_ripple, states_capacitor, states_ripple
 from motionsim.engine.notes import Code, Note
-from motionsim.engine.solver import OperatingPoint, Result, ThermalRunaway, solve_roles
+from motionsim.engine.solver import OperatingPoint, Result, Said, Solving, Span, ThermalRunaway, solve_roles
 from motionsim.motor.stage import Stage, Unreachable
 from motionsim.text import written
 
@@ -100,28 +100,39 @@ def _usable(device: Device, base: OperatingPoint, i_peak: float) -> float:
     return float(min(usable, 1.0))
 
 
+@dataclass(frozen=True)
+class Asking:
+    """How a motor point is asked for."""
+
+    least_current: float | None = None  # A peak, the current a drive running open loop holds
+    # False: the engine's own answer for the fundamental alone, with no current ripple at the
+    # switching frequency and no voltage lost in the stage.
+    ripple: bool = True
+    # False: the range across the thermal assumptions is left out, for a search that only
+    # needs the typical value.
+    spread: bool = True
+
+
+WHOLE = Asking()
+
+
 def at_speed_and_torque(
-    device: Device,
-    motor,
-    rpm: float,
-    torque: float,
-    base: OperatingPoint,
-    *,
-    least_current: float | None = None,
-    ripple: bool = True,
-    spread: bool = True,
+    device: Device, motor, rpm: float, torque: float, base: OperatingPoint, how: Asking = WHOLE
 ) -> MotorPoint:
     """Solve the power stage at a motor speed and torque.
 
     base supplies what the motor does not decide: DC voltage, switching
     frequency, PWM scheme, sink temperature, dead time and gate drive.
-    least_current, in amps peak, is the current a drive running open loop holds.
-    ripple=False gives the engine's own answer for the fundamental alone: no current ripple
-    at the switching frequency and no voltage lost in the stage.
-    spread=False leaves out the range across the thermal assumptions, for a search that
-    only needs the typical value.
     """
-    stage = _motor_stage(device, motor, rpm, torque, base, least_current, ripple)
+    stage = _motor_stage(device, motor, rpm, torque, base, how)
+    return stage_solved(device, stage, base, ripple=how.ripple, spread=how.spread)
+
+
+def stage_solved(
+    device: Device, stage: Stage, base: OperatingPoint, *, ripple: bool = True, spread: bool = True
+) -> MotorPoint:
+    """The power stage solved at what the motor asks of it (see `_motor_stage`): the second
+    half of `at_speed_and_torque`, for whoever has asked the motor already."""
     capacitor = states_capacitor(stage.states) if stage.states else capacitor_ripple(stage.roles)
     # The stage handed back is the motor's own, at the fundamental. What is solved carries
     # the ripple as well.
@@ -130,11 +141,9 @@ def at_speed_and_torque(
         device,
         solved.roles,
         base,
-        period=stage.period,
-        p_out=stage.p_electrical,
-        extra_notes=stage.notes,
-        stalled=stage.stalled,
-        spread=spread,
+        Span(stage.period, stage.p_electrical, stage.stalled),
+        said=Said(notes=stage.notes),
+        how=Solving(spread=spread),
     )
     return MotorPoint(
         stage=stage,
@@ -150,8 +159,7 @@ def _motor_stage(
     rpm: float,
     torque: float,
     base: OperatingPoint,
-    least_current: float | None,
-    ripple: bool,
+    how: Asking = WHOLE,
 ) -> Stage:
     """What the motor asks of the stage at a speed and torque, at the fundamental: with the
     voltage the stage can really give where ripple is asked for, the current an open-loop
@@ -162,7 +170,7 @@ def _motor_stage(
     asked = torque + (np.sign(rpm) * iron / w if iron else 0.0)
     notes: list[str] = []
     stage = motor.stage(rpm, asked, base.v_dc, base.pwm)
-    if ripple:
+    if how.ripple:
         # What the stage can give depends on the current, which depends on what it can give:
         # once round is enough, since the drop moves the current little.
         usable = _usable(device, base, stage.i_peak)
@@ -177,8 +185,8 @@ def _motor_stage(
                     "the devices' own drop); the motor's reach is worked out with that",
                 )
             )
-    if least_current:
-        stage = _raised(motor, stage, rpm, torque, base, least_current)
+    if how.least_current:
+        stage = _raised(motor, stage, rpm, torque, base, how.least_current)
     if iron:
         notes.append(
             Note(

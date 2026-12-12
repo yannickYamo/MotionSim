@@ -131,7 +131,7 @@ describe("the verdict card", () => {
     expect(host.textContent).toContain("(70°→62.8° against as tuned)");
     // A lever on the design's own figures takes the page to the step where it is set.
     const pulls = [...host.querySelectorAll<HTMLButtonElement>("#lab-verdict-all .lab-finding-pull")];
-    expect(pulls.map((b) => b.textContent)).toContain("Set the switching frequency · Supply and point");
+    expect(pulls.map((b) => b.textContent)).toContain("Set the switching frequency · Power switch");
     const button = pulls.find((b) => /^Lower /.test(b.textContent ?? ""))!;
     expect(button.textContent).toMatch(/^Lower .*current regulator/i);
     act(() => {
@@ -173,16 +173,16 @@ describe("the verdict card", () => {
     expect(leverWords({ kind: "scheme", to: presets.schemes[1].id }, presets)).toBe(
       `Try ${presets.schemes[1].label.toLowerCase()}`,
     );
-    expect(leverWords({ kind: "design", param: "f_sw" }, presets)).toBe(
-      "Set the switching frequency · Supply and point",
+    expect(leverWords({ kind: "design", param: "f_sw" }, presets)).toBe("Set the switching frequency · Power switch");
+    // The control step's fix: the switching frequency it fits at, set in one press.
+    expect(leverWords({ kind: "design", param: "f_sw", to: 26700 }, presets)).toBe(
+      "Set the switching frequency to 26.7 kHz · Power switch",
     );
     expect(leverWords({ kind: "design", param: "v_dc" }, presets)).toBeNull();
     // The link of a drive fed from the mains: its levers are on the design's own steps.
-    expect(leverWords({ kind: "design", param: "fe_link" }, presets)).toBe(
-      "The two controls, tied or not · Supply and point",
-    );
-    expect(leverWords({ kind: "design", param: "front_end" }, presets)).toBe("Change the front end · Supply and point");
-    expect(leverWords({ kind: "design", param: "c_link" }, presets)).toBe("Set the link capacitance · Load");
+    expect(leverWords({ kind: "design", param: "fe_link" }, presets)).toBe("The two controls, tied or not · Front end");
+    expect(leverWords({ kind: "design", param: "front_end" }, presets)).toBe("Change the front end · Front end");
+    expect(leverWords({ kind: "design", param: "c_link" }, presets)).toBe("Set the link capacitance · Power budget");
   });
 
   it("writes a figure a lever sets to at three figures with its unit, never as the arithmetic left it", () => {

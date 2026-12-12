@@ -39,14 +39,14 @@ function drawEverything(): void {
   connect();
   app.setup = structuredClone(setup);
   Object.assign(app.state, { devices: ["example-mosfet"], added: ["example-mosfet"], focus: "example-mosfet" });
-  app.state.reached = 4;
+  app.state.reached = 7;
   Object.assign(res, { stage: answers.stage.stage, advice: answers.stage.advice });
   Object.assign(res, { proposal: answers.proposal, cycle: answers.cycle });
   res.presets = { key: "k", list: answers.loads.loads as never };
   ui.notes.clear();
-  for (const step of [0, 1, 2, 3, 4]) {
+  for (const step of [0, 1, 2, 3, 4, 5, 6, 7]) {
     app.state.step = step;
-    for (const tab of step === 4 ? TABS : TABS.slice(0, 1)) {
+    for (const tab of step === 7 ? TABS : TABS.slice(0, 1)) {
       app.state.tab = tab;
       renderRail();
       renderPanel();

@@ -49,12 +49,21 @@ class StageError:
     hardware: float
 
 
-def stage_error(
-    t_dead_sim: float, drop_sim: float, t_dead: float, drop: float, f_sw: float, v_dc: float, kept: float
-) -> StageError:
-    """The stage's part: the dead time's slice of the supply and the device's drop, each times
-    the share not compensated (`kept`)."""
-    return StageError(kept * (t_dead_sim * f_sw * v_dc + drop_sim), kept * (t_dead * f_sw * v_dc + drop))
+@dataclass(frozen=True)
+class StageLoss:
+    """What a stage keeps of a phase's voltage: its dead time and its device's drop."""
+
+    t_dead: float  # s
+    drop: float  # V
+
+
+def stage_error(simulated: StageLoss, hardware: StageLoss, f_sw: float, v_dc: float, kept: float) -> StageError:
+    """The stage's part, for the stage the run simulates and for a real one: the dead time's
+    slice of the supply and the device's drop, each times the share not compensated (`kept`)."""
+    return StageError(
+        kept * (simulated.t_dead * f_sw * v_dc + simulated.drop),
+        kept * (hardware.t_dead * f_sw * v_dc + hardware.drop),
+    )
 
 
 def uncompensated(compiled: Compiled) -> float:

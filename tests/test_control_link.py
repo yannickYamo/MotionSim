@@ -270,6 +270,19 @@ def test_the_bundle_carries_the_front_end_s_controller_and_its_replay(ws, servo)
     assert "#define FE_FEED_FORWARD 1" in source and "Totem-pole PFC on 230 V, 50 Hz, one phase" in source
 
 
+def test_a_t_type_front_end_asked_for_runs_on_its_own_loops_and_exports_them(ws, servo) -> None:
+    if compiler() is None:
+        pytest.skip("no C compiler on this machine")
+    from motionsim.service.control.export_c import bundle
+
+    asked = design(ws, mains=THREE, v_dc=680, topology="t_type") | {"scheme": servo, "scenario": {"kind": "load_step"}}
+    made = bundle(asked, ws)
+    front = made["front_end"]
+    assert front["stage"] == "t_type" and front["replay"]["passed"] is True, front["replay"]
+    assert all(name.startswith("t_type/") for name in front["files"])
+    assert front["replay"]["controllers"]["t_type"]["double"]["worst"] == 0.0
+
+
 def test_a_rectifier_has_no_controller_to_export(ws, servo) -> None:
     from motionsim.service.control.export_c import bundle
 
@@ -322,3 +335,21 @@ def test_a_link_under_what_the_motor_uses_is_named_so_and_not_as_a_sag() -> None
     # A link that fell far says how far it fell.
     fell = [f for f in link_findings({"link": LINK | {"v_min": 250.0}}) if f["id"] == "link_sag"]
     assert "sags 140 V" in fell[0]["head"]
+
+
+def test_a_t_type_link_swept_smaller_keeps_its_balance_tuned_for_the_whole(ws, servo, monkeypatch) -> None:
+    # A sweep asks what a smaller or aged capacitor does under the controller tuned for the
+    # whole link: the neutral point's gain too.
+    from motionsim.control import three_level_loops as tl
+
+    tuned_for: list[float] = []
+    real = tl.t_type_tuned
+    monkeypatch.setattr(tl, "t_type_tuned", lambda g, c: tuned_for.append(c) or real(g, c))
+    for share in (1.0, 0.5):
+        asked = design(ws, mains=THREE, v_dc=680, topology="t_type") | {
+            "scheme": servo, "scenario": {"kind": "load_step"}, "link_share": share,
+        }  # fmt: skip
+        status, _ = dispatch("/api/control/run", asked, ws)
+        assert status == 200
+    half = len(tuned_for) // 2
+    assert half and tuned_for[:half] == pytest.approx(tuned_for[half:])

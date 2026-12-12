@@ -11,6 +11,7 @@ import { app, conditionsGiven, ownDevices, pending, picked, res, ui, underTest }
 import type { PartRead } from "../store";
 import { packaging, refusal, waiting } from "./html";
 import { nextButton } from "./rail";
+import { modifyOnStep } from "../actions/blockacts";
 import { reviewBlock, setAsideItem } from "./review";
 import { typedForm } from "./typed";
 
@@ -55,10 +56,13 @@ function deviceRow(d: DeviceSummary): string {
   const name = proposed
     ? `${madeUpName(d)} <span class="tag">not a real part</span>`
     : `${escape(d.name)}${d.example ? ' <span class="tag">made-up part</span>' : ""}`;
-  const facts =
-    `<span class="device-facts">${escape(d.technology)} · ${num(d.v_max)} V · ${num(d.i_nominal)} A</span>` +
-    `<span class="device-facts kind-of-part">${packaging(d)}</span>` +
-    `<span class="device-facts">Switching loss: ${escape(d.switching)}. Model built from ${escape(d.support)}.</span>`;
+  const facts = `<span class="device-facts">${escape(d.technology)} · ${num(d.v_max)} V · ${num(d.i_nominal)} A</span>`;
+  // How the part was modelled, one press away: its kind of package, its switching loss, its model (D402).
+  const modelled =
+    `<details class="more device-modelled"><summary>How it was modelled</summary>` +
+    `<p class="device-facts kind-of-part">${packaging(d)}</p>` +
+    `<p class="device-facts">Switching loss: ${escape(d.switching)}. ` +
+    `Model built from ${escape(d.support)}.</p></details>`;
   const tick = `<input type="checkbox" data-device="${id}" ${on ? "checked" : ""}/>`;
   // Taking a part off is a close mark in the card's top right corner, apart from the link that
   // looks at it; its name says what it does, and so does its tooltip.
@@ -72,7 +76,7 @@ function deviceRow(d: DeviceSummary): string {
     `${open ? "Hide what was read" : "Check what was read"}</button>`;
   return (
     `<li class="device${on ? " is-on" : ""}"><label>${tick}<span class="device-name">${name}</span>${facts}</label>` +
-    `${forget}<div class="device-links">${check}</div>${on ? ruledOutNote(d) : ""}</li>`
+    `${forget}${modelled}<div class="device-links">${check}</div>${on ? ruledOutNote(d) : ""}</li>`
   );
 }
 
@@ -82,23 +86,28 @@ export function dropZone(canRead: boolean, local: boolean): string {
   if (reading && !reading.outcome && !reading.refused) {
     return waiting(/\.pdf$/i.test(reading.name) ? `Reading ${reading.name}.` : `Adding ${reading.name}.`, reading.at);
   }
-  const accepts = canRead ? "its datasheet (PDF), a device file (.yaml)" : "a device file (.device.yaml)";
+  const accepts = local
+    ? "your switch's device file or double-pulse measurements"
+    : "your switch's datasheet (PDF), a device file or double-pulse measurements";
   const elsewhere = local
     ? "This page does not read a datasheet PDF: below is how to make a device file from one on your own machine."
-    : "This page reads a datasheet PDF once your own API key is set, under Settings in the top bar.";
-  const paid =
-    '<span class="quiet">Reading a datasheet is a paid language-model call from this machine, with your key. ' +
-    "It takes a minute or two.</span>";
+    : "Reading a datasheet PDF needs your API key.";
+  const paid = '<span class="quiet">The PDF uses your API key, set under Settings; it takes a minute or two.</span>';
   const kinds = `${canRead ? "application/pdf," : ""}.yaml,.yml,.json`;
   const input = `<input type="file" id="part-file" accept="${kinds}" class="sr"/>`;
-  const invite =
-    `<span><b>Add your device</b> Drop ${accepts}, or your own double-pulse measurements (.json). ` +
-    `Or press to choose a file.</span>`;
+  // What most people have comes first: the datasheet; a device file and measurements after it.
+  const invite = `<span><b class="sr">Add your switch.</b> Drop ${accepts}, or press to choose one.</span>`;
   // With no part chosen yet, the drop is the step's next action.
   const next = app.state.devices.length ? "" : " is-next";
+  // With no key, the one press to set it is beside the drop, not inside it (a press in a label opens the file).
+  const setKey =
+    canRead || local
+      ? ""
+      : `<p class="quiet small key-missing">${elsewhere} <button type="button" class="link" data-settings>` +
+        `${icon("settings")}Set it</button></p>`;
   return (
     `<label class="drop big${next}" id="drop">${input}${icon("upload")}${invite}` +
-    `${canRead ? "" : `<span class="quiet">${elsewhere}</span>`}${canRead ? paid : ""}</label>`
+    `${canRead ? paid : local ? `<span class="quiet">${elsewhere}</span>` : ""}</label>${setKey}`
   );
 }
 
@@ -166,8 +175,9 @@ function partList(parts: DeviceSummary[]): string {
     : "Ticked: this is the part under test.";
   const rows = parts.map(deviceRow).join("");
   // The one part on the page is the switch proposed for the application: said as that, with no tick to explain.
+  // Under the switch's Modify the panel's heading already names it: one heading, one name (D402).
   if (!many && parts[0].id === app.state.application)
-    return `<h3>The switch we propose</h3><ul class="devices">${rows}</ul>`;
+    return `${modifyOnStep() ? "" : "<h3>The switch we propose</h3>"}<ul class="devices">${rows}</ul>`;
   return `<h3>Your ${many ? "parts" : "part"}</h3><p class="quiet">${said}</p><ul class="devices">${rows}</ul>`;
 }
 
@@ -203,7 +213,7 @@ function pickOption(d: DeviceSummary, on: boolean): string {
 /** The made-up parts as one list to choose from, and one press to walk through with it. The
  *  list is a select-only combobox (WAI-ARIA's pattern): a native select cannot show a part's
  *  rating and application on two aligned lines, and draws the system's own list. */
-export function examplePick(spare: DeviceSummary[], label: string, own = ""): string {
+function examplePick(spare: DeviceSummary[], label: string, own = ""): string {
   const chosen = spare.find((d) => d.id === picked.id) ?? spare[0];
   const open = picked.open;
   const use = chosen.use ? `<span class="pick-use">${escape(sentence(chosen.use))}</span>` : "";
@@ -335,6 +345,8 @@ function chosenFor(): string {
     : "";
   // Another application is another design: the way to it is the page's own start over, which asks first.
   const change = `<button type="button" class="link" data-change-application>Change</button>`;
+  // Under the switch's Modify the application is another step's: only what it means for the part is said.
+  if (modifyOnStep()) return alert;
   return `<p class="quiet small chosen-for">Application: ${escape(made.use)}. ${change}</p>${alert}`;
 }
 
@@ -342,10 +354,15 @@ export function devicesPanel(): string {
   const { lead, body } = routes(false);
   // The board is given with the switching event, in its fold: said here, with no control.
   // Said only once there is a part whose switching event it would serve.
-  const boardNote = app.state.devices.length
-    ? `<p class="aside quiet small">Board file (KiCad, IPC-2581): give it with the switching event for its loop ` +
-      `inductances.</p>`
-    : "";
-  return `<h2 tabindex="-1">The device you want to test</h2>${lead}${chosenFor()}
-${body}${boardNote}${setupFiles()}${nextButton(DEVICE)}`;
+  // Under the switch's Modify, the switch's own figures only: no board, no design file.
+  const own = modifyOnStep();
+  const boardNote =
+    app.state.devices.length && !own
+      ? `<p class="aside quiet small">Board file (KiCad, IPC-2581): give it with the switching event for its loop ` +
+        `inductances.</p>`
+      : "";
+  // Under Modify the header names the block: the panel opens on the part itself, with no lead.
+  const head = own ? `<h2 tabindex="-1">Its part</h2>` : `<h2 tabindex="-1">The device you want to test</h2>${lead}`;
+  return `${head}${chosenFor()}
+${body}${boardNote}${own ? "" : setupFiles()}${nextButton(DEVICE)}`;
 }

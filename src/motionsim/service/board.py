@@ -77,7 +77,25 @@ The answer (200)
       },
       "layout": "l_loop_nh: 13.4    # nH, believed 8.1 to 18.8\\n...",
       "warnings": ["3 legs were found: ...", ...],
-      "hints": [{"said": "3 legs were found: ...", "field": "leg"}, ...]
+      "hints": [{"said": "3 legs were found: ...", "field": "leg"}, ...],
+      "recognised": {                      # what the board holds for each block (board/blocks.py)
+        "blocks": {
+          "switch": {"found": true, "refs": ["Q1", ...], "legs": 3, "parallel": 1, "drivers": ["U1", ...],
+                     "gate_resistors": ["R1", ...], "shunts": ["R10", ...], "said": "6 switches in 3 half bridges",
+                     "drive_said": "driven by U1, U2, U3", "shunts_said": "3 low-side shunts"},
+          "budget": {"found": true, "refs": ["C1", ...], "c_link_uf": 226.0, "v_rating": 100.0, "said": ...},
+          "front_end": {"found": false, "refs": [], "said": ...},     # with "circuit" where found
+          "supply": {"found": true, "refs": ["U5", "L1"], "said": ...},
+          "controller": {"found": true, "refs": ["U4"], "family": "made_up" | null, "family_name": ...,
+                         "value": ..., "said": ...}
+        },
+        "proposed": ["motor", "control"],  # what a board cannot give
+        "v_class": 100.0,                  # V, the switches' rating as their values name it, or null
+        "thermal": {"board_cm2": 98.8, "copper_cm2": 2.01, "rests_on": [...]},
+        "drawing": {"outline": {"w": 126.3, "d": 78.2},
+                    "parts": [{"ref", "x", "y", "w", "d", "kind", "bottom", "block"}],   # mm, from the corner
+                    "tracks": [[x1, y1, x2, y2, width], ...], "pours": [[x, y, w, d], ...]}   # the top copper
+      }
     }
 
 "hints" are those of the warnings a choice answers, each with the choice ("leg", "dc_plus",
@@ -96,6 +114,9 @@ comment line in it, and the event then assumes that figure as it does without a 
 A refusal (422)
 ---------------
     {"refused": "no half bridge was found on this board: ...", "fix": "name them in ...", "field": "choose"}
+
+"recognised" names the parts by the board's own reference designators and values: they are the
+user's and stay in the session.
 
 "field" is "board" where the file is at fault, "choose" or "choose.<name>" where what was
 chosen is, "name", "text" or "data_base64" where the request is.
@@ -138,11 +159,38 @@ def _file(data: dict) -> bytes:
         raise Refusal("the board file in base64 cannot be unpacked: it is not base64", HOW, "data_base64") from None
 
 
+NEEDS = ("power_loop", "gate_loop", "decoupling", "copper", "thermal", "insulation")
+
+
+def _stage(given) -> dict | None:
+    """A stage's requirements as /api/board/requirements gave them, where the request has them."""
+    if given is None:
+        return None
+    if not isinstance(given, dict) or any(not isinstance(given.get(k), dict | list) for k in NEEDS):
+        raise Refusal(
+            "the requirements are not a stage's as /api/board/requirements gives them",
+            "give one of its stages whole, as it came",
+            "requirements",
+        )
+    return given
+
+
 def board(data: dict, workspace: Workspace) -> dict:
-    """The figures of a board's switching loop, from the board's own design file."""
+    """The figures of a board's switching loop, from the board's own design file; with a stage's
+    requirements, the layout judged against them."""
     from motionsim import board as reader
 
     name = data.get("name")
     if not isinstance(name, str) or not name.strip():
         raise Refusal("a board file comes with its name", HOW, "name")
-    return reader.read(_file(data), name.strip()[:200], data.get("choose"))
+    from motionsim.board.blocks import recognised
+
+    stage = _stage(data.get("requirements"))
+    found = reader.load(_file(data), name.strip()[:200])
+    described = reader.describe(found, data.get("choose"))
+    out = described | {"recognised": recognised(found, described)}
+    if stage is None:
+        return out
+    from motionsim.board.judge import judged
+
+    return out | {"judged": judged(found, described, stage)}

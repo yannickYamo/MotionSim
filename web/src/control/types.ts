@@ -370,7 +370,7 @@ export type Lever =
   | { kind: "block"; block: string; param: string; direction: "raise" | "lower" | "set"; to: Value | null }
   | { kind: "scheme"; to: string }
   | { kind: "test"; param: string }
-  | { kind: "design"; param: string }
+  | { kind: "design"; param: string; to?: number | null }
   | { kind: "tuned" };
 
 export interface Finding {

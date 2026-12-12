@@ -8,8 +8,9 @@ All quantities are SI (V, A, J, K/W, s) except temperatures, which are in °C.
 from __future__ import annotations
 
 import itertools
+from collections.abc import Iterator
 from enum import Enum
-from typing import Literal
+from typing import Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
@@ -24,7 +25,7 @@ ABSOLUTE_ZERO = -273.15  # °C
 HOTTEST = 1000.0  # °C: past any junction, case or test condition
 
 
-def _figures(value):
+def _figures(value: object) -> Iterator[float]:
     if isinstance(value, bool):
         return
     if isinstance(value, (int, float)):
@@ -38,7 +39,7 @@ class _Model(BaseModel):
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
 
     @model_validator(mode="after")
-    def _within_reason(self):
+    def _within_reason(self) -> Self:
         for name, value in self.__dict__.items():
             for x in _figures(value):
                 if x != 0 and not LEAST_FIGURE <= abs(x) <= MOST_FIGURE:

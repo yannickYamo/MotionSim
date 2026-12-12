@@ -163,7 +163,7 @@ describe("a fresh state put in place", () => {
   });
   it("leaves no Undo standing from the state before", () => {
     app.setup.devices.push({ ...setup.devices[1], id: "mine", name: "Part mine", example: false });
-    Object.assign(app.state, { devices: ["mine", "example"], added: ["mine"], step: 0 });
+    Object.assign(app.state, { devices: ["mine", "example"], added: ["mine"], step: 3 });
     vi.useFakeTimers();
     renderPanel();
     document.querySelector<HTMLElement>('[data-forget-device="mine"]')!.click();
@@ -200,7 +200,7 @@ describe("the .md report saved again with nothing changed", () => {
   });
   it("is written again once the part is taken off and put back", async () => {
     vi.useFakeTimers();
-    app.state.step = 0;
+    app.state.step = 3;
     renderPanel();
     await saveMarkdown();
     document.querySelector<HTMLElement>('[data-forget-device="mine"]')!.click();

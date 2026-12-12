@@ -21,7 +21,7 @@ from motionsim.motor import BrushedDc, Pmsm
 from motionsim.motor.stage import Unreachable
 from motionsim.starting import Start, with_start
 from motionsim.trajectory import BadTrajectory, Trajectory, run
-from motionsim.transient import follow
+from motionsim.transient import Standing, Travel, follow
 
 SRC = Source(kind="synthetic")
 NETWORK = FosterNetwork(r=[0.3, 0.7], tau=[0.002, 0.05], source=SRC)
@@ -71,7 +71,7 @@ def write(tmp_path, text: str):
 def test_a_long_braking_run_settles_at_the_diode_peak_of_the_steady_solution() -> None:
     point = at_speed_and_torque(device(), PMSM, 1500, -4.0, BASE)
     assert point.result.tj_diode_peak > point.result.tj_switch_peak + 0.3  # braking loads the diode
-    _, trace = follow(device(), PMSM, Load(constant_torque=-4.0), steady(1500, 2.0), BASE)
+    _, trace = follow(device(), PMSM, BASE, Travel(Load(constant_torque=-4.0), steady(1500, 2.0)))
     assert trace.tj[-1] == pytest.approx(point.result.tj_diode_peak, abs=0.02)
 
 
@@ -83,7 +83,7 @@ def test_chips_cool_along_their_network_through_an_instant_that_cannot_be_driven
             Segment(duration=idle, speed_start=60000, speed_end=60000),  # back-EMF far above the link
         ]
     )
-    cycle, trace = follow(device(), DC, Load(constant_torque=5.0), profile, BASE, per_segment=1)
+    cycle, trace = follow(device(), DC, BASE, Travel(Load(constant_torque=5.0), profile, per_segment=1))
     assert cycle.steps[0].point is not None and cycle.steps[1].point is None
     amps = 5.0 / DC.kt
     loss = (0.9 + 0.03 * amps) * amps  # the switch that stays on carries the armature current all the time
@@ -97,7 +97,7 @@ def test_chips_cool_along_their_network_through_an_instant_that_cannot_be_driven
 def test_the_settled_figure_of_an_instant_is_taken_at_the_heatsink_temperature_given() -> None:
     """Losses here do not move with temperature, so every junction sits 0.2 K higher on a sink 0.2 K warmer."""
     warm = replace(BASE, t_sink=60.2)
-    _, trace = follow(device(), PMSM, Load(constant_torque=4.0), steady(1500, 0.1), warm, per_segment=2)
+    _, trace = follow(device(), PMSM, warm, Travel(Load(constant_torque=4.0), steady(1500, 0.1), per_segment=2))
     on_a_round_figure = hottest(at_speed_and_torque(device(), PMSM, 1500, 4.0, BASE).result)
     assert np.allclose(trace.steady, on_a_round_figure + 0.2, atol=1e-6)
 
@@ -106,7 +106,7 @@ def test_two_modules_in_parallel_in_still_air_each_warm_with_half_the_loss() -> 
     case_to_sink, to_air, ambient = 0.1, 2.1, 40.0
     module = device(topology=Topology.six_pack, rth_cs=case_to_sink)
     base = replace(BASE, parallel=2, rth_free=to_air, t_sink=ambient)
-    cycle, trace = follow(module, PMSM, Load(constant_torque=4.0), steady(1500, 0.1), base, per_segment=2)
+    cycle, trace = follow(module, PMSM, base, Travel(Load(constant_torque=4.0), steady(1500, 0.1), per_segment=2))
     # What the module sits on is its path to the air less the layer the solution already counts.
     expected = ambient + (to_air - case_to_sink) * cycle.mean_loss / 2
     assert trace.t_sink[-1] == pytest.approx(expected, abs=0.3)
@@ -184,7 +184,7 @@ def test_through_a_motion_the_case_follows_the_loss_as_fast_as_the_copper_does()
     the armature current heats along its own network, and its case along the copper's."""
     held, layer = 0.2, 0.5
     profile = Profile(segments=[Segment(duration=held, speed_start=600, speed_end=600)])
-    _, trace = follow(device(rth_cs=layer), DC, Load(constant_torque=5.0), profile, BASE, per_segment=1)
+    _, trace = follow(device(rth_cs=layer), DC, BASE, Travel(Load(constant_torque=5.0), profile, per_segment=1))
     amps = 5.0 / DC.kt
     loss = (0.9 + 0.03 * amps) * amps
     r, tau = np.array(NETWORK.r), np.array(NETWORK.tau)
@@ -253,7 +253,7 @@ def test_an_instant_of_many_turns_from_cold_peaks_at_its_end_with_the_swing_of_a
     one. From the heatsink's 60 °C each chip's mean loss P charges its two stages to
     P·Σ r·(1 − exp(−t/τ)) by the end of the instant, the hottest it has been, and the swing
     within a turn, the settled peak over the settled mean, rides on that."""
-    _, trace = follow(device(), PMSM, Load(constant_torque=4.0), steady(1500, 0.05), BASE, per_segment=1)
+    _, trace = follow(device(), PMSM, BASE, Travel(Load(constant_torque=4.0), steady(1500, 0.05), per_segment=1))
     point = at_speed_and_torque(device(), PMSM, 1500, 4.0, BASE).result
     r, tau = np.array(NETWORK.r), np.array(NETWORK.tau)
     charged = float((r * (1 - np.exp(-0.05 / tau))).sum())
@@ -269,7 +269,13 @@ def test_a_heatsink_given_with_its_heat_capacity_and_a_path_to_the_air_without_o
 
     both = replace(BASE, rth_free=2.0)
     with pytest.raises(ValueError, match=r"^a heatsink with its heat capacity and no heatsink at all cannot both"):
-        follow(device(), PMSM, Load(constant_torque=1.0), steady(600, 0.02), both, heatsink=Heatsink(0.5, 200.0, 40.0))
+        follow(
+            device(),
+            PMSM,
+            both,
+            Travel(Load(constant_torque=1.0), steady(600, 0.02)),
+            Standing(heatsink=Heatsink(0.5, 200.0, 40.0)),
+        )
 
 
 def test_the_rms_torque_of_a_motion_weighs_each_instant_by_how_long_it_lasts() -> None:
@@ -299,7 +305,7 @@ def test_means_over_a_motion_leave_out_the_instants_that_could_not_be_solved() -
             Segment(duration=0.03, speed_start=60000, speed_end=60000),
         ]
     )
-    cycle = follow(conducting(), DC, Load(constant_torque=5.0), profile, BASE, per_segment=1)[0]
+    cycle = follow(conducting(), DC, BASE, Travel(Load(constant_torque=5.0), profile, per_segment=1))[0]
     assert [s.point is None for s in cycle.steps] == [False, True]
     assert cycle.rms_torque == pytest.approx(5.0)
     assert cycle.mean_loss == pytest.approx(at_speed_and_torque(conducting(), DC, 600, 5.0, BASE).result.p_inverter)
@@ -383,7 +389,7 @@ def test_the_stretch_of_braking_lasts_as_long_as_the_flywheel_returns_energy() -
     lossless = linear_device(sw_curves=[line(25.0, 0.0, 0.0)], d_curves=[line(25.0, 0.0, 0.0)])
     per_segment = 50
     cycle = follow(
-        lossless, motor, Load(inertia=inertia), profile, replace(BASE, t_sink=40.0), per_segment=per_segment
+        lossless, motor, replace(BASE, t_sink=40.0), Travel(Load(inertia=inertia), profile, per_segment=per_segment)
     )[0]
     w = 2000 * 2 * math.pi / 60
     amps = inertia * (w / stop) / kt
@@ -465,7 +471,7 @@ def test_a_three_phase_stage_in_four_switch_modules_in_still_air_shares_its_loss
     case_to_sink, to_air, ambient = 0.1, 2.1, 40.0
     module = device(topology=Topology.h_bridge, rth_cs=case_to_sink)
     base = replace(BASE, rth_free=to_air, t_sink=ambient)
-    cycle, trace = follow(module, PMSM, Load(constant_torque=4.0), steady(1500, 0.1), base, per_segment=2)
+    cycle, trace = follow(module, PMSM, base, Travel(Load(constant_torque=4.0), steady(1500, 0.1), per_segment=2))
     expected = ambient + (to_air - case_to_sink) * cycle.mean_loss / 2
     assert trace.t_sink[-1] == pytest.approx(expected, abs=0.3)
     assert trace.t_sink[-1] - ambient > 10  # far from where all of it, or a third of it, would put it
@@ -475,7 +481,7 @@ def test_a_stage_on_a_heatsink_in_air_still_aligns_the_rotor_and_holds_the_start
     start = Start(method="open_loop", current=12.0, align_time=0.2, handover_rpm=500.0)
     ramp = Profile(segments=[Segment(duration=0.1, speed_start=0, speed_end=1000)])
     in_air = replace(BASE, rth_sink=0.5, t_sink=40.0)
-    cycle, _ = follow(device(), PMSM, Load(constant_torque=1.0), ramp, in_air, per_segment=4, start=start)
+    cycle, _ = follow(device(), PMSM, in_air, Travel(Load(constant_torque=1.0), ramp, per_segment=4, start=start))
     assert [s.sample.duration for s in cycle.steps] == pytest.approx([0.2, 0.025, 0.025, 0.025, 0.025])
     assert [s.sample.motor_rpm for s in cycle.steps] == pytest.approx([0.0, 125.0, 375.0, 625.0, 875.0])
     # Above 500 rpm the drive sees the rotor and applies what 1 N·m takes: 1 / (1.5 * 4 * 0.1 Wb) A.
@@ -524,7 +530,9 @@ def test_energy_drawn_while_speeding_up_is_not_owed_by_the_braking_that_follows(
         ]
     )
     lossless = linear_device(sw_curves=[line(25.0, 0.0, 0.0)], d_curves=[line(25.0, 0.0, 0.0)])
-    cycle = follow(lossless, motor, Load(inertia=inertia), profile, replace(BASE, t_sink=40.0), per_segment=10)[0]
+    cycle = follow(lossless, motor, replace(BASE, t_sink=40.0), Travel(Load(inertia=inertia), profile, per_segment=10))[
+        0
+    ]
     spinning = 0.5 * inertia * (top * 2 * math.pi / 60) ** 2
     back = dclink.returned(cycle, V_REF, 600.0, capacitance=farads)
     assert back.energy == pytest.approx(spinning, rel=1e-9)
@@ -563,8 +571,8 @@ def test_at_speed_the_case_follows_the_mean_loss_and_cools_when_the_stage_cannot
             Segment(duration=TAU_SHARED, speed_start=600000, speed_end=600000),
         ]
     )
-    with_layer = follow(device(rth_cs=layer), PMSM, Load(constant_torque=4.0), profile, BASE, per_segment=1)[1]
-    without = follow(device(), PMSM, Load(constant_torque=4.0), profile, BASE, per_segment=1)[1]
+    with_layer = follow(device(rth_cs=layer), PMSM, BASE, Travel(Load(constant_torque=4.0), profile, per_segment=1))[1]
+    without = follow(device(), PMSM, BASE, Travel(Load(constant_torque=4.0), profile, per_segment=1))[1]
     at_speed = at_speed_and_torque(device(rth_cs=layer), PMSM, 1500, 4.0, BASE).result
     package = at_speed.roles[0].switch.total + at_speed.roles[0].diode.total  # a package to each switch
     risen = layer * package * (1 - math.exp(-held / TAU_SHARED))
@@ -579,7 +587,7 @@ def test_with_no_heatsink_a_part_is_as_hot_whatever_share_of_its_way_to_the_air_
     profile = Profile(segments=[Segment(duration=0.2, speed_start=600, speed_end=600)])
     base = replace(BASE, rth_free=to_air)
     peaks = [
-        follow(device(rth_cs=layer), DC, Load(constant_torque=5.0), profile, base, per_segment=1)[1].peak
+        follow(device(rth_cs=layer), DC, base, Travel(Load(constant_torque=5.0), profile, per_segment=1))[1].peak
         for layer in (0.0, 2.0)
     ]
     assert peaks[1] == pytest.approx(peaks[0], abs=0.05)

@@ -93,7 +93,7 @@ function capacitors(a: BoardRead, taken: string[]): string {
     );
   };
   return (
-    `<fieldset class="board-caps"><legend>Capacitors taken for the loop</legend>` +
+    `<fieldset class="board-caps"><legend>Which capacitors are in the loop?</legend>` +
     `<div>${rows.map(tick).join("")}</div></fieldset>`
   );
 }

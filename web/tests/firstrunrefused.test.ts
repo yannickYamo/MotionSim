@@ -34,7 +34,7 @@ beforeEach(() => {
   connect();
   app.setup = structuredClone(setup);
   app.state = initial(setup);
-  app.state.step = 0;
+  app.state.step = 3;
   app.state.devices = [];
   Object.assign(ui, {
     firstRun: true,
@@ -76,7 +76,7 @@ describe("a figure the engine refuses on the first-run table", () => {
 });
 
 describe("a part given by its figures on the first visit", () => {
-  it("is brought onto step 1, from which Next leads to the motor: never straight to the results", async () => {
+  it("is brought onto step 1, from which the way on is the design or the answer", async () => {
     const { wire } = await import("../src/events");
     wire();
     const own = { ...setup.devices[0], example: false, id: "typed-own", name: "Typed part" };
@@ -90,9 +90,9 @@ describe("a part given by its figures on the first visit", () => {
     document.querySelector<HTMLElement>("[data-quick-add]")!.click();
     await vi.waitFor(() => expect(app.state.devices).toContain("typed-own"));
     await vi.waitFor(() => expect(ui.firstRun).toBe(false));
-    expect(app.state.step).toBe(0);
+    expect(app.state.step).toBe(3);
     renderPanel();
     const forward = [...document.querySelectorAll<HTMLButtonElement>("#panel .actions button[data-step]")];
-    expect(forward.map((b) => b.textContent?.trim())).toEqual(["Next: motor"]);
+    expect(forward.map((b) => b.textContent?.trim())).toEqual(["The design", "See the answer"]);
   });
 });

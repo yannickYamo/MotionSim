@@ -15,8 +15,9 @@ products are built and what they are sold to do, not one product's.
 from __future__ import annotations
 
 import math
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
+from types import MappingProxyType
 from typing import Any
 
 from motionsim.load import G
@@ -38,6 +39,25 @@ class Point:
         return self.t * self.w
 
 
+# What the user asked of the product, by the application's own requirement ids
+# (service/requirements.py): each one absent is the figure the builder has always had.
+Asked = Mapping[str, float]
+NONE: Asked = MappingProxyType({})
+
+
+def scaled(asked: Asked, key: str, figure: float, proposed: float) -> float:
+    """A figure the builder has always had, moved as the requirement behind it moved from its
+    proposal: the figure itself, untouched, where the requirement is not given."""
+    return figure if key not in asked else figure * asked[key] / proposed
+
+
+def point_of(rpm: float, torque: float) -> Point:
+    """The design point a sized load is built from, as load_presets makes it."""
+    w = max(abs(rpm), 1.0) * math.pi / 30  # rad/s at the motor
+    t = max(abs(torque), 1e-6)
+    return Point(rpm=rpm, w=w, t=t, n=max(abs(rpm), 1.0), rotor=rounded(0.05 * t * 0.1 / w))
+
+
 @dataclass(frozen=True)
 class Usage:
     """How much such a product runs: per_year of `unit` ("runs" of the duty, or "hours")."""
@@ -52,7 +72,7 @@ class Application:
     label: str
     about: str  # one line, for the choice in step 4
     fields: tuple[str, ...]  # the load's figures shown first
-    build: Callable[[Point], tuple[dict, dict]]  # the load and its motion
+    build: Callable[..., tuple[dict, dict]]  # (Point, Asked = NONE): the load and its motion
     usage: Usage
     motor: str | None = None  # the motor such products have (motor_class.APPLICATION_MOTORS)
     start: str = "sensor"  # how such products start their motor
@@ -139,7 +159,7 @@ def _drain_spin(top: float) -> list[dict]:
     return [seg(3, 0, 90), seg(20, 90, 90), seg(30, 90, top), seg(30, top, top), *_coast(top)]
 
 
-def _washer(at: Point) -> tuple[dict, dict]:
+def _washer(at: Point, asked: Asked = NONE) -> tuple[dict, dict]:
     load = {
         "gear_ratio": 1,
         "gear_efficiency": 1,
@@ -147,10 +167,11 @@ def _washer(at: Point) -> tuple[dict, dict]:
         "inertia": DRUM_INERTIA,
         "friction_coulomb": DRUM_COULOMB,
         "friction_viscous": DRUM_VISCOUS,
-        "tumble": {"mass": 8.0, "radius": 0.25},
+        # Half the wet load is on the wall at a time: as much as the dry load.
+        "tumble": {"mass": asked.get("load", 8.0), "radius": 0.25},
         "gravity": {"mass": 0.4, "arm": 0.25},
     }
-    wash, final = 45, 1400
+    wash, final = asked.get("wash", 45), asked.get("spin", 1400)
     phases = [
         phase("wash", _tumble(wash), 19),
         phase("drain", _drain_spin(600)),
@@ -173,20 +194,32 @@ def _washer(at: Point) -> tuple[dict, dict]:
     return load, {"phases": phases}
 
 
-def _vacuum(at: Point) -> tuple[dict, dict]:
+VACUUM_FAN, VACUUM_RPM = 3.65e-10, 80_000  # N·m per (rad/s)², and its usual speed
+
+
+def vacuum_power() -> float:
+    """W, what the fan takes at its usual speed, to three figures."""
+    return rounded(VACUUM_FAN * (VACUUM_RPM * math.pi / 30) ** 3)
+
+
+def _vacuum(at: Point, asked: Asked = NONE) -> tuple[dict, dict]:
+    run = asked.get("speed", VACUUM_RPM)
+    # The suction power is at the fan's usual speed, the fan's torque rising with its square.
+    fan = scaled(asked, "power", VACUUM_FAN, vacuum_power()) * (VACUUM_RPM / run) ** 3
+    boost = scaled(asked, "speed", 100_000, VACUUM_RPM)
     load = {
         "gear_ratio": 1,
         "gear_efficiency": 1,
         "motor_inertia": 4e-7,
         "inertia": 6e-7,
-        "fan_coefficient": 3.65e-10,
+        "fan_coefficient": fan,
         "friction_coulomb": 5e-4,
     }
     phases = [
-        phase("start-up", [seg(1.5, 0, 80_000)]),
-        phase("run", [seg(1800, 80_000, 80_000, until_steady=True)]),
-        phase("boost", [seg(0.5, 80_000, 100_000), seg(60, 100_000, 100_000)]),
-        phase("stop", [seg(2, 100_000, 0)]),
+        phase("start-up", [seg(1.5, 0, run)]),
+        phase("run", [seg(scaled(asked, "minutes", 1800, 30), run, run, until_steady=True)]),
+        phase("boost", [seg(0.5, run, boost), seg(60, boost, boost)]),
+        phase("stop", [seg(2, boost, 0)]),
     ]
     return load, {"phases": phases}
 
@@ -211,19 +244,37 @@ def _ceiling_fan(at: Point) -> tuple[dict, dict]:
     return load, {"phases": phases}
 
 
-def _drone(at: Point) -> tuple[dict, dict]:
+DRONE_FAN, DRONE_TOP = 7.3e-9, 50_000  # N·m per (rad/s)², and full throttle, rpm
+# Four units, each a fan of about 70 mm, its thrust from its shaft power by momentum theory at a
+# figure of merit of 0.7, giving twice the take-off weight at full throttle as multirotors do.
+DRONE_UNITS, DRONE_DISC, DRONE_MERIT, DRONE_THRUST = 4, math.pi * 0.035**2, 0.7, 2.0
+AIR = 1.225  # kg/m³ at sea level
+
+
+def drone_weight() -> float:
+    """kg, the take-off weight the units carry, to two figures."""
+    power = DRONE_FAN * (DRONE_TOP * math.pi / 30) ** 3
+    thrust = (DRONE_MERIT * power * math.sqrt(2 * AIR * DRONE_DISC)) ** (2 / 3)
+    return rounded(DRONE_UNITS * thrust / (DRONE_THRUST * G), 2)
+
+
+def _drone(at: Point, asked: Asked = NONE) -> tuple[dict, dict]:
+    # A propeller that carries a heavier craft at the same speeds asks power as its thrust to
+    # the power 1.5, as momentum theory has it for the same disc.
+    weight = asked.get("weight", drone_weight()) / drone_weight()
     load = {
         "gear_ratio": 1,
         "gear_efficiency": 1,
         "motor_inertia": 4e-6,
         "inertia": 1.2e-5,
-        "fan_coefficient": 7.3e-9,
+        "fan_coefficient": DRONE_FAN if "weight" not in asked else DRONE_FAN * weight**1.5,
         "friction_coulomb": 2e-3,
     }
+    cruise = scaled(asked, "minutes", 600, 10)
     phases = [
         phase("arm", [seg(0.5, 0, 0), seg(0.5, 0, 12_000)]),
         phase("take-off", [seg(1, 12_000, 50_000), seg(15, 50_000, 50_000)]),
-        phase("cruise", [seg(1, 50_000, 36_000), seg(600, 36_000, 36_000, until_steady=True)]),
+        phase("cruise", [seg(1, 50_000, 36_000), seg(cruise, 36_000, 36_000, until_steady=True)]),
         phase(
             "manoeuvres",
             [seg(0.3, 36_000, 46_000), seg(3, 46_000, 46_000), seg(0.3, 46_000, 30_000), seg(3, 30_000, 30_000)]
@@ -242,22 +293,24 @@ MIN_COMPRESSOR = 1200  # rpm, the slowest a rotary compressor is run: below it, 
 COAST = 0.02
 
 
-def _compressor(at: Point) -> tuple[dict, dict]:
+def _compressor(at: Point, asked: Asked = NONE) -> tuple[dict, dict]:
+    # A larger room unit has a larger pocket: its torques scale with its cooling at the same speeds.
     load = {
         "gear_ratio": 1,
         "gear_efficiency": 1,
         "motor_inertia": 2e-4,
         "inertia": 1e-4,
-        "constant_torque": 2.0,
+        "constant_torque": scaled(asked, "cooling", 2.0, 3.5),
         "friction_coulomb": 0.05,
-        "pulsation": {"torque": 1.5, "per_turn": 1},
-        "breakaway": {"torque": 0.9, "rpm": 300},
+        "pulsation": {"torque": scaled(asked, "cooling", 1.5, 3.5), "per_turn": 1},
+        "breakaway": {"torque": scaled(asked, "cooling", 0.9, 3.5), "rpm": 300},
     }
+    fast, hold = asked.get("fast", 4200), asked.get("hold", 2400)
     cycle = [
         phase("start-up", [seg(3, 0, 1800)]),
-        phase("pull-down", [seg(30, 1800, 4200), seg(240, 4200, 4200)]),
-        phase("run", [seg(20, 4200, 2400), seg(480, 2400, 2400)]),
-        phase("off", [seg(10, 2400, MIN_COMPRESSOR), seg(COAST, MIN_COMPRESSOR, 0), seg(480, 0, 0)]),
+        phase("pull-down", [seg(30, 1800, fast), seg(240, fast, fast)]),
+        phase("run", [seg(20, fast, hold), seg(480, hold, hold)]),
+        phase("off", [seg(10, hold, MIN_COMPRESSOR), seg(COAST, MIN_COMPRESSOR, 0), seg(480, 0, 0)]),
     ]
     return load, {"phases": cycle * 3}
 
@@ -304,17 +357,31 @@ def _conveyor(at: Point) -> tuple[dict, dict]:
 
 # Gear ratios follow the motor's speed, so the load turns at the speed such a load does:
 # a joint at some tens of rpm, a wheel at a road speed for the power.
-def _joint(at: Point) -> tuple[dict, dict]:
+def _joint_sized(at: Point) -> tuple[float, float, float, float]:
+    """The joint's gear, its efficiency, its arm (m) and the weight on it (kg)."""
     gear, eff, arm = round_gear(min(max(0.5 * at.n / 20, 5), 200)), 0.85, 0.25
-    mass = 0.5 * at.t * gear * eff / (G * arm)
+    return gear, eff, arm, 0.5 * at.t * gear * eff / (G * arm)
+
+
+def joint_proposed(at: Point) -> dict[str, float]:
+    """The torque the joint holds level (N·m) and its speed (rpm), to three figures."""
+    gear, _, arm, mass = _joint_sized(at)
+    return {"torque": rounded(mass * G * arm), "speed": rounded(abs(0.5 * at.rpm / gear) or 1.0)}
+
+
+def _joint(at: Point, asked: Asked = NONE) -> tuple[dict, dict]:
+    gear, eff, arm, mass = _joint_sized(at)
+    proposed = joint_proposed(at) if asked else {}
+    mass = scaled(asked, "torque", mass, proposed.get("torque", 1.0))
     load = {
         **geared(gear, eff, at),
         "inertia": rounded(mass * arm**2),
         "friction_coulomb": rounded(0.05 * at.t * gear),
         "gravity": {"mass": rounded(mass), "arm": arm},
     }
-    move = 0.5 * at.rpm / gear
-    return load, {"segments": ramp(move, 0.3, 0.45, 0.3) + still(2.0) + ramp(-move, 0.3, 0.45, 0.3) + still(0.5)}
+    move = scaled(asked, "speed", 0.5 * at.rpm / gear, proposed.get("speed", 1.0))
+    hold = asked.get("hold", 2.0)
+    return load, {"segments": ramp(move, 0.3, 0.45, 0.3) + still(hold) + ramp(-move, 0.3, 0.45, 0.3) + still(0.5)}
 
 
 @dataclass(frozen=True)
@@ -344,10 +411,11 @@ def _kind(at: Point) -> _Kind:
     return next(k for k in VEHICLES if at.power < k.below_w)
 
 
-def _road(at: Point) -> tuple[float, float, float]:
-    """A vehicle's wheel radius, its road speed at the design speed (m/s) and its gear."""
+def _road(at: Point, kmh: float | None = None) -> tuple[float, float, float]:
+    """A vehicle's wheel radius, its road speed at the design speed (m/s) and its gear: the
+    class's top speed, or the one asked."""
     kind = _kind(at)
-    road = kind.kmh / 3.6
+    road = (kind.kmh if kmh is None else kmh) / 3.6
     return kind.radius, road, round_gear(at.w * kind.radius / road)
 
 
@@ -363,9 +431,15 @@ def _hill(vehicle: dict, at: Point, gear: float, eff: float, speed: float) -> fl
     return rounded(100 * math.tan(math.asin(min(max(force / (m * G), 0.0), most))), 2)
 
 
-def _pull_away(
-    vehicle: dict, at: Point, gear: float, eff: float, speed: float, slope: float = 0.0, braking: bool = False
-) -> float:
+@dataclass(frozen=True)
+class _Gear:
+    """The gear between the motor and the wheel."""
+
+    ratio: float  # the motor's turns for one of the wheel
+    eff: float  # the share of the motor's torque that reaches the wheel
+
+
+def _pull_away(vehicle: dict, at: Point, gear: _Gear, speed: float, slope: float = 0.0, braking: bool = False) -> float:
     """Seconds to reach this wheel speed (rad/s) from standstill, or to stop from it, on 60% of
     the design torque, with what rolling, air and the road's slope (%) take or give on the
     way: at least 3 s, and at most a minute."""
@@ -373,30 +447,38 @@ def _pull_away(
     v = speed * r
     resist = m * G * vehicle["rolling_resistance"] + 0.5 * 1.2 * vehicle["drag_area"] * (0.5 * v) ** 2
     climb = m * G * math.sin(math.atan(slope / 100))
-    drive = 0.6 * at.t * gear * eff / r
+    drive = 0.6 * at.t * gear.ratio * gear.eff / r
     spare = drive + resist + climb if braking else drive - resist - climb
     return rounded(min(max(m * v / spare if spare > 0 else 60.0, 3.0), 60.0), 2)
 
 
-def _vehicle(at: Point) -> tuple[dict, dict]:
+def vehicle_proposed(at: Point) -> dict[str, float]:
+    """The vehicle's class: its weight laden (kg), its top speed (km/h) and the steepest hill
+    its cycle climbs (%)."""
     kind = _kind(at)
-    radius, _, gear = _road(at)
+    hill = next(s["slope_percent"] for s in _vehicle(at)[1]["phases"][2]["segments"])
+    return {"mass": kind.mass, "speed": kind.kmh, "hill": hill}
+
+
+def _vehicle(at: Point, asked: Asked = NONE) -> tuple[dict, dict]:
+    kind = _kind(at)
+    radius, _, gear = _road(at, asked.get("speed"))
     eff = 0.95
     vehicle = {
-        "mass": kind.mass,
+        "mass": asked.get("mass", kind.mass),
         "wheel_radius": radius,
         "rolling_resistance": kind.rolling,
         "drag_area": kind.drag_area,
         "slope_percent": 0,
     }
     top = _top(at, gear)
-    hill = _hill(vehicle, at, gear, eff, 0.6 * abs(top) * math.pi / 30)
+    hill = asked["hill"] if "hill" in asked else _hill(vehicle, at, gear, eff, 0.6 * abs(top) * math.pi / 30)
 
     def at_(share: float) -> float:
         return rounded(share * top, 4)
 
     def up(share: float, slope: float = 0.0, braking: bool = False) -> float:
-        return _pull_away(vehicle, at, gear, eff, share * abs(top) * math.pi / 30, slope, braking)
+        return _pull_away(vehicle, at, _Gear(gear, eff), share * abs(top) * math.pi / 30, slope, braking)
 
     def stop(seconds: float, share: float) -> float:
         """A stop of a town's pace, or longer where the motor alone could not brake that hard:
@@ -449,13 +531,20 @@ def _axis(at: Point) -> tuple[dict, dict]:
     return load, {"segments": ramp(at.rpm, 0.1, 0.3, 0.1) + still(0.5) + ramp(-at.rpm, 0.1, 0.3, 0.1)}
 
 
-def _tool(at: Point) -> tuple[dict, dict]:
-    top = _top(at)
+def tool_proposed(at: Point) -> dict[str, float]:
+    """The tool's speed in the work (rpm) and the torque it meets at a stall (N·m)."""
+    return {"speed": abs(_top(at)), "stall": rounded(0.95 * at.t)}
+
+
+def _tool(at: Point, asked: Asked = NONE) -> tuple[dict, dict]:
+    top = _top(at) if "speed" not in asked else math.copysign(asked["speed"], at.rpm or 1.0)
+    # What it cuts with and what more a stall asks keep their shares of the torque at a stall.
+    t = scaled(asked, "stall", at.t, tool_proposed(at)["stall"] if "stall" in asked else 1.0)
     load = {
         **geared(1, 1, at),
         "inertia": rounded(0.1 * at.t * 0.3 / at.w),
-        "constant_torque": rounded(0.65 * at.t),
-        "breakaway": {"torque": rounded(0.3 * at.t), "rpm": rounded(0.5 * abs(top) or 1.0)},
+        "constant_torque": rounded(0.65 * t),
+        "breakaway": {"torque": rounded(0.3 * t), "rpm": rounded(0.5 * abs(top) or 1.0)},
     }
     low = rounded(0.2 * top, 4)
     segments = [
@@ -466,7 +555,7 @@ def _tool(at: Point) -> tuple[dict, dict]:
         seg(0.25, low, top),
         seg(0.5, top, top),
         seg(0.3, top, 0),
-        seg(1.0, 0, 0),
+        seg(asked.get("rest", 1.0), 0, 0),
     ]
     return load, {"segments": segments}
 

@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const RESULTS = 5;
 const page = vi.hoisted(() => ({
-  step: 1,
+  step: 2,
   opened: 0,
   left: null as string | null,
 }));
@@ -16,7 +16,7 @@ vi.mock("../src/actions", () => ({
     page.step = k;
   }),
 }));
-vi.mock("../src/steps", () => ({ RESULTS: 5 }));
+vi.mock("../src/steps", () => ({ RESULTS: 5, WALK: 3 }));
 vi.mock("../src/state", () => ({
   request: () => ({ rpm: 3000 }),
   motionRequest: () => ({ load: {} }),
@@ -24,7 +24,7 @@ vi.mock("../src/state", () => ({
 vi.mock("../src/store", () => ({
   app: {
     get state() {
-      return { step: page.step, devices: ["part"], loadPicked: null, reached: 5 };
+      return { step: page.step, devices: ["part"], loadPicked: null, reached: 6 };
     },
   },
   conditionsGiven: () => true,
@@ -91,6 +91,21 @@ describe("the rail's Control station", () => {
   });
 });
 
+describe("the lab and the browser's Back", () => {
+  it("makes an entry when it opens and takes it back when shut by its own press", async () => {
+    controlEntry();
+    await vi.waitFor(() => expect(controlReady()).toBe(true));
+    const push = vi.spyOn(history, "pushState");
+    const back = vi.spyOn(history, "back").mockImplementation(() => undefined);
+    fromRail();
+    await vi.waitFor(() => expect(page.opened).toBe(1));
+    expect(push).toHaveBeenCalledWith(expect.objectContaining({ lab: true }), "");
+    vi.spyOn(history, "state", "get").mockReturnValue({ lab: true });
+    shut();
+    expect(back).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("the rail's panel after a Reset", () => {
   it("names no scheme of the design that was cleared", async () => {
     const { controlStatus } = await import("../src/control/entry");
@@ -112,5 +127,39 @@ describe("the rail's panel after a Reset", () => {
     expect(controlReady()).toBe(false);
     expect(controlStatus()).toMatchObject({ scheme: "" });
     expect(controlStatus().state).not.toBe("ready");
+  });
+});
+
+describe("the lab's place on the answer", () => {
+  it("holds the room of its Why while the scheme is chosen, with no press: the foot's opens the lab", async () => {
+    const rows = (html: string) => {
+      const el = document.createElement("div");
+      el.innerHTML = html;
+      return [".place-more", ".place-presses"].map((s) => el.querySelectorAll(s).length);
+    };
+    const waiting = controlEntry();
+    expect(waiting).toContain("place-hold");
+    // Each once in what it says now, and once in the unseen room it holds.
+    expect(rows(waiting)).toEqual([2, 0]);
+    await vi.waitFor(() => expect(controlReady()).toBe(true));
+    const chosen = controlEntry();
+    expect(chosen.split("place-ghost")[0]).not.toContain("place-hold");
+    expect(rows(chosen)).toEqual([2, 0]);
+  });
+
+  it("holds, in every state, the room of its words while the scheme is chosen, unseen", async () => {
+    const ghost = (html: string) => {
+      const el = document.createElement("div");
+      el.innerHTML = html;
+      const g = el.querySelector(".place-room > .place-ghost");
+      return { inert: g?.hasAttribute("inert"), hidden: g?.getAttribute("aria-hidden"), text: g?.textContent };
+    };
+    const waiting = ghost(controlEntry());
+    await vi.waitFor(() => expect(controlReady()).toBe(true));
+    const chosen = ghost(controlEntry());
+    for (const g of [waiting, chosen]) {
+      expect(g).toMatchObject({ inert: true, hidden: "true" });
+      expect(g.text).toContain("Choosing a scheme for this design.");
+    }
   });
 });

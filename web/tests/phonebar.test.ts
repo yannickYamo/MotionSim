@@ -64,17 +64,15 @@ describe("the bar at the foot of a step, on a phone", () => {
     expect(declared(block, `${WITH_LINE} > button.primary`)["white-space"]).toBe("normal");
   });
 
-  it("keeps the results' foot to one row too: the way back, Export and the next action", () => {
-    const pinned = "#panel .actions.results-actions:has([data-pin-a])";
-    expect(declared(block, pinned)["grid-template-columns"]).toBe("auto auto minmax(0, 1fr)");
-    // In any narrow pane the foot is one row, so the tab's graph keeps the height: the next
-    // action takes the width that is left, never a row of its own.
-    expect(css).toMatch(/\.results-actions \[data-pin-a\]\s*\{[^}]*flex:\s*1 1 auto/);
-    expect(css).not.toMatch(/\.results-actions \[data-pin-a\]\s*\{[^}]*grid-column:\s*1\s*\/\s*-1/);
-    const next = declared(block, "#panel .actions.results-actions [data-pin-a]");
-    expect(next["grid-column"]).toBe("auto");
-    expect(next["white-space"]).toBe("normal");
-    expect(declared(block, `${pinned} button.link`)).toMatchObject({ "font-size": "0", "min-width": "48px" });
+  it("keeps the answer's foot to one row too: the way back, the menu (it holds Compare) and the next action", () => {
+    const foot = "#panel .actions.results-actions";
+    expect(declared(block, foot)["grid-template-columns"]).toBe("auto auto minmax(0, 1fr)");
+    expect(declared(block, `${foot} > button.ghost[data-step]`)).toMatchObject({
+      "font-size": "0",
+      "min-width": "48px",
+    });
+    // No fourth press at the foot: Compare is the menu's, at every width (D409).
+    expect(css).not.toMatch(/\.results-actions[^{]*\[data-pin-a\]/);
   });
 
   it("is under 72 px tall: a thumb's button, the bar's padding and its rule", () => {

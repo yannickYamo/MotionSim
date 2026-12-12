@@ -2,12 +2,17 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+
 import numpy as np
 
 from motionsim.device.schema import FosterNetwork
 
+# A network's stages: a resistance, or a time, for each.
+_Stages = Sequence[float] | np.ndarray
 
-def harmonics(r, tau, samples: int, period: float) -> np.ndarray:
+
+def harmonics(r: _Stages, tau: _Stages, samples: int, period: float) -> np.ndarray:
     """Thermal impedance of a set of stages at each harmonic of a waveform of this many
     samples that repeats every period, K/W. A period without end is a waveform that is
     held still at each of its samples: every harmonic then sees the whole resistance.
@@ -41,7 +46,7 @@ def periodic_rise(network: FosterNetwork, power: np.ndarray, period: float) -> n
     return through(harmonics(network.r, network.tau, power.size, period), power)
 
 
-def repeating_rise(r, tau, power: np.ndarray, dt: float) -> np.ndarray:
+def repeating_rise(r: _Stages, tau: _Stages, power: np.ndarray, dt: float) -> np.ndarray:
     """Rise at the end of each sample for a power held constant over each sample of dt, once
     the samples have repeated for ever, in K. Exact stage by stage, so a step in the power
     neither rings nor overshoots."""

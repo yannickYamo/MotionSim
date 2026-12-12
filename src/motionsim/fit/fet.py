@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import Literal
 
 import numpy as np
@@ -193,9 +194,18 @@ def _gain(obs: ObservationSet, allow: bool) -> tuple[float, bool] | None:
     return None
 
 
-def _plateau(obs: ObservationSet, allow: bool, i_rated: float, v_th, q_gs, notes: list[str], assumptions: list[str]):
+@dataclass(frozen=True)
+class _Account:
+    """What a charge fit says of itself as it goes, written into the model at the end."""
+
+    notes: list[str]  # where a figure was read from
+    assumptions: list[str]  # what was derived where the tables give nothing
+
+
+def _plateau(obs: ObservationSet, allow: bool, i_rated: float, v_th, q_gs, account: _Account):
     """The gate plateau voltage, and the charge at threshold: printed, read from the gate
     charge figure, or derived from what is printed, with each derivation said."""
+    notes, assumptions = account.notes, account.assumptions
     q_th = _optional(obs, Quantity.q_g_th, allow)
     plateau = _optional(obs, Quantity.v_plateau, allow)
     gain = _gain(obs, allow)
@@ -273,7 +283,7 @@ def _charge(obs: ObservationSet, allow: bool, i_rated: float, v_rated: float) ->
     v_th = single_value(obs, Quantity.v_th, "threshold voltage", allow)
     assumptions: list[str] = []
     notes = ["gate and output charges from the tables"]
-    v_plateau, q_g_th = _plateau(obs, allow, i_rated, v_th, q_gs, notes, assumptions)
+    v_plateau, q_g_th = _plateau(obs, allow, i_rated, v_th, q_gs, _Account(notes, assumptions))
     charge, v_ref, scaling, table = _output_charge(obs, allow, v_rated, q_gd, notes, assumptions)
     q_rr = _optional(obs, Quantity.q_rr, allow)
     total = _total_gate_charge(obs, allow, typical(q_gs) + typical(q_gd), v_plateau, notes)

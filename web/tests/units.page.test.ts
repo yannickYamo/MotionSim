@@ -19,7 +19,7 @@ beforeEach(() => {
   connect();
   app.setup = structuredClone(setup);
   app.state = initial(setup);
-  Object.assign(app.state, { devices: ["example-mosfet"], added: ["example-mosfet"], reached: 4, step: 1 });
+  Object.assign(app.state, { devices: ["example-mosfet"], added: ["example-mosfet"], reached: 7, step: 4 });
   Object.assign(res, { stage: answers.stage.stage, advice: null, proposal: answers.proposal, cycle: null });
   res.blocked = res.fault = res.waiting = null;
   ui.notes.clear();
@@ -68,7 +68,7 @@ describe("the inertia of a weight on an arm", () => {
   const joint = () => {
     Object.assign(app.state.load, { mass: 3, arm: 0.25, inertia: 0.1875 });
     app.state.inertiaOwn = false;
-    app.state.step = 3;
+    app.state.step = 6;
   };
   it("follows the weight and the arm while the user has not typed one, and says the sum", () => {
     joint();

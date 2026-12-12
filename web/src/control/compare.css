@@ -185,9 +185,13 @@
   height: 32px;
   opacity: 0.6;
 }
-.lab-cmp-drop:hover,
 .lab-cmp-drop:focus-visible {
   opacity: 1;
+}
+@media (hover: hover) and (pointer: fine) {
+  .lab-cmp-drop:hover {
+    opacity: 1;
+  }
 }
 .lab-cmp-table tbody th {
   font-weight: 400;
@@ -273,24 +277,18 @@
   width: 100%;
   margin: 0;
 }
-/* A figure on its way: its shape at once (Doherty), shimmering until the run comes. */
+/* A figure on its way: its shape at once (Doherty), a flat fill breathing until the run comes. */
 .lab-cmp-skel {
   display: block;
   width: 72%;
   height: 14px;
   border-radius: var(--r-sm);
-  background: linear-gradient(
-    90deg,
-    var(--raised) 0%,
-    color-mix(in oklab, var(--ink) 9%, var(--raised)) 50%,
-    var(--raised) 100%
-  );
-  background-size: 200% 100%;
-  animation: lab-cmp-shimmer 1.4s linear infinite;
+  background: color-mix(in oklab, var(--ink) 9%, var(--raised));
+  animation: lab-cmp-breathe 1.4s linear infinite alternate;
 }
-@keyframes lab-cmp-shimmer {
-  to {
-    background-position: -200% 0;
+@keyframes lab-cmp-breathe {
+  from {
+    opacity: 0.45;
   }
 }
 .lab-cmp-table td > .lab-cmp-figure,

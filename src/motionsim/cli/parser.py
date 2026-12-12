@@ -79,6 +79,22 @@ def _run(name: str) -> Callable[[argparse.Namespace], int]:
             from motionsim.cli.control import control
 
             return control(args)
+        if name == "unit":
+            from motionsim.cli.unit import unit
+
+            return unit(args)
+        if name == "board":
+            from motionsim.cli.board import board
+
+            return board(args)
+        if name == "bench":
+            from motionsim.cli.bench import bench
+
+            return bench(args)
+        if name == "pack":
+            from motionsim.cli.pack import pack
+
+            return pack(args)
         return (getattr(commands, name, None) or getattr(tools, name))(args)
 
     return call
@@ -468,7 +484,7 @@ def _add_design_parser(sub) -> None:
     go.add_argument(
         "--skip",
         action="append",
-        choices=["fit", "motion", "build", "drive"],
+        choices=["fit", "motion", "path", "build", "drive"],
         help="leave a step out (may be given more than once)",
     )
     go.add_argument("--traces", action="store_true", help="with --json: keep the motion's traces through time")
@@ -481,6 +497,108 @@ def _add_design_parser(sub) -> None:
         "-v", "--verbose", action="store_true", help="say on the terminal's error stream what each step took"
     )
     go.set_defaults(func=_run("design"), refused_as="refused")
+
+
+def _add_unit_parser(sub) -> None:
+    p = sub.add_parser(
+        "unit",
+        help="a battery power unit from one file: the pack, the boost, the inverter making AC, the chargers",
+    )
+    actions = p.add_subparsers(dest="action", required=True)
+    ini = actions.add_parser("init", help="write the unit such products are usually built as, to start from")
+    ini.add_argument("-o", "--output", help="file to write (default: print)")
+    ini.set_defaults(func=_run("unit"), refused_as="refused")
+    for name, text in (
+        ("run", "the whole unit: what it delivers, for how long, and what it meets first (exit 3: does not pass)"),
+        ("control", "the boost and the inverter through their hardest moments"),
+        ("export-c", "the boost's and the inverter's controllers as C, replayed against their runs"),
+        ("own-c", "your own C for one stage (keeping the interface export-c gives) run closed loop beside ours"),
+    ):
+        go = actions.add_parser(name, help=text)
+        go.add_argument(
+            "setup", nargs="?", type=resolved, help="the unit file (YAML or JSON); left out, the usual unit"
+        )
+        if name == "export-c":
+            go.add_argument("-o", "--output", help="the zip to write (default: unit_c.zip)")
+        else:
+            _json(go)
+        if name == "own-c":
+            go.add_argument("--stage", required=True, choices=["bus", "inverter", "aux", "charger"], help="the stage")
+            go.add_argument("--c", action="append", required=True, metavar="FILE", help="a .c or .h file of its law")
+            go.add_argument(
+                "--run", default="stage", choices=["stage", "together"], help="its own run, or every stage at once"
+            )
+        go.set_defaults(func=_run("unit"), refused_as="refused")
+
+
+def _add_board_parser(sub) -> None:
+    p = sub.add_parser(
+        "board", help="what each stage asks of its board, the files for a board designer, a layout checked"
+    )
+    actions = p.add_subparsers(dest="action", required=True)
+    for name, text in (
+        ("requirements", "each stage's power loop, gate loop, decoupling, copper, vias, insulation, sensing, pins"),
+        (
+            "deliverables",
+            "the requirements, a KiCad sheet, net classes and rules per stage, an atopile module, a prompt",
+        ),
+    ):
+        go = actions.add_parser(name, help=text)
+        go.add_argument("setup", nargs="?", help="the design file; with --unit, the unit file (left out: the usual)")
+        go.add_argument("--unit", action="store_true", help="a battery power unit's stages, not a drive's")
+        if name == "deliverables":
+            go.add_argument("-o", "--output", help="the zip to write (default: board_<drive|unit>.zip)")
+        _json(go)
+        go.set_defaults(func=_run("board"), refused_as="refused")
+    check = actions.add_parser("check", help="a layout judged against a stage's requirements (exit 3: one fails)")
+    check.add_argument("board", help="the board file (.kicad_pcb, or IPC-2581 .xml)")
+    check.add_argument("requirements", help="the requirements file `board requirements --json` writes")
+    check.add_argument("--stage", help="the stage's id (default: the first with a leg)")
+    _json(check)
+    check.set_defaults(func=_run("board"), refused_as="refused")
+
+
+def _add_bench_parser(sub) -> None:
+    p = sub.add_parser(
+        "bench",
+        help="the bench in the twin: its equipment, the tests in order and what fails there, and the run as a script",
+    )
+    actions = p.add_subparsers(dest="action", required=True)
+    for name, text in (
+        ("plan", "the equipment, the tests in order with their stops, and what the twin fails on it (exit 3)"),
+        ("script", "the run as one Python script over SCPI, its stops checked between steps"),
+    ):
+        go = actions.add_parser(name, help=text)
+        go.add_argument("setup", nargs="?", type=resolved, help="the design file, or with --unit the unit file")
+        go.add_argument("--unit", action="store_true", help="the file is a unit's (left out: the usual unit)")
+        go.add_argument("--device", help="the device of the design (default: its first)")
+        go.add_argument("--set", action="append", metavar="ITEM.FIGURE=VALUE", help="a figure of the bench, in SI")
+        if name == "script":
+            go.add_argument("-o", "--output", help="the script to write (default: bench_run.py)")
+        else:
+            _json(go)
+        go.set_defaults(func=_run("bench"), refused_as="refused")
+
+
+def _add_pack_parser(sub) -> None:
+    p = sub.add_parser(
+        "pack", help="the Design Pack: one zip for the whole product, for a board tool, a test platform and a reviewer"
+    )
+    actions = p.add_subparsers(dest="action", required=True)
+    go = actions.add_parser(
+        "build", help="the pack of an application, a design file or a unit file (exit: the design's outcome)"
+    )
+    go.add_argument("target", help="an application (joint, drum, ..., unit, power_station), a design or a unit file")
+    go.add_argument("-o", "--output", help="the zip to write (default: design_pack_<application>.zip)")
+    _json(go)
+    go.set_defaults(func=_run("pack"), refused_as="cannot build the pack")
+    check = actions.add_parser(
+        "verify",
+        help="a pack held to itself: its hashes, its design solved again, its C replayed, ERC (exit 3: one fails)",
+    )
+    check.add_argument("pack", help="the zip `pack build` wrote")
+    _json(check)
+    check.set_defaults(func=_run("pack"), refused_as="cannot verify the pack")
 
 
 def _add_event_parser(sub) -> None:
@@ -547,6 +665,39 @@ def _add_control_parser(sub) -> None:
     export.add_argument("--no-replay", dest="no_replay", action="store_true", help="make the bundle without the replay")
     _json(export)
     export.set_defaults(func=_run("control"), refused_as="cannot export the control law")
+    own = design(
+        "own-c",
+        "your own C (keeping the interface export-c gives) run closed loop beside the lab's control, judged alike, "
+        "with where the two first part",
+    )
+    running(own)
+    own.add_argument("--c", action="append", required=True, metavar="FILE", help="a .c or .h file of your law")
+    own.set_defaults(func=_run("control"), refused_as="cannot run your C")
+    _add_pil(design, running)
+
+
+def _add_pil(design, running) -> None:
+    """`motionsim control pil`: processor in the loop."""
+    pil = design(
+        "pil",
+        "the scheme's C (or yours) on a target, stepped across the link through the lab's test (processor in the "
+        "loop): judged alike, where it first parts from the lab's run, and what each step took on the target",
+    )
+    running(pil)
+    pil.add_argument("--c", action="append", metavar="FILE", help="a .c or .h file of your law (default: ours)")
+    pil.add_argument("--target", default="emulated", help="the target (default: emulated, a board built here)")
+    pil.set_defaults(func=_run("control"), refused_as="cannot run the law on the target")
+    firmware = design(
+        "firmware-faults",
+        "the scheme's firmware (a fixed template for a G4-class Cortex-M4F) run against the twin through a shim: "
+        "beside the lab's run with no fault, then each fault of its table injected, and whether the firmware "
+        "reached its safe state within its limit",
+    )
+    running(firmware)
+    firmware.add_argument(
+        "--seeded", help="run with a seeded bug instead (overcurrent_one_sign), for the table to catch"
+    )
+    firmware.set_defaults(func=_run("control"), refused_as="cannot run the firmware against the twin")
 
 
 def _add_examples_parser(sub) -> None:
@@ -582,6 +733,10 @@ ADDERS = (
     _add_compare_parser,
     _add_reader_parsers,
     _add_design_parser,
+    _add_unit_parser,
+    _add_board_parser,
+    _add_bench_parser,
+    _add_pack_parser,
     _add_event_parser,
     _add_control_parser,
     _add_examples_parser,

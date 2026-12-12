@@ -8,7 +8,19 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const brought: unknown[] = [];
 vi.mock("../src/api", async (original) => {
   const real = await original<typeof import("../src/api")>();
-  const names = ["stage", "proposal", "cycle", "suggest", "loads", "fit", "map", "recommend", "capability", "report"];
+  const names = [
+    "stage",
+    "proposal",
+    "cycle",
+    "suggest",
+    "loads",
+    "fit",
+    "map",
+    "recommend",
+    "capability",
+    "report",
+    "path",
+  ];
   const api = Object.fromEntries(names.map((n) => [n, vi.fn(() => new Promise(() => undefined))]));
   const mine = (id: string) => ({ ...setupNow().devices[1], id, name: `Part ${id}`, example: false });
   const setupNow = () => JSON.parse(readFileSync("tests/fixtures/setup.json", "utf8"));
@@ -75,7 +87,7 @@ beforeEach(() => {
   app.setup = structuredClone(setup);
   app.setup.devices.push({ ...setup.devices[1], id: "mine", name: "Part mine", example: false });
   app.state = initial(app.setup);
-  Object.assign(app.state, { devices: ["mine"], added: ["mine"], reached: 3, step: 3, visited: [0, 1, 2, 3] });
+  Object.assign(app.state, { devices: ["mine"], added: ["mine"], reached: 6, step: 6, visited: [0, 2, 3, 4, 5, 6] });
   res.blocked = res.fault = res.waiting = null;
   ui.notes.clear();
   ui.setupNote = null;
@@ -115,8 +127,8 @@ describe("a setup file", () => {
     expect(brought).toEqual(file.parts);
     expect(app.state.devices).toEqual(["mine-again"]);
     expect(app.state.added).toEqual(["mine-again"]);
-    expect(app.state.step).toBe(3);
-    expect(document.body.dataset.at).toBe("3");
+    expect(app.state.step).toBe(6);
+    expect(document.body.dataset.at).toBe("6");
     expect(ui.setupNote).toEqual({ bad: false, text: "mine.json is open, with everything it holds." });
     expect(document.querySelector("#panel .setup-note")!.textContent).toContain("is open, with everything it holds");
   });
@@ -135,10 +147,10 @@ describe("a setup file", () => {
     await openSetup(asFile({ app: "MotionSim", setup: 2, state: file.state }));
     expect(reloads).toBe(0);
     expect(brought).toEqual([]);
-    expect(app.state.step).toBe(3);
+    expect(app.state.step).toBe(6);
     expect(app.state.devices).toEqual([]);
     expect(ui.setupNote!.bad).toBe(true);
-    expect(ui.setupNote!.text).toMatch(/names a part it does not carry.*add it again in step 1/);
+    expect(ui.setupNote!.text).toMatch(/names a part it does not carry.*add it again under Parts/);
   });
   it("says so in the page's words when the engine does not answer once the parts are brought", async () => {
     const file = await savedFile();

@@ -9,7 +9,7 @@ from pydantic import Field
 
 from motionsim.engine.modulation import Pwm
 from motionsim.engine.notes import Code, Note
-from motionsim.motor.base import _Machine, _rad_s, _sinusoidal_stage, _stage_gives
+from motionsim.motor.base import Bridge, Power, Sine, _Machine, _rad_s, _sinusoidal_stage, _stage_gives
 from motionsim.motor.stage import Stage, Unreachable
 from motionsim.text import written
 
@@ -54,15 +54,22 @@ class Stepper(_Machine):
                 Code.reach_voltage,
             )
         return _sinusoidal_stage(
-            i_rms=self.i_phase / np.sqrt(2),
-            v_peak=v_peak,
-            power_factor=float(resistive / v_peak) if v_peak else 1.0,
-            f_out=float(w / (2 * np.pi)),
-            v_dc=v_dc,
-            pwm=Pwm.sine,
-            legs=4,
-            p_shaft=torque * _rad_s(rpm),
-            p_loss=self.r * self.i_phase**2,
+            Sine(
+                i_rms=self.i_phase / np.sqrt(2),
+                v_peak=v_peak,
+                power_factor=float(resistive / v_peak) if v_peak else 1.0,
+                f_out=float(w / (2 * np.pi)),
+            ),
+            Bridge(
+                v_dc=v_dc,
+                pwm=Pwm.sine,
+                legs=4,
+                leg_voltage=v_dc,
+            ),
+            Power(
+                p_shaft=torque * _rad_s(rpm),
+                p_loss=self.r * self.i_phase**2,
+            ),
             summary=[("set phase current", self.i_phase, "A peak")],
             notes=[
                 Note(
@@ -77,5 +84,4 @@ class Stepper(_Machine):
                     "the highest-voltage case",
                 ),
             ],
-            leg_voltage=v_dc,
         )

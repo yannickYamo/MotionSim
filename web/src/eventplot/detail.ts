@@ -107,7 +107,7 @@ export function detailFold(): string {
   const c = app.state.conditions;
   const e = app.state.event;
   const shared =
-    box("conditions.l_loop_nh", "Loop inductance", c.l_loop_nh, "nH", "Shared with step 3 and the losses.") +
+    box("conditions.l_loop_nh", "Loop inductance", c.l_loop_nh, "nH", "Shared with point and supply, and the losses.") +
     box("conditions.v_drive", "Gate drive voltage", c.v_drive, "V") +
     box("conditions.rg_on", "Turn-on gate resistance", c.rg_on, "Ω") +
     box("conditions.rg_off", "Turn-off gate resistance", c.rg_off, "Ω");

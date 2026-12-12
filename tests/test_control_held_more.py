@@ -121,7 +121,7 @@ def test_the_five_steps_say_their_overshoot_is_the_fixed_allowance() -> None:
     found = guard.check(device, op, result, 28.0)
     words = [c.message for c in found if c.topic == "current" and "pulsed" in c.message]
     assert words and "15%" in words[0] and "a fixed allowance" in words[0]
-    taken = guard.check(device, op, result, 28.0, overshoot=0.2, overshoot_from="a run")
+    taken = guard.check(device, op, result, 28.0, drive=guard.DriveCurrent(overshoot=0.2, overshoot_from="a run"))
     assert any("the 20% the current overshot by in a run" in c.message for c in taken)
 
 

@@ -19,6 +19,7 @@ import { renderStage } from "../src/views/stage";
 import { verdictSaid, wordsOf } from "../src/views/verdictline";
 import { worstJunction } from "../src/views/junction";
 import { clipped } from "../src/views/comparison";
+import { openFinding } from "../src/events/verdictpresses";
 
 vi.mock("../src/api", async (original) => {
   const real = await original<typeof import("../src/api")>();
@@ -84,9 +85,10 @@ describe("the one verdict vocabulary", () => {
     renderPanel();
     renderStage();
     const said = verdictSaid(c);
-    expect(said).toBe("Example: Passes · 1 design action · on an assumed drive");
+    expect(said).toBe("Passes · 1 design action · on an assumed drive · example part");
+    // The headline names the part before it.
     const headline = document.querySelector("#panel .verdict-head .verdict-line")!.textContent;
-    expect(headline).toBe(said);
+    expect(headline).toBe(`${c.name.charAt(0).toUpperCase()}${c.name.slice(1)}: ${said}`);
     // Drawn in the colour of a pass, its count in the colour of a caution.
     const line = document.querySelector("#panel .verdict-line")!;
     expect(line.classList.contains("ok")).toBe(true);
@@ -149,6 +151,9 @@ describe("the one verdict vocabulary", () => {
     const tab = document.querySelector("#panel")!.textContent ?? "";
     expect(tab).toContain("Over the motion. Braking returns 17.7 J to the DC link");
     expect(tab).not.toContain("Holds over the whole motion");
+    // Its fix is one press away, as any action's: the press lands on the caution said whole.
+    openFinding(first.querySelector<HTMLElement>("[data-open-finding]")!.dataset.openFinding!);
+    expect(document.activeElement!.textContent).toContain("it needs 12700 µF");
   });
 
   it("lists a motion's caution beside its failing check, as the headline counts both", () => {
@@ -269,17 +274,23 @@ describe("the junction", () => {
     expect(w.value).toBeCloseTo(Math.max(...cases), 6);
     expect(w.cases.map((x) => x.where)).toEqual(["at the design point", "at standstill", "through the motion"]);
     renderPanel();
+    // The figure the verdict rests on heads the answer; the two others say why, under it.
     const figures = [...document.querySelectorAll("#panel .key-figures .readout")];
     const label = (f: Element) => (f.querySelector("dt .has-tip") ?? f.querySelector("dt"))!.firstChild!.textContent;
-    expect(figures.map(label)).toEqual(["Loss", "Tj max", expect.stringMatching(/^(Load margin|Efficiency)$/)]);
-    expect(figures[1].querySelector(".note")!.textContent).toContain(w.where);
+    expect(document.querySelectorAll("#panel .verdict-head .hero-figure .readout").length).toBe(1);
+    const labels = figures.map(label);
+    expect(labels).toHaveLength(3);
+    expect(labels).toEqual(expect.arrayContaining(["Loss", "Tj max"]));
+    expect(labels.some((l) => /^(Load margin|Efficiency)$/.test(l ?? ""))).toBe(true);
+    const tj = figures.find((f) => label(f) === "Tj max")!;
+    expect(tj.querySelector(".note")!.textContent).toContain(w.where);
     // Once per screen: no value of the key figures is said twice in the panel's face.
     const values = figures.map((f) => f.querySelector(".figure")!.textContent);
     expect(new Set(values).size).toBe(values.length);
   });
   it("hides the strip under the drawing on the results, where the key figures say the same", () => {
     const css = readFileSync("src/style.css", "utf8");
-    expect(css).toMatch(/body\[data-at="4"\] #readouts \{\s*display: none;/);
+    expect(css).toMatch(/body\[data-at="7"\] #readouts \{\s*display: none;/);
   });
 });
 

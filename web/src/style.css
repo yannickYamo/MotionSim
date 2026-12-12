@@ -45,9 +45,15 @@
   --ink: #efebe0;
   --ink-2: #c2bcac;
   --ink-3: #9a9587;
-  --orange: #ff4d00;
-  --orange-soft: #ff7a3d;
-  --orange-pale: #ffa676;
+  /* What cannot be pressed here, and what waits for a new answer: said in a tone of its own
+     and never dimmed by opacity, so the words hold 4.5:1 on every ground (4.9:1 and 5.7:1 on
+     raised). A drawing that waits loses its colour instead (--art-stale). */
+  --ink-disabled: #948f82;
+  --ink-stale: #a09b8d;
+  --art-stale: saturate(0.2);
+  --orange: #ff4d1f;
+  --orange-soft: #ff653d;
+  --orange-pale: #ff9276;
   /* The loss bar's three switching parts (turn-on, turn-off, recovery): one brand orange and
      two of its family set apart by hue as well as lightness, so that adjacent parts are
      >= 15 OKLab ΔE apart for full colour vision and >= 12 under every CVD (dataviz
@@ -74,15 +80,16 @@
   --r-sm: 4px;
   --r: 6px;
   --r-lg: 10px;
-  /* Type: three sizes for words and one for figures, every number in tabular figures. */
-  --t-small: 13px; /* meta: a unit, a note, a tag, a table head */
-  --t-body: 15px; /* everything read: labels, rows, headings inside a step (by weight) */
-  --t-title: 20px; /* the one heading of a step */
-  --t-figure: 28px; /* a measured value, and the verdict's headline */
-  --t-figure-sm: 24px; /* the same on a narrow stage or a phone */
+  /* Type: three sizes for words and one for figures, every number in tabular figures. In rem, so
+     a larger text size set in the browser grows the page's words with it (16 px to the rem). */
+  --t-small: 0.8125rem; /* 13 px: meta, a unit, a note, a tag, a table head */
+  --t-body: 0.9375rem; /* 15 px: everything read: labels, rows, headings inside a step (by weight) */
+  --t-title: 1.25rem; /* 20 px: the one heading of a step */
+  --t-figure: 1.75rem; /* 28 px: a measured value, and the verdict's headline */
+  --t-figure-sm: 1.5rem; /* 24 px: the same on a narrow stage or a phone */
   /* Data: a chart's ticks and header line, a keyboard hint, a menu's group name. */
   --mono: "Geist Mono", ui-monospace, "SF Mono", Menlo, monospace;
-  --t-data: 11.5px;
+  --t-data: 0.75rem; /* 12 px, the floor: nothing read is smaller */
   /* Depth: only what is raised over a surface (the verdict card, a popover) casts it. */
   --shadow-raised: 0 1px 0 rgb(255 255 255 / 0.03) inset, 0 8px 24px -12px rgb(0 0 0 / 0.6);
   --shadow-float: 0 12px 32px rgb(0 0 0 / 0.5);
@@ -93,6 +100,11 @@
   --dur-3: 320ms;
   --dur-4: 450ms;
   --ease-out: cubic-bezier(0.2, 0, 0, 1);
+  /* The drawing's own ease-out: stronger, most of the way in the first third, no overshoot (its
+     light-up and links, linkdraw3.ts easeUi, and the depth that comes in with the answer). And the
+     door's one motion, lit block and links together (200 to 300 ms). */
+  --ease-ui: cubic-bezier(0.23, 1, 0.32, 1);
+  --dur-link: 240ms;
   /* The spacing scale: every margin, padding and gap is one of these. */
   --s1: 4px;
   --s2: 8px;
@@ -116,11 +128,16 @@
 }
 html {
   background: var(--ground);
+  /* A tap is answered by the control's own press, not the browser's grey flash; the page is an
+     app with its own scrollers, so pulling past its top neither refreshes nor bounces it. */
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+  overscroll-behavior: none;
 }
 body {
   margin: 0;
   font:
-    400 15px/1.5 "Funnel Sans",
+    400 var(--t-body) / 1.5 "Funnel Sans",
     ui-sans-serif,
     system-ui,
     sans-serif;
@@ -130,6 +147,22 @@ body {
   -webkit-font-smoothing: antialiased;
   caret-color: var(--ink);
   scrollbar-color: var(--edge) transparent;
+  overscroll-behavior: none;
+}
+/* A control fires on the tap, with no wait for a second one, and a long press does not select its
+   words; the words read stay selectable. */
+button,
+a,
+summary,
+label:has(input),
+[role="button"] {
+  touch-action: manipulation;
+}
+button,
+summary,
+[role="button"] {
+  user-select: none;
+  -webkit-user-select: none;
 }
 ::selection {
   background: var(--ink-2);
@@ -203,6 +236,10 @@ h3 {
   margin: var(--s6) 0 var(--s1);
   font-size: var(--t-body);
   font-weight: 600;
+}
+/* A heading straight under its parent's belongs to it: no section's air between them. */
+h2 + h3 {
+  margin-top: var(--s3);
 }
 h4 {
   display: flex;
@@ -311,7 +348,7 @@ figcaption {
   display: inline-flex;
   align-items: center;
   gap: var(--s2);
-  min-height: 32px;
+  min-height: 40px;
   padding: 0 var(--s2);
   background: none;
   border: 1px solid var(--line);
@@ -324,9 +361,11 @@ figcaption {
     border-color 0.15s,
     color 0.15s;
 }
-.top-button:hover {
-  border-color: var(--edge);
-  color: var(--ink);
+@media (hover: hover) and (pointer: fine) {
+  .top-button:hover {
+    border-color: var(--edge);
+    color: var(--ink);
+  }
 }
 label.top-button:focus-within {
   outline: 2px solid var(--focus);
@@ -338,8 +377,10 @@ label.top-button:focus-within {
   min-width: 36px;
   border-color: transparent;
 }
-.more-button:hover {
-  border-color: var(--line);
+@media (hover: hover) and (pointer: fine) {
+  .more-button:hover {
+    border-color: var(--line);
+  }
 }
 /* The setup file is in the bar on a wide screen and in the menu on a phone, never both. */
 .top-menu .on-phone {
@@ -380,6 +421,28 @@ label.top-button:focus-within {
 .reset-confirm button {
   min-height: 36px;
 }
+/* Clear is the one press here that cannot be taken back: the fail colour as its frame and words. */
+.reset-confirm button.danger {
+  padding: 0 var(--s4);
+  background: transparent;
+  border: 1px solid color-mix(in oklab, var(--fail) 70%, var(--ground));
+  border-radius: var(--r);
+  color: var(--fail);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    transform var(--dur-1) var(--ease-out),
+    background-color var(--dur-1) var(--ease-out);
+}
+.reset-confirm button.danger:active {
+  transform: scale(0.97);
+}
+@media (hover: hover) and (pointer: fine) {
+  .reset-confirm button.danger:hover {
+    background: color-mix(in oklab, var(--fail) 14%, var(--raised));
+  }
+}
 .reset-confirm:popover-open {
   animation: reset-in 140ms var(--ease-out);
 }
@@ -417,10 +480,14 @@ label.top-button:focus-within {
   text-align: left;
   cursor: pointer;
 }
-.top-menu button:hover,
-.top-menu label:hover,
 .top-menu label:focus-within {
   background: var(--surface);
+}
+@media (hover: hover) and (pointer: fine) {
+  .top-menu button:hover,
+  .top-menu label:hover {
+    background: var(--surface);
+  }
 }
 /* Reset clears everything entered: set apart under a hairline, in the fail ink, and it asks
    before it clears. */
@@ -430,8 +497,10 @@ label.top-button:focus-within {
   box-shadow: 0 -1px 0 var(--line);
   border-radius: 0 0 var(--r) var(--r);
 }
-.top-menu [data-start-over]:hover {
-  background: color-mix(in oklab, var(--fail) 10%, var(--raised));
+@media (hover: hover) and (pointer: fine) {
+  .top-menu [data-start-over]:hover {
+    background: color-mix(in oklab, var(--fail) 10%, var(--raised));
+  }
 }
 @media (prefers-reduced-motion: no-preference) {
   .about:popover-open,
@@ -492,9 +561,11 @@ label.top-button:focus-within {
   text-align: left;
   cursor: pointer;
 }
-#rail button:hover {
-  background: var(--surface);
-  color: var(--ink);
+@media (hover: hover) and (pointer: fine) {
+  #rail button:hover {
+    background: var(--surface);
+    color: var(--ink);
+  }
 }
 .station {
   display: grid;
@@ -506,9 +577,9 @@ label.top-button:focus-within {
   border-radius: 50%;
   background: var(--ground);
   transition:
-    background var(--dur-3) var(--ease-out),
-    border-color var(--dur-3) var(--ease-out),
-    color var(--dur-3) var(--ease-out);
+    background var(--dur-1) var(--ease-out),
+    border-color var(--dur-1) var(--ease-out),
+    color var(--dur-1) var(--ease-out);
   position: relative;
 }
 /* The step's number, said in its name: plain figures, not a badge on the station. */
@@ -532,6 +603,13 @@ label.top-button:focus-within {
 .step-about {
   font-size: var(--t-small);
   color: var(--ink-3);
+}
+/* A station's short name, shown only where the rail is a phone's row of marks. */
+.step-short {
+  display: none;
+  font-size: var(--t-data);
+  line-height: 1.25;
+  white-space: nowrap;
 }
 #rail li.done .station {
   border-color: var(--ink-2);
@@ -671,6 +749,12 @@ label.top-button:focus-within {
   font-weight: 500;
 }
 .rail-lab.is-idle .lab-entry-go {
+  visibility: hidden;
+}
+
+/* While the session the server keeps is read, only the bar is shown: the steps, the drawing and
+   the form come once, in the place the session puts them, never moved a moment later. */
+body[data-reading] #app > :not(.top) {
   visibility: hidden;
 }
 
@@ -830,6 +914,20 @@ body[data-typing] .schematic .motor .rotor.turning {
   fill: var(--ink-3);
   font-size: 12.5px;
 }
+/* A switch's name sits beside its heat glow: in Bone 2 over a halo of the ground, so it reads at
+   4.5:1 whatever the glow behind it (D409). */
+.schematic .switch .ref {
+  fill: var(--ink-2);
+  stroke: var(--ground);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+  paint-order: stroke;
+}
+/* While the product drawing covers the plate its switch names are not there to be read: out of
+   sight and out of the reading order until the schematic is the drawing (D409). */
+.plate-box:is([data-level="product"], [data-level="board"], [data-level="stage"]) > .plate .schematic .ref {
+  visibility: hidden;
+}
 .schematic .source-ring {
   fill: none;
   stroke: var(--ink);
@@ -916,9 +1014,11 @@ body[data-typing] .schematic .motor .rotor.turning {
   min-width: 0;
   overflow-wrap: anywhere;
 }
-.chip:hover {
-  color: var(--ink);
-  border-color: var(--ink-2);
+@media (hover: hover) and (pointer: fine) {
+  .chip:hover {
+    color: var(--ink);
+    border-color: var(--ink-2);
+  }
 }
 .chip.is-on {
   background: var(--ink);
@@ -964,16 +1064,24 @@ body[data-typing] .schematic .motor .rotor.turning {
   }
 }
 
-/* Figures waiting for a new answer are dimmed, still readable, until it arrives. */
+/* Figures waiting for a new answer are said in the stale tone, readable, until it arrives:
+   every ink inside takes it, and what is drawn loses its colour. */
 #readouts,
 #compare-table,
 #verdict-strip,
 #tab-body,
 #pwm {
-  transition: opacity var(--dur-2) var(--ease-out);
+  transition: color var(--dur-2) var(--ease-out);
 }
-:is(#readouts, #compare-table, #verdict-strip, #tab-body, #pwm):is(.is-stale, [aria-busy="true"]) {
-  opacity: 0.5;
+:is(#readouts, #compare-table, #verdict-strip, #tab-body, #pwm, #unit-depth):is(.is-stale, [aria-busy="true"]) {
+  --ink: var(--ink-stale);
+  --ink-2: var(--ink-stale);
+  --ink-3: var(--ink-stale);
+  color: var(--ink-stale);
+}
+:is(#readouts, #compare-table, #verdict-strip, #tab-body, #pwm, #unit-depth):is(.is-stale, [aria-busy="true"])
+  svg:not(.icon) {
+  filter: var(--art-stale);
 }
 /* While anything is being worked out, a thin bar runs under the top bar: that something is
    on its way is seen from anywhere on the page, with no guess of how long. */
@@ -993,6 +1101,12 @@ body[data-typing] .schematic .motor .rotor.turning {
 body[data-stale] .top::after {
   opacity: 1;
   animation: working 1.2s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  body[data-stale] .top::after {
+    animation: none;
+    background-position: 50% 0;
+  }
 }
 @keyframes working {
   from {
@@ -1101,6 +1215,10 @@ body[data-stale] .top::after {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--s4) var(--s4);
 }
+/* Two groups of fields one after the other stand as far apart as the fields of one. */
+.fields + .fields {
+  margin-top: var(--s4);
+}
 .field label {
   display: block;
   margin-bottom: var(--s1);
@@ -1116,8 +1234,10 @@ body[data-stale] .top::after {
   border-radius: var(--r);
   transition: border-color 0.15s;
 }
-.control:hover {
-  border-color: var(--ink-2);
+@media (hover: hover) and (pointer: fine) {
+  .control:hover {
+    border-color: var(--ink-2);
+  }
 }
 .control:focus-within {
   border-color: var(--focus);
@@ -1166,16 +1286,25 @@ body[data-stale] .top::after {
   color: var(--ink);
 }
 .unit {
+  box-sizing: border-box;
+  min-inline-size: 34px;
   padding: 0 var(--s2) 0 2px;
-  color: var(--ink-3);
+  color: var(--ink-2);
   font-size: var(--t-small);
   white-space: nowrap;
+}
+/* A figure stands against its unit, as a datasheet sets it: the number right-aligned in its box,
+   the unit straight after it. */
+.control > input[inputmode="decimal"] {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
 }
 .help {
   margin: var(--s1) 0 0;
   color: var(--ink-3);
   font-size: var(--t-small);
   line-height: 1.4;
+  text-wrap: pretty;
 }
 .field.is-wrong .control,
 .field.is-wrong .control:focus-within {
@@ -1251,8 +1380,10 @@ body[data-stale] .top::after {
 .kind:last-child {
   border-bottom: 0;
 }
-.kind:hover {
-  background: var(--surface);
+@media (hover: hover) and (pointer: fine) {
+  .kind:hover {
+    background: var(--surface);
+  }
 }
 .kind input {
   grid-row: span 2;
@@ -1356,29 +1487,78 @@ label.ghost {
   cursor: pointer;
   transition:
     transform var(--dur-1) var(--ease-out),
-    background 0.15s,
-    border-color 0.15s;
+    background-color var(--dur-1) var(--ease-out),
+    border-color var(--dur-1) var(--ease-out);
 }
 button.primary {
   background: var(--orange);
   border: 1px solid var(--orange);
   color: var(--on-orange);
 }
-button.primary:hover {
-  background: var(--orange-soft);
-  border-color: var(--orange-soft);
+@media (hover: hover) and (pointer: fine) {
+  button.primary:hover {
+    background: var(--orange-soft);
+    border-color: var(--orange-soft);
+  }
 }
 button.primary:active,
 button.ghost:active,
 label.ghost:active {
-  transform: translateY(1px);
+  transform: scale(0.97);
+}
+/* Every pressable card, row and chip sinks under the finger or the mouse: hover is a mouse's only,
+   a press is everyone's. */
+button.block-act,
+button.way-in,
+button.part-app,
+.blocks button.block-go,
+.modify-head .modify-rail button,
+button.top-button {
+  transition:
+    scale var(--dur-1) var(--ease-out),
+    background-color var(--dur-1) var(--ease-out),
+    border-color var(--dur-1) var(--ease-out),
+    color var(--dur-1) var(--ease-out);
+}
+button.block-act:active,
+button.way-in:active,
+button.part-app:active,
+.blocks button.block-go:active,
+.modify-head .modify-rail button:active,
+button.top-button:active {
+  scale: 0.98;
+}
+/* A target smaller than it looks takes a press 40 px tall (44 on a phone) without growing: the
+   Modify rail's 28 px buttons, the drawing's 32 px chips and a chart's save press. */
+.modify-head .modify-rail button,
+.model-crumb,
+.model-door,
+.model-act {
+  position: relative;
+}
+.modify-head .modify-rail button::after,
+.model-crumb::after,
+.model-door::after,
+.model-act::after,
+.chart-save::after {
+  content: "";
+  position: absolute;
+  inset: -6px 0;
+}
+@media (pointer: coarse) {
+  .modify-head .modify-rail button::after,
+  .model-crumb::after,
+  .model-door::after,
+  .model-act::after,
+  .chart-save::after {
+    inset: -8px 0;
+  }
 }
 button.primary .icon {
-  transition: transform var(--dur-2) var(--ease-out);
+  transition: transform var(--dur-1) var(--ease-out);
 }
-button.primary:hover .icon {
-  transform: translateX(3px);
-}
+/* Only the arrow that points on moves (the presses marked data-go), and only where motion is welcome:
+   the rule is with the fold's fade at the end of this file. */
 button.ghost,
 label.ghost {
   background: none;
@@ -1386,10 +1566,12 @@ label.ghost {
   color: var(--ink-2);
   font-weight: 500;
 }
-button.ghost:hover,
-label.ghost:hover {
-  border-color: var(--ink-2);
-  color: var(--ink);
+@media (hover: hover) and (pointer: fine) {
+  button.ghost:hover,
+  label.ghost:hover {
+    border-color: var(--ink-2);
+    color: var(--ink);
+  }
 }
 /* A file picked through a label drawn as a ghost button: the ring goes round the label. */
 label.ghost {
@@ -1399,31 +1581,48 @@ label.ghost:focus-within {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
+/* A press not offered: its words in the disabled tone, its fill and accent gone. */
 button:disabled {
-  opacity: 0.4;
+  --ink: var(--ink-disabled);
+  --ink-2: var(--ink-disabled);
+  --ink-3: var(--ink-disabled);
+  color: var(--ink-disabled);
+  border-color: var(--line-strong);
   cursor: not-allowed;
 }
-button.primary:disabled:hover {
-  background: var(--orange);
-  border-color: var(--orange);
+button.primary:disabled {
+  background: var(--raised);
+  border-color: var(--line-strong);
+  color: var(--ink-disabled);
 }
-button.primary:disabled:hover .icon {
-  transform: none;
+@media (hover: hover) and (pointer: fine) {
+  button.primary:disabled:hover {
+    background: var(--raised);
+    border-color: var(--line-strong);
+    color: var(--ink-disabled);
+  }
+}
+@media (hover: hover) and (pointer: fine) {
+  button.primary:disabled:hover .icon {
+    transform: none;
+  }
 }
 .icon-button {
   display: grid;
   place-items: center;
-  width: 36px;
-  height: 36px;
+  width: 40px;
+  height: 40px;
   background: none;
   border: 1px solid transparent;
   border-radius: var(--r);
   color: var(--ink-3);
   cursor: pointer;
 }
-.icon-button:hover:not(:disabled) {
-  color: var(--fail);
-  border-color: var(--edge);
+@media (hover: hover) and (pointer: fine) {
+  .icon-button:hover:not(:disabled) {
+    color: var(--fail);
+    border-color: var(--edge);
+  }
 }
 .refusal {
   display: flex;
@@ -1551,12 +1750,21 @@ button.link {
   text-underline-offset: 3px;
   cursor: pointer;
 }
-button.link:hover {
-  color: var(--ink);
+@media (hover: hover) and (pointer: fine) {
+  button.link:hover {
+    color: var(--ink);
+  }
 }
 /* A link with an icon sets the icon on the words' middle, a small gap before them. */
 .use-load-line {
   margin: calc(-1 * var(--s2)) 0 var(--s4);
+}
+/* On a phone the duty's lead keeps three lines: it names the application's load once the loads
+   are read, a few words longer than the assumed duty said first, and Use this load stays put. */
+@media (max-width: 600px) {
+  .lead:has(+ .use-load-line) {
+    min-height: 3lh;
+  }
 }
 button.link:has(> .icon) {
   display: inline-flex;
@@ -1598,7 +1806,8 @@ button.link > .icon {
   font-weight: 600;
 }
 button.link:disabled {
-  opacity: 0.45;
+  color: var(--ink-disabled);
+  text-decoration: none;
   cursor: default;
 }
 /* The foot of the results: the way back and the setup file as links, the reports to the right. */
@@ -1612,35 +1821,14 @@ button.link:disabled {
 .results-actions .save-as {
   margin-left: auto;
 }
-/* In a narrow pane the foot of the results is one row, so the tab's graph keeps the height: the
-   way back as its arrow alone, Export as its mark and word, and the one next action on the
-   width that is left. */
+/* The foot of the answer is one row at every desk width: Back, Export (its menu holds Compare)
+   and the one next action. */
 @container (max-width: 560px) {
-  .results-actions {
-    align-items: center;
-  }
   .results-actions .save-as {
     display: contents;
   }
-  .results-actions:has([data-pin-a]) > button.link {
-    flex: none;
-    justify-content: center;
-    gap: 0;
-    min-width: 44px;
-    min-height: 44px;
-    font-size: 0;
-  }
-  .results-actions:has([data-pin-a]) > button.link > .icon {
-    width: 20px;
-    height: 20px;
-  }
-  .results-actions:has([data-pin-a]) #export-button > .icon:last-child {
-    display: none;
-  }
-  .results-actions [data-pin-a] {
-    flex: 1 1 auto;
-    justify-content: center;
-    white-space: nowrap;
+  .results-actions > button.ghost[data-step] {
+    margin-right: auto;
   }
 }
 #panel .ways {
@@ -1680,6 +1868,19 @@ button.link:disabled {
   gap: var(--s1) var(--s4);
   margin: 2px var(--s4) var(--s2) var(--s7);
 }
+/* How the part was modelled, folded on the same edge as its facts and its link. */
+.device-modelled {
+  margin: 0 var(--s4) 0 var(--s7);
+}
+.device-modelled > summary {
+  min-height: 32px;
+  font-size: var(--t-small);
+  color: var(--ink-2);
+}
+.device-modelled .device-facts {
+  display: block;
+  margin: 0 0 var(--s1);
+}
 .device-links .review-link {
   margin: 0;
 }
@@ -1717,9 +1918,11 @@ button.close {
   color: var(--ink-2);
   cursor: pointer;
 }
-button.close:hover {
-  border-color: var(--edge);
-  color: var(--ink);
+@media (hover: hover) and (pointer: fine) {
+  button.close:hover {
+    border-color: var(--edge);
+    color: var(--ink);
+  }
 }
 .largest-working {
   display: flex;
@@ -1766,6 +1969,38 @@ button.close:hover {
 /* A typed figure that cannot be right: the reason sits under the figure itself. */
 .field .said-wrong {
   color: var(--fail);
+}
+/* The Design Pack's press: one line, its width the same while it waits. What it says (the wait,
+   then what the pack held) is on its own line under the row, so that no press moves. */
+.design-pack {
+  white-space: nowrap;
+}
+.design-pack-said {
+  margin: var(--s1) 0 0;
+  text-align: right;
+}
+.design-pack-said:empty {
+  display: none;
+}
+/* In a narrow foot the press is its mark alone, as the way back is: the row keeps one line. */
+@container (max-width: 560px) {
+  .results-actions .design-pack {
+    flex: none;
+    justify-content: center;
+    gap: 0;
+    width: 44px;
+    min-width: 44px;
+    min-height: 44px;
+    padding-inline: 0;
+  }
+  .results-actions .design-pack .design-pack-words {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
 }
 /* The two ways to keep a result sit together at the end of the row. */
 .save-as {
@@ -1896,6 +2131,10 @@ td.is-unread .help {
   line-height: 1.4;
   overflow-wrap: break-word;
 }
+/* A face without a glyph: its words start under the title, never in the column a glyph would take. */
+.more > summary:not(:has(> .icon)) > .quiet {
+  grid-column: 1 / 4;
+}
 .cand-body .more {
   margin-top: var(--s2);
 }
@@ -1962,8 +2201,10 @@ td.is-unread .help {
   padding: var(--s3) 0 var(--s3) var(--s4);
   cursor: pointer;
 }
-.device label:hover {
-  background: var(--surface);
+@media (hover: hover) and (pointer: fine) {
+  .device label:hover {
+    background: var(--surface);
+  }
 }
 .device input {
   grid-row: span 3;
@@ -2002,11 +2243,16 @@ td.is-unread .help {
     border-color 0.2s,
     background 0.2s;
 }
-.drop:hover,
 .drop.is-over,
 .drop:has(:focus-visible) {
   border-color: var(--ink-2);
   background: var(--surface);
+}
+@media (hover: hover) and (pointer: fine) {
+  .drop:hover {
+    border-color: var(--ink-2);
+    background: var(--surface);
+  }
 }
 .drop:has(:focus-visible) {
   outline: 2px solid var(--focus);
@@ -2055,15 +2301,19 @@ td.is-unread .help {
 /* With no part chosen yet, the datasheet's drop is the step's next action: its edge and its
    mark in orange, never a wash of it. */
 .drop.is-next {
-  border: 2px dashed var(--orange);
+  border-color: var(--ink-3);
 }
 .drop.is-next .icon {
   color: var(--orange);
 }
-.drop.is-next:hover,
 .drop.is-next.is-over,
 .drop.is-next:has(:focus-visible) {
-  border-color: var(--orange-soft);
+  border-color: var(--ink-2);
+}
+@media (hover: hover) and (pointer: fine) {
+  .drop.is-next:hover {
+    border-color: var(--ink-2);
+  }
 }
 .path-first .drop b {
   display: block;
@@ -2522,8 +2772,10 @@ td.is-unread .help {
   cursor: pointer;
   white-space: nowrap;
 }
-.tabs button:hover {
-  color: var(--ink);
+@media (hover: hover) and (pointer: fine) {
+  .tabs button:hover {
+    color: var(--ink);
+  }
 }
 /* The strip scrolls, so it cuts whatever is drawn outside it: the ring is drawn inside the tab. */
 .tabs button:focus-visible {
@@ -2588,8 +2840,10 @@ td.is-unread .help {
   margin-left: calc(-1 * var(--s2));
   padding-inline: 0;
 }
-.candidate.alone > summary:hover {
-  background: none;
+@media (hover: hover) and (pointer: fine) {
+  .candidate.alone > summary:hover {
+    background: none;
+  }
 }
 /* One design alone is no card: its body runs the panel's width, so its folds' marks stand in
    one column with the folds that follow it. */
@@ -2610,8 +2864,10 @@ td.is-unread .help {
 .candidate > summary::-webkit-details-marker {
   display: none;
 }
-.candidate > summary:hover {
-  background: var(--surface);
+@media (hover: hover) and (pointer: fine) {
+  .candidate > summary:hover {
+    background: var(--surface);
+  }
 }
 .rank {
   display: grid;
@@ -2710,7 +2966,7 @@ td.is-unread .help {
 }
 /* The first verdict of the visit comes in 150 ms after the glows begin. */
 .verdict-line.enters {
-  animation: verdict-in var(--dur-2) var(--ease-out) 150ms both;
+  animation: verdict-in var(--dur-2) var(--ease-out) calc(150ms - var(--landed-verdict, 0ms)) both;
 }
 @keyframes verdict-in {
   from {
@@ -2847,9 +3103,13 @@ table.data td {
   width: 14px;
   height: 14px;
 }
-.rec > summary:hover .plus,
 .rec[open] .plus {
   color: var(--ink);
+}
+@media (hover: hover) and (pointer: fine) {
+  .rec > summary:hover .plus {
+    color: var(--ink);
+  }
 }
 .rec[open] .plus {
   transform: rotate(45deg);
@@ -2983,6 +3243,12 @@ table.data td {
   touch-action: manipulation;
   user-select: none;
 }
+/* A second group in a menu (the answer's Compare under Export's ways) stands off by a hairline. */
+.menu hr {
+  margin: var(--s1) 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+}
 .menu [role="menuitem"] .icon {
   width: 18px;
   height: 18px;
@@ -2997,7 +3263,7 @@ table.data td {
   outline-offset: -2px;
 }
 .menu [role="menuitem"]:disabled {
-  color: var(--ink-3);
+  color: var(--ink-disabled);
   cursor: default;
 }
 @media (hover: hover) and (pointer: fine) {
@@ -3026,6 +3292,12 @@ table.data td {
     @starting-style {
       opacity: 0;
       transform: translateY(-4px);
+    }
+  }
+  /* The answer's menu opens above its press: it rises from it, where the others drop. */
+  #export-menu:popover-open {
+    @starting-style {
+      transform: translateY(4px);
     }
   }
 }
@@ -3236,16 +3508,11 @@ table.data td {
     padding-inline: var(--s1) 0;
   }
   .compare-table .add-button {
-    position: relative; /* holds the hidden word inside the sliding frame */
     padding: 0 var(--s2);
   }
+  /* The plus alone in the narrow column; the button keeps its name, Add, for a screen reader. */
   .compare-table .add-word {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
+    display: none;
   }
 }
 /* A group's heading spans the table: its words, not the cell, are held at the left edge. */
@@ -3427,37 +3694,47 @@ table.data td {
   color: var(--ink);
   font-weight: 500;
 }
-.lb-seg:hover .lb-tip {
-  opacity: 1;
-  visibility: visible;
-  transform: none;
-  transition-delay: 0s;
+@media (hover: hover) and (pointer: fine) {
+  .lb-seg:hover .lb-tip {
+    opacity: 1;
+    visibility: visible;
+    transform: none;
+    transition-delay: 0s;
+  }
 }
 .lossbar-fig .legend li {
   border-radius: var(--r-sm);
   transition: color var(--dur-1) var(--ease-out);
 }
-.lossbar:has(.lb-seg:hover) .lb-seg:not(:hover) {
-  opacity: 0.4;
+@media (hover: hover) and (pointer: fine) {
+  .lossbar:has(.lb-seg:hover) .lb-seg:not(:hover) {
+    opacity: 0.4;
+  }
 }
-.lossbar-fig:has([data-k="0"]:hover) [data-k="0"],
-.lossbar-fig:has([data-k="1"]:hover) [data-k="1"],
-.lossbar-fig:has([data-k="2"]:hover) [data-k="2"],
-.lossbar-fig:has([data-k="3"]:hover) [data-k="3"],
-.lossbar-fig:has([data-k="4"]:hover) [data-k="4"],
-.lossbar-fig:has([data-k="5"]:hover) [data-k="5"] {
-  color: var(--ink);
+@media (hover: hover) and (pointer: fine) {
+  .lossbar-fig:has([data-k="0"]:hover) [data-k="0"],
+  .lossbar-fig:has([data-k="1"]:hover) [data-k="1"],
+  .lossbar-fig:has([data-k="2"]:hover) [data-k="2"],
+  .lossbar-fig:has([data-k="3"]:hover) [data-k="3"],
+  .lossbar-fig:has([data-k="4"]:hover) [data-k="4"],
+  .lossbar-fig:has([data-k="5"]:hover) [data-k="5"] {
+    color: var(--ink);
+  }
 }
-.lossbar-fig:has(.legend li:hover) .lb-seg {
-  opacity: 0.4;
+@media (hover: hover) and (pointer: fine) {
+  .lossbar-fig:has(.legend li:hover) .lb-seg {
+    opacity: 0.4;
+  }
 }
-.lossbar-fig:has([data-k="0"]:hover) .lb-seg[data-k="0"],
-.lossbar-fig:has([data-k="1"]:hover) .lb-seg[data-k="1"],
-.lossbar-fig:has([data-k="2"]:hover) .lb-seg[data-k="2"],
-.lossbar-fig:has([data-k="3"]:hover) .lb-seg[data-k="3"],
-.lossbar-fig:has([data-k="4"]:hover) .lb-seg[data-k="4"],
-.lossbar-fig:has([data-k="5"]:hover) .lb-seg[data-k="5"] {
-  opacity: 1;
+@media (hover: hover) and (pointer: fine) {
+  .lossbar-fig:has([data-k="0"]:hover) .lb-seg[data-k="0"],
+  .lossbar-fig:has([data-k="1"]:hover) .lb-seg[data-k="1"],
+  .lossbar-fig:has([data-k="2"]:hover) .lb-seg[data-k="2"],
+  .lossbar-fig:has([data-k="3"]:hover) .lb-seg[data-k="3"],
+  .lossbar-fig:has([data-k="4"]:hover) .lb-seg[data-k="4"],
+  .lossbar-fig:has([data-k="5"]:hover) .lb-seg[data-k="5"] {
+    opacity: 1;
+  }
 }
 .seg.cond,
 .lb-seg.cond,
@@ -3593,17 +3870,23 @@ table.data td {
   width: 18px;
   height: 18px;
 }
-.chart-save:hover,
 .chart-save:focus-visible {
   color: var(--ink);
   border-color: var(--edge);
   background: var(--raised);
 }
+@media (hover: hover) and (pointer: fine) {
+  .chart-save:hover {
+    color: var(--ink);
+    border-color: var(--edge);
+    background: var(--raised);
+  }
+}
 .chart-save:active {
   transform: scale(0.96);
 }
 .chart-save[aria-busy] {
-  opacity: 0.5;
+  color: var(--ink-stale);
   cursor: progress;
 }
 .plate {
@@ -3810,7 +4093,8 @@ table.data td {
   margin-top: var(--s4);
   container-type: inline-size;
 }
-.pwm-view:empty {
+/* Empty, it takes no room: unless its place is held for periods on their way (held.ts). */
+.pwm-view:empty:not([data-held]) {
   display: none;
 }
 .pwm-view h3 {
@@ -3819,8 +4103,18 @@ table.data td {
 .pwm-view p {
   margin: 0;
 }
+/* The switch's current: a trace, never a filled block. At a high duty its pulses fill nearly every
+   period, and filled they read as empty frames; drawn as a line over a quiet zero they read as the
+   current, high, with a notch where the switch is off. */
 .chart .series.current {
-  stroke: var(--ink-2);
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+.chart .grid.zero.current-zero {
+  stroke-dasharray: 2 4;
+  opacity: 0.6;
 }
 .chart .area.conduction {
   fill: var(--ink);
@@ -4236,12 +4530,30 @@ table.data td {
   }
 }
 @container (max-width: 440px) {
+  /* Wider than the phone, the drawing scrolls; its edges fade where more of it lies beyond. */
   .plate {
     overflow-x: auto;
     place-items: start;
     aspect-ratio: auto;
     scrollbar-width: thin;
     scrollbar-color: var(--ink-2) var(--raised);
+  }
+  .plate:has(.schematic) {
+    --fade-l: 0px;
+    --fade-r: 28px;
+    mask-image: linear-gradient(
+      to right,
+      transparent 0,
+      #000 var(--fade-l),
+      #000 calc(100% - var(--fade-r)),
+      transparent 100%
+    );
+  }
+  @supports (animation-timeline: scroll()) {
+    .plate:has(.schematic) {
+      animation: plate-edges linear both;
+      animation-timeline: scroll(self inline);
+    }
   }
   .schematic {
     min-width: 620px;
@@ -4377,21 +4689,35 @@ table.data td {
   gap: var(--s3);
 }
 @media (min-width: 901px) {
-  /* Step 1 grows and shrinks as parts are added: its Next stays at the foot of the pane. */
-  body[data-at="0"] #panel {
+  /* The way on holds one place on every step: the foot of the pane, however short the step is, so
+     the next press is never looked for. (Step 1 grows and shrinks as parts are added; the others
+     end where their words end.) */
+  #panel {
     display: flex;
     flex-direction: column;
   }
-  body[data-at="0"] #panel > * {
+  #panel > * {
     flex-shrink: 0;
   }
-  body[data-at="0"] #panel > .actions {
+  #panel > .actions {
     margin-top: auto;
   }
-  body[data-at="0"] #panel > :nth-last-child(1 of :not(.actions)) {
+  #panel:has(> .actions) > :nth-last-child(1 of :not(.actions)) {
     margin-bottom: var(--s6);
   }
-  .actions:has(.primary) {
+  /* A short answer (a unit's) still ends at the panel's foot: what follows the verdict takes the
+     height that is left and pushes its action row down. */
+  #panel > .answer-rest.is-short {
+    display: flex;
+    flex: 1 0 auto;
+    flex-direction: column;
+  }
+  #panel > .answer-rest.is-short > .results-actions {
+    margin-top: auto;
+  }
+  /* The answer's foot holds its place with or without an orange press (a unit's, a pinned one). */
+  .actions:has(.primary),
+  #panel .results-actions {
     position: sticky;
     bottom: calc(-1 * var(--s7));
     z-index: 1;
@@ -4429,15 +4755,20 @@ table.data td {
   .top-note {
     display: none;
   }
-  /* The narrow rail shows the lab's mark alone, under its rule; its name is in the title. */
+  /* The narrow rail shows the lab's mark with one word under it, as the steps above keep theirs. */
   .lab-entry-text {
     display: none;
   }
   #rail .lab-entry {
     grid-template-columns: 36px;
+    justify-items: center;
     justify-content: center;
+    gap: var(--s1);
     min-height: 56px;
     padding: var(--s2) 0;
+  }
+  #rail .lab-entry .step-short {
+    display: block;
   }
 }
 @media (max-width: 900px) {
@@ -4727,6 +5058,10 @@ table.data td {
   #panel .actions .save-as {
     display: contents;
   }
+  /* The part's figures not begun: Add waits at the table's foot, never over the paste box. */
+  #panel .quick-actions[data-held] {
+    position: static;
+  }
   /* With a line to say (what the figures say now, the drawing being out of sight; or why the
      way on is held) the bar is still one row: the way back as its arrow alone, the line in the
      middle, never narrower than a readable column (170 px: two lines for a verdict and its
@@ -4781,6 +5116,10 @@ table.data td {
   #panel .actions button {
     white-space: nowrap;
   }
+  /* The Design Pack's press, its mark alone here, keeps a whole touch target. */
+  #panel .actions button.ghost.design-pack {
+    min-width: 44px;
+  }
   /* On the narrowest phones the way on takes two lines rather than spill out of its button. */
   @media (max-width: 400px) {
     #panel .actions button {
@@ -4791,51 +5130,48 @@ table.data td {
       white-space: normal;
     }
   }
-  /* The foot of the results is one row too. Until a result is pinned it carries three things:
-     the way back as its arrow alone, Export, and the one next action on the width that is left,
-     on two lines where its words ask. Once pinned: the way back in words, and Export. */
-  #panel .actions.results-actions {
-    grid-template-columns: auto minmax(0, 1fr);
-  }
-  #panel .actions.results-actions:has([data-pin-a]) {
-    grid-template-columns: auto auto minmax(0, 1fr);
-  }
-  #panel .actions.results-actions button.link {
-    white-space: nowrap;
-  }
-  #panel .actions.results-actions:has([data-pin-a]) button.link {
-    justify-content: center;
-    gap: 0;
-    min-width: 48px;
-    min-height: 48px;
-    font-size: 0;
-  }
-  #panel .actions.results-actions:has([data-pin-a]) button.link > .icon {
-    width: 20px;
-    height: 20px;
-  }
-  #panel .actions.results-actions #export-button {
-    margin-left: 0;
-  }
-  #panel .actions.results-actions:has([data-pin-a]) #export-button {
-    width: auto;
-  }
-  /* Beside the next action Export is its mark and its word: the caret gives its room up. */
-  #panel .actions.results-actions:has([data-pin-a]) #export-button > .icon:last-child {
-    display: none;
-  }
-  #panel .actions.results-actions [data-pin-a] {
-    grid-column: auto;
-    padding-block: var(--s1);
-    line-height: 1.2;
-    text-align: center;
-    text-wrap: balance;
-    white-space: normal;
-  }
   #panel .actions button .since,
   #panel .actions [data-report-md] svg {
     display: none;
   }
+  /* The foot of the answer is one row: the way back as its arrow, the menu as its dots (Export's
+     ways and Compare), the primary on the width that is left. */
+  #panel .actions.results-actions {
+    grid-template-columns: auto auto minmax(0, 1fr);
+  }
+  #panel .actions.results-actions > button.ghost[data-step] {
+    justify-content: center;
+    gap: 0;
+    min-width: 48px;
+    min-height: 48px;
+    padding: 0;
+    font-size: 0;
+  }
+  #panel .actions.results-actions > button.ghost[data-step] > .icon {
+    width: 20px;
+    height: 20px;
+  }
+  #panel .results-actions .on-desk {
+    display: none;
+  }
+  #panel .results-actions .on-phone {
+    display: inline-flex;
+  }
+  #panel .actions.results-actions #export-button {
+    justify-content: center;
+    min-width: 48px;
+    min-height: 48px;
+    margin-left: 0;
+    padding: 0;
+  }
+}
+:where(#export-button) > span {
+  display: inline-flex;
+  align-items: center;
+  gap: inherit;
+}
+.results-actions .on-phone {
+  display: none;
 }
 
 /* ---------- 19b. The decision card, findings, tooltips, skeletons ---------- */
@@ -4905,6 +5241,16 @@ table.data td {
 .key-figures .readout {
   padding: 0 var(--s4);
 }
+.key-figures .readout {
+  position: relative;
+}
+/* A figure's change from the result pinned as A stands on the name's row, at the cell's right:
+   it takes no row of its own, and nothing under the figures drops when it comes. */
+.key-figures .readout .delta {
+  position: absolute;
+  top: 0;
+  right: var(--s3);
+}
 .key-figures .readout:first-child {
   padding-left: 0;
 }
@@ -4914,27 +5260,39 @@ table.data td {
 .key-figures .figure {
   font-size: var(--t-title);
 }
+/* A key figure said in words (one being worked out, one that cannot be had) stands on the
+   line a figure in digits does: the row does not grow and shrink as one turns into the other. */
+.key-figures .figure.words {
+  line-height: 1.15;
+  padding: 0;
+}
 /* The line under each key figure takes two lines in every column, so the three end level. */
 .key-figures .readout .note {
   min-height: calc(2 * 1.35em);
   text-wrap: balance;
 }
-/* Once, after the headline: the figures come up one after another, all in by 450 ms. */
+/* The answer lands in one motion, once: the figures come up one after another where the
+   skeleton stood, then every section under them together, each in its place and all in by
+   450 ms; the headline settles (verdict-in) when the verdict is said. Nothing is laid out
+   again for it: only opacity and a 6 px rise. A part drawn again while it lands carries on
+   from where it was (--landed-…, views/landing.ts). */
 .key-figures.enters .readout,
-.candidate.alone:has(.key-figures.enters) .finding-group {
+.candidate.alone:has(.key-figures.enters) .finding-group,
+.key-figures.enters ~ .cand-body > :is(.path-answer, details.more) {
   animation: rise var(--dur-2) var(--ease-out) both;
 }
 .key-figures.enters .readout:nth-child(1) {
-  animation-delay: 60ms;
+  animation-delay: calc(60ms - var(--landed-figures, 0ms));
 }
 .key-figures.enters .readout:nth-child(2) {
-  animation-delay: 110ms;
+  animation-delay: calc(110ms - var(--landed-figures, 0ms));
 }
 .key-figures.enters .readout:nth-child(3) {
-  animation-delay: 160ms;
+  animation-delay: calc(160ms - var(--landed-figures, 0ms));
 }
-.candidate.alone:has(.key-figures.enters) .finding-group {
-  animation-delay: 210ms;
+.candidate.alone:has(.key-figures.enters) .finding-group,
+.key-figures.enters ~ .cand-body > :is(.path-answer, details.more) {
+  animation-delay: calc(210ms - var(--landed-figures, 0ms));
 }
 @keyframes rise {
   from {
@@ -5005,9 +5363,13 @@ summary.f-head::-webkit-details-marker {
   padding-top: 2px;
   transition: color var(--dur-1) var(--ease-out);
 }
-summary.f-head:hover .f-more,
 details[open] > summary .f-more {
   color: var(--ink);
+}
+@media (hover: hover) and (pointer: fine) {
+  summary.f-head:hover .f-more {
+    color: var(--ink);
+  }
 }
 .finding details > p {
   margin: 0 0 var(--s3) calc(var(--s5) + 2px);
@@ -5024,6 +5386,13 @@ details[open] > summary .f-more {
   font-weight: 500;
   letter-spacing: 0;
   min-height: 36px;
+}
+.verdict-line.working .since-quiet {
+  white-space: nowrap;
+}
+/* Where an answer will be, while it is worked out: a screen deep. */
+.answer-pending {
+  min-height: 100svh;
 }
 .verdict-line.working .spinner {
   width: 18px;
@@ -5052,15 +5421,25 @@ details[open] > summary .f-more {
 
 @media (prefers-reduced-motion: reduce) {
   *,
+  *::before,
+  *::after,
   ::view-transition-old(*),
   ::view-transition-new(*) {
     animation: none !important;
     transition: none !important;
   }
+  /* A press answers by its colour alone: nothing jumps a pixel with the transition gone. */
+  :is(button, summary, [role="tab"], [role="menuitem"]):active {
+    transform: none !important;
+    scale: none !important;
+    translate: none !important;
+  }
   /* The first answer's entrances keep their fade, without the movement. */
-  .plate.is-first .schematic .heat,
-  .verdict-line.enters {
+  .plate.is-first .schematic .heat {
     animation: fade-in var(--dur-2) var(--ease-out) both !important;
+  }
+  .verdict-line.enters {
+    animation: fade-in var(--dur-2) var(--ease-out) calc(0ms - var(--landed-verdict, 0ms)) both !important;
   }
   /* The bar that says something is on its way stands still, across the whole width. */
   body[data-stale] .top::after {
@@ -5222,9 +5601,9 @@ details[open] > summary .f-more {
   color: var(--ink);
   font-weight: 600;
 }
-/* A choice not offered here: dimmed, and the reason is said under the choices. */
+/* A choice not offered here: in the disabled tone, and the reason is said under the choices. */
 .segmented.radios label:has(input:disabled) {
-  opacity: 0.45;
+  color: var(--ink-disabled);
   cursor: not-allowed;
 }
 .segmented.radios label:has(input:focus-visible) {
@@ -5345,8 +5724,10 @@ details[open] > summary .f-more {
 .chart.pwm .spike-hit {
   fill: transparent;
 }
-.chart.pwm .spike:hover .area.switching {
-  fill: var(--orange-soft);
+@media (hover: hover) and (pointer: fine) {
+  .chart.pwm .spike:hover .area.switching {
+    fill: var(--orange-soft);
+  }
 }
 .chart.pwm .spike.is-shown .area.switching {
   stroke: var(--ink);
@@ -5370,8 +5751,8 @@ details[open] > summary .f-more {
    the question of a first visit, and the verdict's three figures. Figures stay the largest
    thing on the page (the Figures First Rule): the hero figures outrank the hero headline. */
 :root {
-  --t-hero: 32px; /* the first visit's question, and the verdict's headline */
-  --t-hero-figure: 44px; /* the verdict's three key figures */
+  --t-hero: 2rem; /* 32 px: the first visit's question, and the verdict's headline */
+  --t-hero-figure: 2.75rem; /* 44 px: the verdict's three key figures */
 }
 
 /* The first visit: one question, two answers, your part first. */
@@ -5445,16 +5826,19 @@ details[open] > summary .f-more {
 /* The applications of the first screen: an icon in a mark square over its name. */
 .app-tiles {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
-  gap: var(--s3);
-  margin: var(--s5) 0 0;
+  grid-template-columns: repeat(auto-fill, minmax(156px, 1fr));
+  /* Every tile the height of the tallest: one even grid, no ragged row. */
+  grid-auto-rows: 1fr;
+  gap: var(--s2);
+  margin: var(--s4) 0 0;
 }
 .app-tile {
   display: grid;
-  justify-items: start;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
   gap: var(--s3);
-  min-height: 116px;
-  padding: var(--s4);
+  min-height: 64px;
+  padding: var(--s2) var(--s3);
   text-align: left;
   font: inherit;
   color: var(--ink);
@@ -5470,33 +5854,245 @@ details[open] > summary .f-more {
 .app-mark {
   display: grid;
   place-items: center;
-  width: 48px;
-  height: 48px;
+  width: 32px;
+  height: 32px;
   color: var(--ink);
   background: var(--raised);
   border-radius: var(--r);
   transition: transform var(--dur-2) var(--ease-out);
 }
 .app-mark .icon {
-  width: 28px;
-  height: 28px;
+  width: 20px;
+  height: 20px;
 }
 .app-name {
-  align-self: end;
+  font-weight: 600;
+  line-height: 1.25;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+/* The first screen's three ways in: equal presses, the one open drawn in ink, each with its outcome
+   and, where a model is asked, that it uses the user's key. Its body sits under them. */
+.ways-in {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-auto-rows: 1fr;
+  gap: var(--s3);
+  margin: var(--s4) 0 0;
+}
+.way-in {
+  display: grid;
+  align-content: start;
+  gap: var(--s1);
+  padding: var(--s3);
+  text-align: left;
+  font: inherit;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  cursor: pointer;
+  transition:
+    background-color var(--dur-1) var(--ease-out),
+    border-color var(--dur-1) var(--ease-out);
+}
+/* The way open: the treatment of "ours" kept on a block (design.css .act-keep), drawn twice as firm. */
+/* The way in, and the application in hand, marked alike. */
+/* A selection is told in ink (The One Orange Rule): orange stays for the next press. */
+.way-in[aria-pressed="true"],
+.app-tile[aria-pressed="true"] {
+  background: var(--raised);
+  border-color: var(--edge);
+  box-shadow: inset 0 0 0 1px var(--edge);
+}
+.way-in[aria-pressed="true"] .way-name .icon {
+  color: var(--ink);
+}
+.way-name {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
   font-weight: 600;
 }
-.app-tile.is-other {
-  background: transparent;
-  border-style: dashed;
-  border-color: var(--line-strong);
+.way-name .icon {
+  width: 18px;
+  height: 18px;
+  flex: none;
 }
-.app-tile.is-other .app-mark {
+.way-said {
   color: var(--ink-2);
-  background: transparent;
+  font-size: var(--t-small);
+  text-wrap: pretty;
+}
+@media (hover: hover) and (pointer: fine) {
+  .way-in:hover {
+    border-color: var(--edge);
+  }
+}
+/* Four ways in (where a board can be read): two by two, each as wide as the others. */
+.ways-in.is-four {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.way-body > .path,
+.way-body > .part-first,
+.way-body > .part-ours,
+.way-body > .board-found,
+.way-body > .block-drop {
+  margin-top: var(--s5);
+}
+/* What a board holds, block by block: its name, what was found, where it came from, and Not this. */
+.found-rows {
+  display: grid;
+  gap: var(--s1);
+  margin: var(--s3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.found-rows li {
+  display: grid;
+  grid-template-columns: 9rem minmax(0, 1fr) auto auto;
+  align-items: baseline;
+  gap: var(--s3);
+  padding: var(--s2) 0;
+  border-top: 1px solid var(--line);
+}
+.found-name {
+  font-weight: 600;
+}
+.found-said {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 560px) {
+  .found-rows li {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .found-said {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  .found-rows li > button {
+    grid-column: 2;
+    grid-row: 2;
+    justify-self: end;
+  }
+}
+@media (max-width: 560px) {
+  /* On a phone the three ways are one segmented row of names: the body under it says the rest. */
+  .ways-in {
+    gap: var(--s2);
+  }
+  .way-in {
+    min-height: 44px;
+    padding: var(--s2);
+  }
+  .way-name {
+    align-items: flex-start;
+    font-size: var(--t-small);
+    line-height: 1.3;
+  }
+  .way-said {
+    display: none;
+  }
+  /* Nothing of the product to draw yet: the drawing waits for an application. */
+  body[data-asking] #stage {
+    display: none;
+  }
+  /* A box under 16 px zooms the page on a phone as it is typed in. */
+  #panel .way-body input,
+  #panel .way-body textarea {
+    font-size: 16px;
+  }
+}
+/* Start from a part: the applications its class suits, each a press with why, then the part alone. */
+.part-apps,
+.draft-rows {
+  display: grid;
+  gap: var(--s2);
+  margin: var(--s3) 0;
+  padding: 0;
+  list-style: none;
+}
+.part-app {
+  display: grid;
+  gap: var(--s1);
+  width: 100%;
+  padding: var(--s3) var(--s4);
+  text-align: left;
+  font: inherit;
+  color: var(--ink);
+  background: var(--surface);
   border: 1px solid var(--line);
+  border-radius: var(--r);
+  cursor: pointer;
 }
-.app-tile.is-other .app-name {
-  color: var(--ink-2);
+@media (hover: hover) and (pointer: fine) {
+  .part-app:hover {
+    background: var(--raised);
+    border-color: var(--edge);
+  }
+}
+.part-ours h3 {
+  margin-bottom: var(--s3);
+}
+.part-ours .part-apps {
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+}
+.key-missing .link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s1);
+}
+.part-first h3,
+.board-found h3,
+.draft h3,
+.part-locked {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+}
+/* What it must do, after Start from a part: the part kept, one line over the figures. */
+.part-locked {
+  gap: var(--s1);
+  margin: 0 0 var(--s3);
+}
+.part-locked .quiet {
+  margin-left: var(--s1);
+}
+/* A choice taken that is unusual here: accepted and judged, said in one line with the usual one. */
+.unusual-flag {
+  margin: var(--s2) 0;
+  padding-left: var(--s2);
+  border-left: 2px solid var(--caution);
+  color: var(--ink);
+}
+.rail-unusual .kind-why {
+  display: block;
+  width: 100%;
+}
+/* Describe it: the box, the press that drafts, and each drafted figure with where it came from. */
+/* Higher than the shared box rule below, which it follows in look but not in size. */
+.describe textarea[data-describe] {
+  box-sizing: border-box;
+  min-height: 96px;
+  margin: 0;
+  font-size: var(--t-body);
+}
+.describe-go {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s3);
+  margin-top: var(--s2);
+}
+.draft-rows li {
+  display: grid;
+  grid-template-columns: minmax(0, 10em) minmax(0, 1fr);
+  gap: var(--s1) var(--s3);
+  padding: var(--s2) 0;
+  border-bottom: 1px solid var(--line);
+}
+.draft-rows li > .quiet {
+  grid-column: 2;
 }
 @media (hover: hover) and (pointer: fine) {
   .app-tile:hover {
@@ -5544,48 +6140,84 @@ details[open] > summary .f-more {
   min-height: 88px;
   padding: var(--s4) var(--s5);
 }
+/* A row is one line, the block and what is usual, cut at the edge; opened, the whole of it and why. */
 .practice-row {
-  display: grid;
-  grid-template-columns: 88px minmax(0, 1fr);
-  gap: var(--s4);
-  padding: var(--s2) 0;
+  /* The name's column, which the folded why lines up under. */
+  --practice-name: 88px;
   border-bottom: 1px solid var(--line);
 }
-.practice-row dt {
+.practice-row > summary {
+  display: grid;
+  grid-template-columns: var(--practice-name) minmax(0, 1fr) 12px;
+  align-items: baseline;
+  gap: var(--s4);
+  min-height: 44px;
+  padding: var(--s2) 0;
+  list-style: none;
+  cursor: pointer;
+  box-sizing: border-box;
+}
+.practice-row > summary::-webkit-details-marker {
+  display: none;
+}
+.practice-row > summary::after {
+  content: "";
+  justify-self: end;
+  width: 6px;
+  height: 6px;
+  border: solid var(--ink-3);
+  border-width: 0 1.5px 1.5px 0;
+  transform: translateY(-3px) rotate(45deg);
+  transition: transform var(--dur-2) var(--ease-out);
+}
+.practice-row[open] > summary::after {
+  transform: translateY(1px) rotate(-135deg);
+}
+.practice-name {
   color: var(--ink-3);
   font-size: var(--t-small);
-  padding-top: 2px;
 }
-.practice-row dd {
-  display: grid;
-  gap: var(--s1);
-  margin: 0;
-}
+/* What the application uses is said whole, on two lines where one does not hold it (D404). */
 .practice-what {
   font-weight: 600;
+  text-wrap: pretty;
 }
 .practice-why {
+  margin: calc(-1 * var(--s1)) 0 var(--s3) calc(var(--practice-name) + var(--s4));
   color: var(--ink-2);
   font-size: var(--t-small);
+}
+@media (max-width: 600px) {
+  .practice-row {
+    --practice-name: 64px;
+  }
+  .practice-row > summary {
+    gap: var(--s3);
+  }
+  .practice-why {
+    margin-left: calc(var(--practice-name) + var(--s3));
+  }
 }
 .chosen-for {
   margin: var(--s2) 0 var(--s4);
 }
 @media (prefers-reduced-motion: no-preference) {
-  .app-tile {
+  /* Once a visit (views/landing.ts): a return to the applications finds them standing. */
+  .app-tiles.enters .app-tile {
     animation: rise var(--dur-3) var(--ease-out) both;
+    animation-delay: calc(0ms - var(--landed-tiles, 0ms));
   }
-  .app-tile:nth-child(2) {
-    animation-delay: 30ms;
+  .app-tiles.enters .app-tile:nth-child(2) {
+    animation-delay: calc(30ms - var(--landed-tiles, 0ms));
   }
-  .app-tile:nth-child(3) {
-    animation-delay: 60ms;
+  .app-tiles.enters .app-tile:nth-child(3) {
+    animation-delay: calc(60ms - var(--landed-tiles, 0ms));
   }
-  .app-tile:nth-child(4) {
-    animation-delay: 90ms;
+  .app-tiles.enters .app-tile:nth-child(4) {
+    animation-delay: calc(90ms - var(--landed-tiles, 0ms));
   }
-  .app-tile:nth-child(n + 5) {
-    animation-delay: 120ms;
+  .app-tiles.enters .app-tile:nth-child(n + 5) {
+    animation-delay: calc(120ms - var(--landed-tiles, 0ms));
   }
   .practice-row {
     animation: rise var(--dur-2) var(--ease-out) both;
@@ -5596,15 +6228,22 @@ details[open] > summary .f-more {
   .practice-row:nth-child(3) {
     animation-delay: 100ms;
   }
+  .practice-row:nth-child(n + 4) {
+    animation-delay: 150ms;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .app-tile,
   .app-mark {
     transition: none;
   }
-  .app-tile:active,
-  .app-tile:hover .app-mark {
+  .app-tile:active {
     transform: none;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .app-tile:hover .app-mark {
+      transform: none;
+    }
   }
 }
 /* Your part is the next action: its edge and mark are orange, never a wash. */
@@ -5615,15 +6254,21 @@ details[open] > summary .f-more {
   background: var(--orange);
   color: var(--on-orange);
 }
-.choice:hover {
-  background: var(--surface);
-  border-color: var(--ink-2);
+@media (hover: hover) and (pointer: fine) {
+  .choice:hover {
+    background: var(--surface);
+    border-color: var(--ink-2);
+  }
 }
-.choice.is-next:hover {
-  border-color: var(--orange-soft);
+@media (hover: hover) and (pointer: fine) {
+  .choice.is-next:hover {
+    border-color: var(--orange-soft);
+  }
 }
-.choice:hover .choice-name .icon {
-  transform: translateX(3px);
+@media (hover: hover) and (pointer: fine) {
+  .choice:hover .choice-name .icon {
+    transform: translateX(3px);
+  }
 }
 .choice:active {
   transform: scale(0.99);
@@ -5659,7 +6304,8 @@ details[open] > summary .f-more {
   height: 18px;
   color: var(--ink-3);
 }
-textarea[data-paste] {
+textarea[data-paste],
+.describe textarea {
   display: block;
   width: 100%;
   min-height: 64px;
@@ -5674,11 +6320,14 @@ textarea[data-paste] {
   resize: vertical;
   transition: border-color var(--dur-1) var(--ease-out);
 }
-textarea[data-paste]::placeholder {
+textarea[data-paste]::placeholder,
+.describe textarea::placeholder {
   color: var(--ink-3);
 }
-textarea[data-paste]:hover {
-  border-color: var(--ink-3);
+@media (hover: hover) and (pointer: fine) {
+  textarea[data-paste]:hover {
+    border-color: var(--ink-3);
+  }
 }
 table.quick {
   width: 100%;
@@ -5736,8 +6385,10 @@ table.quick .q-value input {
   border-radius: var(--r);
   transition: border-color var(--dur-1) var(--ease-out);
 }
-table.quick .q-value input:hover {
-  border-color: var(--ink-3);
+@media (hover: hover) and (pointer: fine) {
+  table.quick .q-value input:hover {
+    border-color: var(--ink-3);
+  }
 }
 table.quick tr.is-wrong input {
   border-color: var(--fail);
@@ -5939,9 +6590,22 @@ table.quick .q-said.said-wrong {
   gap: var(--s2);
   margin: var(--s4) 0 var(--s5);
 }
+/* The headline holds two rows, its state and what the state rests on, while the answer is
+   worked out as once it stands: what is under it does not drop when the answer lands. */
 #panel .verdict-head .verdict-line {
   margin: 0;
-  min-height: 44px;
+  min-height: 60px;
+}
+/* While it is worked out, the line's words stand on the row the verdict's word will take, not
+   in the middle of the place held for both rows: the word comes where the eye already is. (A
+   phone wraps the working line: it starts at the top of the place, as the verdict will.) */
+#panel .verdict-head .verdict-line.working {
+  align-items: flex-start;
+}
+@media (min-width: 521px) {
+  #panel .verdict-head .verdict-line.working {
+    line-height: calc(var(--t-hero) * 1.12);
+  }
 }
 .verdict-line .v-said {
   display: block;
@@ -5959,6 +6623,12 @@ table.quick .q-said.said-wrong {
 }
 /* In the headline the state and its design actions are said at hero size; what the verdict
    rests on (notes, an assumed drive) follows in the body size, so the line holds to one row. */
+/* The word and what it carries break as one: "Passes · 1 design action" never splits its count. */
+@media (min-width: 601px) {
+  #panel .verdict-line .v-says {
+    white-space: nowrap;
+  }
+}
 #panel .verdict-line .v-tail.tone-ink-2,
 #panel .verdict-line .v-sep:has(+ .tone-ink-2) {
   font-size: var(--t-body);
@@ -5998,6 +6668,9 @@ table.quick .q-said.said-wrong {
   font-size: var(--t-body);
   font-variant-numeric: tabular-nums;
   text-wrap: pretty;
+  /* Three lines' room: the figures land after the first drawing and run to a third line. */
+  min-height: 4.5em;
+  min-height: 3lh;
 }
 .assumed-row b {
   color: var(--ink);
@@ -6028,12 +6701,10 @@ table.quick .q-said.said-wrong {
   height: 16px;
   margin-top: 2px;
 }
+/* The design action said whole, wrapping as it needs: cut, it would end mid-sentence. */
 .first-line > span {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-  overflow: hidden;
+  min-width: 0;
+  overflow-wrap: break-word;
   text-wrap: pretty;
 }
 .first-line.caution .icon,
@@ -6063,6 +6734,13 @@ table.quick .q-said.said-wrong {
 .first-line .link {
   font-size: var(--t-body);
 }
+/* On a phone the line under a headline mostly takes two lines: it keeps them, said or still
+   worked out, so that nothing under it moves when the answer comes. */
+@media (max-width: 520px) {
+  .verdict-head .first-line {
+    min-height: 2.9em;
+  }
+}
 .first-line.skeleton-line span {
   display: block;
   grid-column: 2;
@@ -6073,8 +6751,10 @@ table.quick .q-said.said-wrong {
   background: var(--surface);
 }
 @media (max-width: 520px) {
+  /* Two lines of the headline, working or said: a phone wraps both, and the lines under it
+     stay where they are when the verdict comes. */
   #panel .verdict-head .verdict-line {
-    min-height: 52px;
+    min-height: 72px;
   }
 }
 
@@ -6170,10 +6850,10 @@ table.quick .q-said.said-wrong {
 }
 .station {
   transition:
-    background var(--dur-3) var(--ease-out),
-    border-color var(--dur-3) var(--ease-out),
-    color var(--dur-3) var(--ease-out),
-    box-shadow var(--dur-3) var(--ease-out),
+    background var(--dur-2) var(--ease-out),
+    border-color var(--dur-2) var(--ease-out),
+    color var(--dur-2) var(--ease-out),
+    box-shadow var(--dur-2) var(--ease-out),
     transform var(--dur-1) var(--ease-out);
 }
 
@@ -6253,29 +6933,29 @@ table.quick .q-said.said-wrong {
   #panel {
     order: 3;
   }
-  body[data-at="4"] #panel,
+  body[data-at="7"] #panel,
   body[data-first] #panel {
     order: 2;
   }
   body[data-first] #stage {
     order: 3;
   }
-  body[data-at="4"] #stage {
+  body[data-at="7"] #stage {
     order: 3;
     border-top: 1px solid var(--line);
   }
-  body[data-at="4"] .verdict-strip {
+  body[data-at="7"] .verdict-strip {
     display: none;
   }
   /* The lit drawing beside the verdict, small, on the phone's first screen; pressed, the plate. */
-  body[data-at="4"] .verdict-head {
+  body[data-at="7"] .verdict-head {
     grid-template-columns: minmax(0, 1fr) 112px;
     column-gap: var(--s3);
   }
-  body[data-at="4"] .verdict-head > :not(.verdict-thumb) {
+  body[data-at="7"] .verdict-head > :not(.verdict-thumb) {
     grid-column: 1;
   }
-  body[data-at="4"] .verdict-thumb {
+  body[data-at="7"] .verdict-thumb {
     display: block;
     grid-column: 2;
     grid-row: 1 / span 3;
@@ -6285,14 +6965,14 @@ table.quick .q-said.said-wrong {
     border-radius: var(--r);
     background: var(--surface);
   }
-  body[data-at="4"] .verdict-thumb .schematic {
+  body[data-at="7"] .verdict-thumb .schematic {
     display: block;
     width: 100%;
     min-width: 0;
     height: auto;
   }
   /* At this size its words are marks: the glows and the wiring are what it shows. */
-  body[data-at="4"] .verdict-thumb text {
+  body[data-at="7"] .verdict-thumb text {
     display: none;
   }
   #panel .verdict-line {
@@ -6324,6 +7004,42 @@ table.quick .q-said.said-wrong {
   }
   table.quick th {
     width: 50%;
+  }
+}
+/* On a phone, the application chosen and what it must do keep the product in sight as a strip
+   of about 160 px above the step, so the practice and the first field are on the first screen.
+   Its name is the step's title; the design's own presses and captions wait for the design. */
+@media (max-width: 600px) {
+  body[data-at="0"]:has(#panel .practice) #stage,
+  body[data-at="1"] #stage {
+    order: 2;
+    padding-block: var(--s2);
+    border-bottom: 1px solid var(--line);
+  }
+  body[data-at="0"]:has(#panel .practice) #panel,
+  body[data-at="1"] #panel {
+    order: 3;
+  }
+  body[data-at="0"]:has(#panel .practice) .plate-box,
+  body[data-at="1"] .plate-box {
+    height: 160px;
+    padding-bottom: 0;
+  }
+  body[data-at="0"]:has(#panel .practice) .plate-box > .plate,
+  body[data-at="1"] .plate-box > .plate {
+    height: 100%;
+    min-height: 0;
+  }
+  body[data-at="0"]:has(#panel .practice) .model-canvas,
+  body[data-at="1"] .model-canvas {
+    inset: 0;
+    height: 100%;
+  }
+  body[data-at="0"]:has(#panel .practice) :is(.model-ui, .chart-save),
+  body[data-at="1"] :is(.model-ui, .chart-save),
+  body[data-at="0"]:has(#panel .practice) #stage .swipe-hint,
+  body[data-at="1"] #stage .swipe-hint {
+    display: none;
   }
 }
 
@@ -6457,7 +7173,7 @@ table.quick .q-said.said-wrong {
 /* On the results the panel's key figures are the one place each figure is said: the strip
    under the drawing would say the same figures again, so it gives way there (the plate's own
    labels carry W and °C on the drawing). */
-body[data-at="4"] #readouts {
+body[data-at="7"] #readouts {
   display: none;
 }
 
@@ -6523,7 +7239,10 @@ body[data-at="4"] #readouts {
 }
 .fe-choice:has(input:disabled) {
   cursor: default;
-  opacity: 0.7;
+  --ink: var(--ink-disabled);
+  --ink-2: var(--ink-disabled);
+  --ink-3: var(--ink-disabled);
+  color: var(--ink-disabled);
 }
 .fe-choice-text {
   display: grid;
@@ -6671,4 +7390,948 @@ body[data-at="4"] #readouts {
 .copyable button {
   flex: none;
   gap: var(--s2);
+}
+
+/* ---------- The duty's switch and the power path ---------- */
+
+/* The duty's three panels under one switch, at the top of each: Motor · Point and supply · Load. */
+.duty-switch {
+  display: flex;
+  margin: 0 0 var(--s4);
+}
+
+/* The line: the drive from its source to its motor, drawn as the plate draws, one bus between
+   blocks of a 1.4 stroke in Bone. Orange is never on it: nothing here is the next action. */
+.path-line {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(104px, 1fr);
+  gap: var(--s4);
+  margin: var(--s5) 0 0;
+  padding: 0 0 var(--s2);
+  list-style: none;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) transparent;
+}
+.path-stage {
+  position: relative;
+  display: grid;
+  justify-items: start;
+  align-content: start;
+  gap: var(--s1);
+  /* Room for a name on two lines and three lines under it, so a card does not grow with its answer. */
+  min-height: 166px;
+  padding: var(--s3);
+  border: 1.4px solid var(--ink);
+  border-radius: var(--r);
+  background: var(--surface);
+  scroll-snap-align: start;
+}
+/* The bus between two blocks, at the height of their symbols. */
+.path-stage + .path-stage::before {
+  content: "";
+  position: absolute;
+  top: 26px;
+  left: calc(-1 * var(--s4) - 1.4px);
+  width: var(--s4);
+  height: 1.4px;
+  background: var(--ink);
+}
+.path-mark {
+  display: grid;
+  place-items: center;
+  height: 28px;
+  color: var(--ink);
+}
+.path-symbol {
+  width: 28px;
+  height: 28px;
+}
+.path-name {
+  font-weight: 500;
+  color: var(--ink);
+}
+.path-class {
+  font-size: var(--t-small);
+  line-height: 1.35;
+  color: var(--ink-3);
+  overflow-wrap: anywhere;
+}
+/* The DC link's block is a press: it opens the link's parts under the line. */
+.path-stage.is-link {
+  padding: 0;
+}
+/* A card that is a press is filled by it, so the press's last line keeps the card's foot. */
+.path-stage.is-link,
+.path-stage.is-press {
+  align-content: stretch;
+}
+.path-press {
+  display: grid;
+  justify-items: start;
+  /* The press's last line stands at the card's foot: it stays there when the words above it change. */
+  grid-template-rows: auto auto 1fr auto;
+  gap: var(--s1);
+  width: 100%;
+  height: 100%;
+  padding: var(--s3);
+  background: none;
+  border: 0;
+  border-radius: var(--r);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.path-stage.is-open {
+  border-color: var(--ink-2);
+  background: var(--raised);
+}
+.path-open {
+  display: inline-flex;
+  align-self: end;
+  align-items: center;
+  gap: var(--s1);
+  margin-top: var(--s1);
+  font-size: var(--t-small);
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+.path-open .icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  transition: transform var(--dur-2) var(--ease-out);
+}
+.path-stage.is-open .path-open .icon {
+  transform: rotate(180deg);
+}
+@media (hover: hover) and (pointer: fine) {
+  .path-press:hover .path-open {
+    color: var(--ink);
+  }
+}
+.path-press:active {
+  transform: translateY(1px);
+}
+/* Two lines' room: the reason is said in one or two, and what is under it stays put. */
+.path-why {
+  margin: var(--s4) 0 0;
+  min-height: 3em;
+  min-height: 2lh;
+  color: var(--ink-2);
+}
+.path-assumed {
+  margin: var(--s4) 0 0;
+}
+/* The link's parts: one bordered group, a row a part, parted by hairlines. */
+.link-parts {
+  margin: var(--s4) 0 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+}
+.link-part {
+  padding: var(--s3) var(--s4);
+}
+.link-part + .link-part {
+  border-top: 1px solid var(--line);
+}
+.link-part-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2) var(--s3);
+}
+.link-part-name {
+  font-weight: 500;
+}
+.link-switch {
+  margin: 0 0 0 auto;
+}
+.link-switch.radios label {
+  min-width: 56px;
+  min-height: 36px;
+}
+.link-said {
+  margin: var(--s2) 0 0;
+  color: var(--ink-2);
+}
+/* A part put back in: the room of its line held unseen until its path says it again. */
+.link-said.is-held {
+  visibility: hidden;
+}
+/* A path being worked out again: the one before stays, dimmed, until the new one comes. */
+.power-path.is-stale .path-line,
+.power-path.is-stale .link-parts-wrap,
+.power-path.is-stale .path-why,
+.power-path.is-stale .path-assumed,
+.power-path.is-stale .path-efficiency,
+.power-path.is-stale .path-supplies,
+.power-path.is-stale .fix,
+.power-path.is-stale .path-refusal {
+  --ink: var(--ink-stale);
+  --ink-2: var(--ink-stale);
+  --ink-3: var(--ink-stale);
+  color: var(--ink-stale);
+  transition: color var(--dur-1) var(--ease-out);
+}
+.path-fault {
+  margin: var(--s3) 0 0;
+}
+/* On the answer each block of the line carries its mark: an icon and a word, never colour alone. */
+.path-level {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s1);
+  margin-top: var(--s1);
+  font-size: var(--t-small);
+}
+.path-level .icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+.path-level.ok .icon {
+  color: var(--ok);
+}
+.path-level.caution .icon {
+  color: var(--caution);
+}
+.path-level.fail .icon {
+  color: var(--fail);
+}
+.path-level.undecided .icon {
+  color: var(--ink-3);
+}
+.path-answer {
+  margin: 0 0 var(--s5);
+}
+/* A mark's place on the answer while it is worked out: its room is held, nothing is shown. */
+.path-level.awaited {
+  visibility: hidden;
+}
+.pwm-fold.awaited {
+  visibility: hidden;
+}
+.path-answer h3 {
+  margin: 0 0 var(--s3);
+}
+.path-stage:focus-visible,
+.link-part:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.link-part .link-figures {
+  margin-top: var(--s3);
+}
+.link-parts-wrap > .link-figures {
+  margin-top: var(--s4);
+}
+/* The control supplies' rails, tapping the bus below the line: a short tick each, with its voltage. */
+.rail-ticks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2) var(--s5);
+  margin: var(--s3) 0 0;
+  padding: 0 0 0 var(--s3);
+  list-style: none;
+  border-left: 1.4px solid var(--ink);
+}
+.rail-ticks.awaited {
+  visibility: hidden;
+}
+.rail-tick {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--s2);
+  font-size: var(--t-small);
+}
+.rail-tick::before {
+  content: "";
+  align-self: center;
+  width: var(--s3);
+  height: 1.4px;
+  background: var(--ink);
+}
+.rail-volts {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+.rail-name {
+  color: var(--ink-3);
+}
+/* The front end's circuits under the line, each a press. */
+.path-front {
+  margin: var(--s5) 0 0;
+}
+.path-front h3 {
+  margin: 0 0 var(--s3);
+}
+@media (max-width: 900px) {
+  /* On a phone the line slides sideways, its edge fading where more lies that way. */
+  .path-line {
+    grid-auto-columns: 128px;
+    mask-image: linear-gradient(to right, #000 85%, transparent);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .path-open .icon {
+    transition: none;
+  }
+}
+
+/* ---------- The power path's doors ---------- */
+
+/* On the path's own step the line runs down the panel, one row a part: each row a door into
+   its set-up, opened under it. It fits any width, so nothing is cut at the panel's edge. The
+   bus joins the parts' symbols down the left. */
+.path-line.is-doors {
+  grid-auto-flow: row;
+  grid-auto-columns: auto;
+  /* Doors stand apart by a step of their own, their bus drawn across it. */
+  gap: var(--s4);
+  overflow: visible;
+  mask-image: none;
+}
+.path-line.is-doors .path-stage {
+  min-height: 0;
+  padding: 0;
+  transition:
+    background-color var(--dur-2) var(--ease-out),
+    border-color var(--dur-2) var(--ease-out);
+}
+.path-line.is-doors .path-stage + .path-stage::before {
+  top: calc(-1 * var(--s4) - 1.4px);
+  left: calc(var(--s3) + 14px - 0.7px);
+  width: 1.4px;
+  height: var(--s4);
+}
+.path-line.is-doors .path-press {
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+  grid-template-rows: auto;
+  align-items: center;
+  column-gap: var(--s3);
+  row-gap: var(--s1);
+  min-height: 56px;
+}
+.path-line.is-doors .path-press:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.door-text {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--s2);
+  min-width: 0;
+}
+/* On a phone the way a stage is made takes its own line under the name, filled or not, so that
+   the row keeps its height when what it is made of is worked out. */
+@media (max-width: 600px) {
+  .door-text .path-class {
+    flex-basis: 100%;
+  }
+}
+.path-line.is-doors .path-open {
+  margin: 0;
+  align-self: center;
+}
+/* The part's state, under its name: the word with its icon, then why, never colour alone. */
+.door-state {
+  grid-column: 2 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--s2);
+  font-size: var(--t-small);
+  line-height: 1.4;
+}
+.door-word {
+  display: inline-flex;
+  align-items: center;
+  align-self: center;
+  gap: var(--s1);
+  font-weight: 500;
+  color: var(--ink);
+}
+.door-word .icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+.door-why {
+  color: var(--ink-2);
+}
+/* The whole block takes its state's tone: a wash of it, and its border. */
+.path-stage.tone-ok {
+  border-color: color-mix(in oklab, var(--ok) 65%, var(--ground));
+  background: color-mix(in oklab, var(--ok) 9%, var(--surface));
+}
+.path-stage.tone-caution {
+  border-color: color-mix(in oklab, var(--caution) 70%, var(--ground));
+  background: color-mix(in oklab, var(--caution) 10%, var(--surface));
+}
+.path-stage.tone-fail {
+  border-color: color-mix(in oklab, var(--fail) 75%, var(--ground));
+  background: color-mix(in oklab, var(--fail) 11%, var(--surface));
+}
+.tone-ok .door-word .icon {
+  color: var(--ok);
+}
+.tone-caution .door-word .icon {
+  color: var(--caution);
+}
+.tone-fail .door-word .icon {
+  color: var(--fail);
+}
+.tone-undecided .door-word .icon {
+  color: var(--ink-3);
+}
+/* An open door: its set-up under its block, inside the same border. */
+.path-line.is-doors .path-stage.is-open {
+  background: var(--raised);
+}
+.path-line.is-doors .path-stage.is-open.tone-ok,
+.path-line.is-doors .path-stage.is-open.tone-caution,
+.path-line.is-doors .path-stage.is-open.tone-fail {
+  background: color-mix(in oklab, var(--raised) 92%, var(--ink));
+}
+.door-body {
+  /* One left edge in an open door: its words start where its name does, past the symbol
+     (12 + 28 + 12 px: the row's gap, the symbol's column, the gap). */
+  padding: 0 var(--s3) var(--s4) calc(var(--s7) + var(--s1));
+  border-top: 1px solid var(--line);
+  /* Its words in ink whatever the block's state: the state's colour is its word's icon only. */
+  color: var(--ink);
+  animation: door-open var(--dur-2) var(--ease-out);
+}
+/* An open door sits on a lifted surface: its quiet words step up to stay readable on it. */
+.door-body .quiet,
+.door-body .tag,
+.door-body .more > summary > .quiet,
+.path-stage.is-open .path-class {
+  color: var(--ink-2);
+}
+.door-body > :first-child {
+  margin-top: var(--s3);
+}
+.door-body .fields {
+  margin-top: var(--s3);
+}
+.door-body .link-parts,
+.door-body .link-parts-wrap > .link-parts {
+  margin-top: var(--s3);
+}
+.door-said {
+  margin: var(--s3) 0 0;
+  color: var(--ink-2);
+}
+.door-more {
+  margin: var(--s3) 0 0;
+}
+.door-body .path-front {
+  margin-top: var(--s3);
+}
+.door-body .path-front h3,
+.door-body .path-inverter h3 {
+  display: none;
+}
+.door-body .path-inverter {
+  margin-top: var(--s4);
+}
+/* The supplies' rails under their block, tapping the bus from the symbol's column. */
+.path-line.is-doors .rail-ticks {
+  margin: 0 var(--s3) var(--s3) calc(var(--s5) + 2px);
+  padding-left: var(--s5);
+}
+@keyframes door-open {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+/* The control closes the run: not on the bus, it runs the stage, so it is joined by a dashed tie. */
+.path-line.is-doors .path-stage.is-control {
+  border-style: dashed;
+}
+.path-line.is-doors .path-stage.is-control::before {
+  background: none;
+  border-left: 1.4px dashed var(--ink-3);
+}
+@media (max-width: 900px) {
+  .path-line.is-doors {
+    grid-auto-columns: auto;
+    mask-image: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .door-body {
+    animation: none;
+  }
+  .path-line.is-doors .path-stage {
+    transition: none;
+  }
+}
+/* The part being set up is lit on the drawing beside the step; the rest steps back: its lines
+   only, so that its words and figures keep their contrast. */
+body[data-at="2"][data-door-open="source"]
+  #plate
+  .schematic
+  > :not(.source, .plate-title, defs):is(path, line, rect, circle, ellipse, polyline, polygon, use),
+body[data-at="2"][data-door-open="source"]
+  #plate
+  .schematic
+  > :not(.source, .plate-title, defs)
+  :is(path, line, rect, circle, ellipse, polyline, polygon, use),
+body[data-at="2"][data-door-open="link"]
+  #plate
+  .schematic
+  > :not(.source, .plate-title, defs):is(path, line, rect, circle, ellipse, polyline, polygon, use),
+body[data-at="2"][data-door-open="link"]
+  #plate
+  .schematic
+  > :not(.source, .plate-title, defs)
+  :is(path, line, rect, circle, ellipse, polyline, polygon, use),
+body[data-at="2"][data-door-open="front_end"]
+  #plate
+  .schematic
+  > :not(.front-end-stage, .plate-title, defs):is(path, line, rect, circle, ellipse, polyline, polygon, use),
+body[data-at="2"][data-door-open="front_end"]
+  #plate
+  .schematic
+  > :not(.front-end-stage, .plate-title, defs)
+  :is(path, line, rect, circle, ellipse, polyline, polygon, use),
+body[data-at="2"][data-door-open="inverter"]
+  #plate
+  .schematic
+  > :not(.switch, .package, .plate-title, defs):is(path, line, rect, circle, ellipse, polyline, polygon, use),
+body[data-at="2"][data-door-open="inverter"]
+  #plate
+  .schematic
+  > :not(.switch, .package, .plate-title, defs)
+  :is(path, line, rect, circle, ellipse, polyline, polygon, use),
+body[data-at="2"][data-door-open="motor"]
+  #plate
+  .schematic
+  > :not(.motor, .plate-title, defs):is(path, line, rect, circle, ellipse, polyline, polygon, use),
+body[data-at="2"][data-door-open="motor"]
+  #plate
+  .schematic
+  > :not(.motor, .plate-title, defs)
+  :is(path, line, rect, circle, ellipse, polyline, polygon, use) {
+  opacity: 0.35;
+  transition: opacity var(--dur-3) var(--ease-out);
+}
+
+/* On a phone every station is its mark over its short name, the lab's too: the open one is told
+   by its ring and its ink, and no station is an icon alone. */
+@media (max-width: 900px) {
+  #rail ol {
+    grid-auto-columns: minmax(0, auto);
+  }
+  #rail ol > li > button,
+  #rail li.is-current button,
+  #rail .lab-entry {
+    display: grid;
+    justify-items: center;
+    align-content: center;
+    gap: var(--s1);
+    padding: var(--s1) var(--s1);
+    background: none;
+  }
+  #rail li.is-current .step-text {
+    display: none;
+  }
+  #rail .step-short {
+    display: block;
+    color: var(--ink-3);
+  }
+  #rail li.is-current .step-short {
+    color: var(--ink);
+    font-weight: 600;
+  }
+}
+
+/* ---------- Parts for every stage ---------- */
+
+/* A stage with switches is a press on the power path's line: to its parts. */
+.path-stage.is-press {
+  padding: 0;
+}
+@media (hover: hover) and (pointer: fine) {
+  .path-stage.is-press:hover {
+    border-color: var(--ink-2);
+  }
+}
+/* The chips of the Parts step: the line's stages with switches, in its order. On a phone the
+   row scrolls sideways rather than wrapping under the heading. */
+.stage-chips {
+  display: flex;
+  flex-wrap: nowrap;
+  max-width: 100%;
+  margin: 0 0 var(--s4);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.stage-chips button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--s2);
+  min-height: 44px;
+  white-space: nowrap;
+}
+/* A dot on a stage whose part is still the one proposed: quiet ink, never the accent. */
+.stage-dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--ink-3);
+}
+.stage-list + .stage-list {
+  margin-top: var(--s5);
+}
+.stage-list h3 {
+  margin: 0 0 var(--s1);
+}
+.stage-class.small {
+  margin: 0 0 var(--s3);
+  color: var(--ink-2);
+}
+/* What a stage is built with and ranked on mostly takes two lines: it keeps them, known or
+   still asked, and the list under it does not drop when the ranking comes. */
+.stage-list .stage-class {
+  min-height: 2lh;
+}
+/* The first ranking of a stage takes a few seconds: the room of five rows is held meanwhile, so
+   what follows does not jump when it lands. */
+.stage-list.is-ranking {
+  min-height: 36rem;
+}
+.stage-fold .stage-list.is-ranking {
+  min-height: 0;
+}
+.stage-list.is-stale .stage-parts {
+  --ink: var(--ink-stale);
+  --ink-2: var(--ink-stale);
+  --ink-3: var(--ink-stale);
+  color: var(--ink-stale);
+  transition: color var(--dur-1) var(--ease-out);
+}
+/* The ranked parts: one bordered group, a row a part, parted by hairlines. */
+.stage-parts {
+  margin: var(--s3) 0 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+}
+.stage-part {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: start;
+  gap: var(--s1) var(--s3);
+  padding: var(--s3) var(--s4);
+}
+.stage-part > :not(.stage-use) {
+  grid-column: 1;
+}
+.stage-part + .stage-part {
+  border-top: 1px solid var(--line);
+}
+.stage-part.is-in-use {
+  background: var(--raised);
+}
+.stage-part:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+.stage-part-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--s1) 0;
+}
+.stage-part-name {
+  font-weight: 500;
+}
+.stage-part-figures,
+.stage-part-note {
+  margin: 0;
+}
+.stage-part-figures {
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+.stage-part .tag.in-use {
+  border-color: var(--ink-2);
+  color: var(--ink);
+}
+.stage-use {
+  grid-column: 2;
+  grid-row: 1 / span 3;
+  align-self: center;
+  white-space: nowrap;
+}
+.stage-own-press {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s1) var(--s2);
+  margin: var(--s3) 0 0;
+}
+.stage-own {
+  margin: var(--s3) 0 0;
+}
+.stage-own > * + * {
+  margin-top: var(--s3);
+}
+.stage-folds {
+  margin: var(--s4) 0 0;
+}
+.stage-fold .stage-list {
+  margin-top: var(--s3);
+}
+.stage-part-level .verdict {
+  font-size: var(--t-small);
+}
+@media (max-width: 560px) {
+  .stage-part {
+    grid-template-columns: 1fr;
+  }
+  .stage-use {
+    grid-column: 1;
+    grid-row: auto;
+    justify-self: start;
+  }
+}
+/* The path's own efficiency and the supplies' fold sit under the link's reason, clear of it. */
+.path-efficiency {
+  margin: var(--s3) 0 0;
+  max-width: 72ch;
+  color: var(--ink-2);
+  text-wrap: pretty;
+}
+.path-efficiency .num {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+/* What a choice moved: two lines' room at every width, so the answer lands inside it. */
+.path-moved {
+  margin: var(--s2) 0 0;
+  max-width: 72ch;
+  min-height: 3.2em;
+  color: var(--ink-2);
+  text-wrap: pretty;
+}
+.path-moved .link {
+  margin-left: var(--s2);
+}
+.path-supplies {
+  margin-top: var(--s3);
+}
+/* The ways a stage can be made, what each loses against its room, drawn in the house style
+   (charts/plot.css): the frame, grid, ticks, leaders and flags of every graph. */
+.chart.tradeoff {
+  max-width: 540px;
+  margin: var(--s2) 0 0;
+}
+.tradeoff .trade-point {
+  cursor: pointer;
+  outline: none;
+}
+.tradeoff .trade-point .trade-dot {
+  fill: var(--plot-ground);
+  stroke: var(--ink);
+  stroke-width: 1.5;
+  transition: stroke-width var(--dur-1) var(--ease-out);
+}
+/* Pointed at or focused, a point lifts and its flags show its figures. */
+.tradeoff .trade-point.is-on .trade-dot {
+  stroke-width: 2.5;
+}
+.tradeoff .trade-point.is-on .mark-label {
+  fill: var(--ink);
+}
+/* The way taken: filled, its name in ink. */
+.tradeoff .trade-point.is-taken .trade-dot {
+  fill: var(--ink);
+}
+.tradeoff .trade-point.is-taken .mark-label {
+  fill: var(--ink);
+  font-weight: 600;
+}
+/* A way that fails the whole unit it makes: hollow, dashed, in the fail ink, not pressed. */
+.tradeoff .trade-point.is-failing {
+  cursor: default;
+}
+.tradeoff .trade-point.is-failing .trade-dot {
+  stroke: var(--fail);
+  stroke-dasharray: 2 2;
+}
+.tradeoff .trade-point.is-failing .mark-label {
+  fill: var(--fail);
+}
+/* Not yet judged as the whole unit: drawn, not pressed. */
+.tradeoff .trade-point.is-judging {
+  cursor: progress;
+  opacity: 0.7;
+}
+.tradeoff .trade-point[role="img"] {
+  cursor: default;
+}
+.tradeoff .trade-point:focus-visible .trade-hit {
+  stroke: var(--focus);
+  stroke-width: 2;
+}
+/* A point is pressed by a ring larger than it, unseen: 28 units across, a whole target. */
+.tradeoff .trade-point .trade-hit {
+  fill: transparent;
+  stroke: none;
+}
+/* The proposed way is ringed, dashed, in every state. */
+.tradeoff .trade-point .trade-proposed {
+  fill: none;
+  stroke: var(--ink-2);
+  stroke-width: 1;
+  stroke-dasharray: 2 2;
+}
+/* Drawn narrower than its 540 units, as on a phone, the ring grows: still 24 px or more. */
+@media (max-width: 600px) {
+  .tradeoff .trade-point .trade-hit {
+    r: 20px;
+  }
+}
+/* Names set at the size their places were weighed for (control/bodenotes.ts: 7 units a letter). */
+.chart.tradeoff text {
+  font-size: 11.5px;
+}
+/* The flag's first line is the way's name. */
+.chart.tradeoff .trade-flag-name {
+  font-weight: 600;
+}
+/* A name the flag stands over is dimmed while it shows. */
+.tradeoff .trade-point .mark-label,
+.tradeoff .trade-point .plot-leader {
+  transition: opacity var(--dur-1) var(--ease-out);
+}
+.tradeoff .trade-point.is-under .mark-label,
+.tradeoff .trade-point.is-under .plot-leader {
+  opacity: 0.2;
+}
+.chart.tradeoff .plot-sw.trade-sw {
+  fill: var(--ink-2);
+}
+/* The chart's one line, read first: over it, 16 px from the group before, 8 px to its chart. */
+.trade-meaning {
+  margin: var(--s4) 0 0;
+  max-width: 72ch;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  text-wrap: pretty;
+}
+.rail-ways {
+  margin-top: var(--s2);
+}
+/* Under each chart, one line in every state: nothing under it moves as the judging goes on. */
+.trade-judged {
+  margin: var(--s1) 0 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* The last chart, kept while a way just taken is worked out: dimmed, not pressed. */
+.trade-was {
+  opacity: 0.45;
+  pointer-events: none;
+}
+.trade-dims {
+  margin: var(--s1) 0 0;
+  max-width: 72ch;
+}
+/* On a phone what the chart is weighed on, or what is being worked out in its place, takes two
+   lines in either state: nothing under the chart moves when it is drawn. */
+@media (max-width: 600px) {
+  .trade-dims {
+    min-height: 2lh;
+  }
+}
+.rail-ways label .quiet {
+  margin-left: var(--s1);
+}
+.path-supplies .rail-share {
+  font-variant-numeric: tabular-nums;
+}
+
+/* The scrolled plate's edge fades, read from where it is scrolled to: none at an end. */
+@property --fade-l {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@property --fade-r {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 28px;
+}
+@keyframes plate-edges {
+  0% {
+    --fade-l: 0px;
+    --fade-r: 28px;
+  }
+  10%,
+  90% {
+    --fade-l: 28px;
+    --fade-r: 28px;
+  }
+  100% {
+    --fade-l: 28px;
+    --fade-r: 0px;
+  }
+}
+
+/* A fold's body comes in on a short fade and leaves at once, so nothing below it moves late (no
+   height is animated, nothing replays on a redraw: a fold drawn open is simply open). Off under
+   reduced motion. */
+@media (prefers-reduced-motion: no-preference) {
+  #panel details::details-content {
+    opacity: 0;
+  }
+  #panel details[open]::details-content {
+    opacity: 1;
+    transition: opacity var(--dur-2) var(--ease-out);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    button.primary[data-go]:hover .icon {
+      transform: translateX(3px);
+    }
+  }
+}
+
+/* In the action row the way back to the applications is a press like Back: bordered, the row's
+   height, on the row's centre line. */
+.actions > .first-back {
+  align-self: auto;
+  margin: 0;
+  padding-inline: var(--s4);
+  border-color: var(--line-strong);
+}
+.actions.first-go {
+  align-items: center;
+}
+@media (max-width: 600px) {
+  /* On a phone the way back to the applications takes what its word needs, the way on the rest. */
+  #panel .actions.first-go {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .actions > .first-back {
+    padding-inline: var(--s3);
+    white-space: nowrap;
+  }
 }

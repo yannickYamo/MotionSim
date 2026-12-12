@@ -11,7 +11,7 @@ from typing import Any
 
 import numpy as np
 
-from motionsim.control import linear, report, scenario, verdict
+from motionsim.control import linear, mcu, report, scenario, verdict
 from motionsim.control.blocks import BLOCKS
 from motionsim.control.presets import BUILDERS, context, limited
 from motionsim.control.scheme import Scheme, compile_scheme
@@ -242,6 +242,7 @@ def quality(ran, answer: dict) -> dict:
         else {"unread": channels["unread_share"], "misread": channels["read_error_rms"]},
         "injection": _injection(ran, answer),
         "trip": answer.get("trip"),
+        "salient": ran.ctx.ld != ran.ctx.lq,
     }
 
 
@@ -327,6 +328,11 @@ def _trusted(q: dict) -> dict:
     q["checks"] = checks
     if isinstance(q.get("stability"), dict):
         q["stability"] = {**q["stability"], "said": _plain(q["stability"].get("said"))}
+    if "controller" in q:
+        # The library's words by its id, the user's figures held, their name plain text.
+        held = mcu.carried(q.pop("controller"))
+        if held is not None:
+            q["controller"] = held
     return q
 
 

@@ -86,3 +86,18 @@ describe("a figure typed with a prefix into a text box", () => {
     expect(fromSetupFile(file, setup)!.conditions.t_dead_ns).toBe("50");
   });
 });
+
+describe("a motor's inductance held in the other form", () => {
+  it("is not sent: the engine takes one L, or Ld and Lq, as the magnets have it", () => {
+    const held = { ...app.state.motors.pmsm };
+    app.state.kind = "pmsm";
+    app.state.motors.pmsm = { ...held, magnets: "interior", l: 0.00012, ld: 0.0005, lq: 0.0013 };
+    const salient = request(app.state).motor as Record<string, unknown>;
+    expect(salient.l).toBeUndefined();
+    expect([salient.ld, salient.lq]).toEqual([0.0005, 0.0013]);
+    app.state.motors.pmsm = { ...held, magnets: "surface", l: 0.00012, ld: 0.0005, lq: 0.0013 };
+    const round = request(app.state).motor as Record<string, unknown>;
+    expect([round.l, round.ld, round.lq]).toEqual([0.00012, undefined, undefined]);
+    app.state.motors.pmsm = held;
+  });
+});

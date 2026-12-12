@@ -149,13 +149,14 @@ def sum_row(a: list[float], b: list[float], n: int, i: int, j: int) -> float:
     return total
 
 
-def held_voltage(rs: float, ld: float, lq: float, ts: float, omega_e: float, v_d: float, v_q: float) -> complex:
+def held_voltage(rs: float, ld: float, lq: float, ts: float, omega_e: float, v: complex) -> complex:
     """The voltage a stage that holds its output through each period has to hold for a motor
     to stay at a settled point, seen from the rotor at the END of the period, given the
-    voltage (v_d, v_q) the equations in continuous time settle to. A settled point stands
+    voltage v = v_d + j·v_q the equations in continuous time settle to. A settled point stands
     still in the period's equations (winding_period) where Γ·v = E·B·v_cont, B = diag(1/Ld,
     1/Lq): the settled voltage turned back by about half the angle of a period. With one
     inductance it is v_cont·(1 − a·e^(−jωTs)) / (b·(R + jωL)). As `ms_held_voltage`."""
+    v_d, v_q = v.real, v.imag
     _, gain, emf = winding_period(rs, ld, lq, ts, omega_e)
     det = gain[0] * gain[3] - gain[1] * gain[2]
     if abs(det) < 1e-300:
@@ -402,13 +403,15 @@ class Plant:
             i_d, i_q = currents(f_d, f_q)
             c, s = c1, s1
         self.work = 0.25 * step * power
-        self._settled(f_d, f_q, i_d, i_q, c, s, w_e, h)
+        self.cos, self.sin = c, s
+        self._settled(f_d, f_q, i_d, i_q, h)
 
-    def _settled(
-        self, f_d: float, f_q: float, i_d: float, i_q: float, c: float, s: float, w_e: float, h: float
-    ) -> None:
-        """The end of a saturating stretch: the shaft moved by the torque, the fluxes seen from
-        where the rotor really is, and the state kept."""
+    def _settled(self, f_d: float, f_q: float, i_d: float, i_q: float, h: float) -> None:
+        """The end of a saturating stretch of h seconds, from the fluxes and the currents it
+        ends at, the rotor's cosine and sine already turned to where the starting speed alone
+        takes it: the shaft moved by the torque, the fluxes seen from where the rotor really
+        is, and the state kept."""
+        w_e = self._p * self.w_m  # the speed the stretch began at
         torque = 1.5 * self._p * (f_d * i_q - f_q * i_d)
         if self.held:
             self.theta += w_e * h
@@ -418,9 +421,9 @@ class Plant:
             i_d, i_q = self._mag.currents(f_d, f_q)  # type: ignore[union-attr]
             self.theta += w_e * h + further
             self.w_m += gained
-            c, s = math.cos(self.theta), math.sin(self.theta)
+            self.cos, self.sin = math.cos(self.theta), math.sin(self.theta)
         self.psi_d, self.psi_q = f_d, f_q
-        self.i_d, self.i_q, self.cos, self.sin, self.torque = i_d, i_q, c, s, torque
+        self.i_d, self.i_q, self.torque = i_d, i_q, torque
         self.time += h
 
     def _turned(self, torque: float, h: float) -> tuple[float, float]:

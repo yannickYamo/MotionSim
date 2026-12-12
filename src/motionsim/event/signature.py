@@ -7,7 +7,7 @@ line says the one that matters most for this kind of switch."""
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import numpy as np
 from scipy.integrate import trapezoid
@@ -119,13 +119,14 @@ def signature(device_technology: str, igbt: bool, on: Edge, off: Edge, c: Circui
         features.append(
             Feature("on", "v_gs", float(w_on.t[k]), peak_gate, f"over the gate's {written(rating, 2)} V rating", True)
         )
-    line = _line(kind, carried, slope, tail_share, third, float(w_on.i.max()), peak_gate, rating)
-    return Signature(kind, line, features, carried, slope, approach, tail_share, third, peak_gate, rating)
+    found = Signature(kind, "", features, carried, slope, approach, tail_share, third, peak_gate, rating)
+    return replace(found, line=_line(found, float(w_on.i.max())))
 
 
-def _line(
-    kind: str, carried: float, slope: float, tail: float, third: float, peak: float, gate: float, rating: float | None
-) -> str:
+def _line(found: Signature, peak: float) -> str:
+    """The one plain line for what was measured; peak is the most the turn-on current reaches, in A."""
+    kind, slope, tail, third = found.kind, found.plateau_slope, found.tail_share, found.third_quadrant
+    gate, rating = found.gate_peak, found.gate_rating
     if kind == "igbt":
         part = "most" if tail > 0.5 else f"{written(100 * tail, 2)} %"
         return (

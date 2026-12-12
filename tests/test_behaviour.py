@@ -12,12 +12,12 @@ import pytest
 
 from motionsim import recommend
 from motionsim.device import load_device
-from motionsim.drivers import at_speed_and_torque
+from motionsim.drivers import Asking, at_speed_and_torque
 from motionsim.engine import OperatingPoint, Pwm, solve
 from motionsim.load import Gravity, Load, Profile, Segment
 from motionsim.motor.machines import ADAPTER
 from motionsim.motor.stage import Unreachable
-from motionsim.transient import follow
+from motionsim.transient import Travel, follow
 
 SOURCE = Path(__file__).parent.parent / "src" / "motionsim"
 EXAMPLE, EXAMPLE_MOSFET = SOURCE / "example_device.yaml", SOURCE / "example_mosfet.yaml"
@@ -80,7 +80,7 @@ def test_every_motor_is_held_to_the_voltage_the_stage_gives(motor, v_dc, rpm, to
     fet = load_device(EXAMPLE_MOSFET)
     machine = ADAPTER.validate_python(motor)
     op = point(v_dc, t_dead=1e-6)  # 2 * 1 us * 20 kHz: 4% of the voltage gone before any drop
-    assert at_speed_and_torque(fet, machine, rpm, torque, op, ripple=False).result.p_inverter > 0
+    assert at_speed_and_torque(fet, machine, rpm, torque, op, Asking(ripple=False)).result.p_inverter > 0
     with pytest.raises(Unreachable, match=r"more than the DC link gives through this stage \((\d+\.?\d*) V of"):
         at_speed_and_torque(fet, machine, rpm, torque, op)
     try:
@@ -101,7 +101,7 @@ def test_a_stepper_is_held_to_the_voltage_the_stage_gives() -> None:
     for _ in range(60):
         mid = (low + high) / 2
         try:
-            at_speed_and_torque(fet, motor, mid, 0.5, op, ripple=False)
+            at_speed_and_torque(fet, motor, mid, 0.5, op, Asking(ripple=False))
             low = mid
         except Unreachable:
             high = mid
@@ -118,7 +118,7 @@ def test_a_hold_settles_at_the_rotor_position_that_leaves_a_junction_hottest(mas
         v_dc=300, i_rms=0, modulation_index=0, power_factor=1, f_sw=8000, t_sink=60, pwm=Pwm.space_vector
     )
     hold = Profile(start_angle_deg=90, segments=[Segment(duration=60.0, speed_start=0, speed_end=0)])
-    _, trace = follow(igbt, motor, Load(gravity=Gravity(mass=mass, arm=0.1)), hold, base)
+    _, trace = follow(igbt, motor, base, Travel(Load(gravity=Gravity(mass=mass, arm=0.1)), hold))
     steady = at_speed_and_torque(igbt, motor, 0.0, mass * 9.80665 * 0.1, base).result
     hottest = max(steady.tj_switch_peak, steady.tj_diode_peak)
     assert trace.tj[-1] == pytest.approx(hottest, abs=0.1)

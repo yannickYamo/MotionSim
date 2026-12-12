@@ -22,7 +22,7 @@ from evals.reader import score, sheets
 from motionsim.engine import OperatingPoint
 from motionsim.engine.losses import energy
 from motionsim.engine.mosfet import charge_energies
-from motionsim.event import Detail, Event, switching_event
+from motionsim.event import Counted, Detail, Event, switching_event
 from motionsim.event.parts import build
 from motionsim.fit import build_device
 
@@ -73,7 +73,7 @@ def event(kind: str, v_on: float | None = None, v_off: float | None = None, scho
     v_dc, current = SHEETS[KINDS[kind]].reference["vdc"], device.ratings.i_nominal / 2
     e_on, e_off = energies(device, v_dc, current)
     given = Detail(v_on=v_on, v_off=v_off)
-    return switching_event(device, v_dc=v_dc, current=current, tj=TJ, e_on=e_on, e_off=e_off, given=given)
+    return switching_event(device, v_dc=v_dc, current=current, tj=TJ, counted=Counted(e_on, e_off), given=given)
 
 
 def reverse(kind: str):
@@ -219,7 +219,7 @@ def test_a_given_layout_still_meets_the_loss_model(kind) -> None:
     v_dc, current = SHEETS[KINDS[kind]].reference["vdc"], device.ratings.i_nominal / 2
     e_on, e_off = energies(device, v_dc, current)
     given = Detail(l_loop=12e-9, l_cs=1e-9)
-    ev = switching_event(device, v_dc=v_dc, current=current, tj=TJ, e_on=e_on, e_off=e_off, given=given)
+    ev = switching_event(device, v_dc=v_dc, current=current, tj=TJ, counted=Counted(e_on, e_off), given=given)
     for name, e in (("turn-on", ev.on), ("turn-off", ev.off)):
         if (kind, name) == UNMET:
             assert not e.met and e.target < e.read.energy < 1.2 * e.target

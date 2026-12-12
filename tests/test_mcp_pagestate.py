@@ -116,3 +116,18 @@ def test_the_gates_level_when_off_is_set_and_sent_as_the_page_sends_it(setup) ->
     assert state["conditions"]["v_drive_off"] == "" and pagestate.request(state)["conditions"]["v_drive_off"] is None
     pagestate.set_fields(state, {"v_drive_off": -4}, setup)
     assert pagestate.request(state)["conditions"]["v_drive_off"] == -4
+
+
+def test_the_unit_where_it_is_the_application_is_what_the_agent_is_told_of(setup) -> None:
+    """With the battery power unit on the page, the agent sees the unit, not a drive left over."""
+    from motionsim.service.unit import USUAL
+
+    state = pagestate.initial(setup)
+    state["unit"], state["unitOwn"] = json.loads(json.dumps(USUAL)), False
+    said = pagestate.summary(state, setup)
+    assert said["application"] == "battery power unit" and said["example"] is True
+    assert said["load"]["kW"] == USUAL["load"]["kw"] and said["bus_V"] == USUAL["boost"]["v_bus"]
+    assert said["stages"] == ["battery", "boost", "AC inverter", "AC loads"]
+    assert "parts" not in said and "motor" not in said
+    state["unit"]["boost"] = None
+    assert pagestate.summary(state, setup)["stages"] == ["battery", "AC inverter", "AC loads"]

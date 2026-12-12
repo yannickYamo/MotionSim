@@ -31,6 +31,7 @@ from motionsim.service.catalogue import (
     WORKED_AT,
 )
 from motionsim.service.practice import PRACTICE
+from motionsim.service.requirements import asked_of, supply_scale
 from motionsim.service.validate import _motor, _number, point
 from motionsim.service.workspace import USES, Use, Workspace
 from motionsim.text import rounded, whole, written
@@ -174,15 +175,19 @@ def suggest(data: dict, workspace: Workspace) -> dict:
     chosen = chosen if use is None and isinstance(chosen, str) and chosen in USES else None
     fit: dict = {}
     if chosen:
-        usual = suggest({"device": chosen}, workspace)["v_supply"]
+        usual = suggest({"device": chosen, "requirements": data.get("requirements")}, workspace)["v_supply"]
         fit = _fit(device, bus, usual, USES[chosen].said)
         if fit["fits"]:
             # The class of drive is the application's part's, not that of a part rated far above it.
             v_rated, positions, _, technology = part_figures(workspace.device(chosen))
             bus, fits = motors_for(v_rated, positions, i_rated, technology)
         use = USES[chosen]
+    asked = data.get("requirements") or None
     if use is not None and use.v_supply is not None and use.v_supply < bus:
         bus = use.v_supply
+    # The cells asked of a product whose motor is the part's own: the part's supply follows them.
+    if use is not None and APPLICATIONS[use.application].motor is None:
+        bus = bus * supply_scale(use.application, asked_of(use.application, asked))
     start = starting_class(v_rated, bus, i_rated, technology, positions)
     base = setup(workspace)["motors"]
     motors = {}
@@ -192,7 +197,7 @@ def suggest(data: dict, workspace: Workspace) -> dict:
     out: dict[str, Any] = {"v_supply": bus, "why": start.why, "motors": motors, "application": None}
     if use is None:
         return out
-    out = _tried_on(use, device, start, base, out)
+    out = _tried_on(use, device, start, base, out, asked)
     out["application"] = {**out["application"], **fit}
     return out
 
@@ -223,10 +228,11 @@ def _starts_on(motors: dict, kind: str, values: dict, point: dict) -> None:
     motors[kind] = {**motors[kind], "fit": "recommended", "values": values, "start": point}
 
 
-def _tried_on(use: Use, device: Device, start: Start, base: dict, out: dict) -> dict:
+def _tried_on(use: Use, device: Device, start: Start, base: dict, out: dict, asked: dict | None = None) -> dict:
     """A made-up part opened on its application: the motor such products have where they
     have one, on the supply they run from where that is below the part's own, or the class of
-    motor the use names, sized to the part as any other is."""
+    motor the use names, sized to the part as any other is. `asked`: what the product must do
+    (service/requirements.py), its load and the supply its motor is wound for following it."""
     motors, bus = out["motors"], out["v_supply"]
     ruled = next((k for k, m in motors.items() if m["fit"] == "recommended"), None)
     if use.motor is not None:
@@ -239,10 +245,12 @@ def _tried_on(use: Use, device: Device, start: Start, base: dict, out: dict) -> 
     app = APPLICATIONS[use.application]
     if app.motor is not None:
         c = APPLICATION_MOTORS[app.motor]
-        supply = min(c.v_dc, bus)
+        supply = min(c.v_dc, bus) * supply_scale(use.application, asked_of(use.application, asked))
         _, rated = class_motor(c)
         item = next(
-            p for p in load_presets(c.kind, rated["rpm"], rated["torque"], supply) if p["id"] == use.application
+            p
+            for p in load_presets(c.kind, rated["rpm"], rated["torque"], supply, requirements=asked)
+            if p["id"] == use.application
         )
         usual = item["motor"]
         point = {"v_dc": supply, **usual["point"], "f_sw": use.f_sw or start.f_sw}
@@ -266,6 +274,7 @@ def _tried_on(use: Use, device: Device, start: Start, base: dict, out: dict) -> 
         "start": app.start,
         "supply": use.supply,
         "mains": use.mains,
+        "pack": use.pack,
         # Whether its load swings within a turn (a compressor's): known before the load is sized.
         "swings": "pulsation_torque" in app.fields,
     }
@@ -359,7 +368,12 @@ def _runs(given: dict, load: dict, profile: dict, v_dc: float) -> dict:
 
 
 def load_presets(
-    kind: str, rpm: float, torque: float, v_dc: float | None = None, motor: dict | None = None
+    kind: str,
+    rpm: float,
+    torque: float,
+    v_dc: float | None = None,
+    motor: dict | None = None,
+    requirements: dict | None = None,
 ) -> list[dict]:
     """The applications a motor of this kind is usually in, each with its load and its duty.
 
@@ -368,6 +382,9 @@ def load_presets(
     can run it. The rest are sized from the design point so that they ask the motor for
     about what the user said the motor can give: the speed is reached, and the torque
     stays within the design torque.
+
+    `requirements`: what the product must do, as `{"<application>.<id>": value}`; each
+    application takes its own, and one given none is built as it always was.
     """
     w = max(abs(rpm), 1.0) * math.pi / 30  # rad/s at the motor
     t = max(abs(torque), 1e-6)
@@ -377,7 +394,8 @@ def load_presets(
     out = []
     for key in order:
         app = APPLICATIONS[key]
-        load, motion = app.build(at)
+        asked = asked_of(key, requirements)
+        load, motion = app.build(at, asked) if asked else app.build(at)
         profile = {"start_angle_deg": 0, **motion}
         item: dict[str, Any] = {
             "id": key,
@@ -417,7 +435,8 @@ def loads(data: dict) -> dict:
     supply = None if v_dc in ("", None) else _number(v_dc, "supply voltage", low=1, high=2000, field="v_dc")
     motor = data.get("motor")
     given = {k: v for k, v in motor.items() if k != "type"} if isinstance(motor, dict) else None
-    return {"loads": load_presets(kind, rpm, torque, supply, given)}
+    asked = data.get("requirements") or None
+    return {"loads": load_presets(kind, rpm, torque, supply, given, asked)}
 
 
 def typed_form() -> dict:

@@ -188,7 +188,7 @@ function steadyNote(c: Cycle): string {
   const m = c.method;
   const how = m
     ? `<li>${escape(sentence(m.said))}.` +
-      `${m.assumed ? " Give your heatsink's heat capacity in step 4 to replace it." : ""}</li>`
+      `${m.assumed ? " Give your heatsink's heat capacity with the load to replace it." : ""}</li>`
     : "";
   if (!held.length && !swing && !how) return "";
   return `<h4>Steady state</h4><ul class="plain small">${held.join("")}${swing}${how}</ul>`;
@@ -227,7 +227,7 @@ function inrushNote(cycle: Cycle): string {
       ? `Through your precharge resistance the current peaks at ${num(inrush.peak)} A ` +
         `and the link is charged in about ${eng(inrush.time, "s")}.`
       : "With no precharge resistance given, only the supply and the wiring limit the current. " +
-        "Give one in step 4 to see the peak.";
+        "Give one with the load to see the peak.";
   return `<h4>Charging the DC link at power-up</h4><ul class="plain small">${stored}<li>${peak}</li></ul>`;
 }
 

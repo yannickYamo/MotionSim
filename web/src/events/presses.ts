@@ -1,6 +1,13 @@
 // Presses are a table: the data attribute on what was pressed names its handler.
 
 import { goTo } from "../actions";
+import { setFrontKhz, setFrontWay, setInverterKhz, setLinkKind, setLinkPart } from "../actions/path";
+import { SUPPLY_PRESSES, toggleLink, undoMoved } from "../actions/path";
+import { dutyPress, toggleRecommend, toPathPart } from "./walking";
+import { doorPress } from "../views/doors";
+import { blockGo, blockPress, walkIn } from "../views/design";
+import { ACT_PRESSES } from "../actions/blockacts";
+import { BOARD_PRESSES } from "../actions/boardfirst";
 import { resizeSized, useSized } from "../actions/cooling";
 import { freeLink, holdLink, leaveTheMains, recommendedStage, suitSupply } from "../actions/frontend";
 import { toFigure } from "../actions/figures";
@@ -21,21 +28,35 @@ import { forgetKey, openSettings, saveKey } from "../settings/actions";
 import { shown } from "../shown";
 import { save } from "../state";
 import type { State, Tab } from "../state";
-import { DEVICE, RESULTS, SUPPLY, ZOOMS } from "../steps";
+import { DESIGN, DEVICE, REQUIREMENTS, RESULTS, SUPPLY, ZOOMS } from "../steps";
 import { openLimitFull, openMotionFull, openPwmFull } from "../actions/fullscreen";
 import { app, draw, invalidate, picked, redrawAll, res, shownMadeUp, ui } from "../store";
 import { at, say } from "../views/html";
 import { toColumn } from "../views/oncolumn";
-import { copyStart, openControl, fromRail } from "../control/entry";
+import { copyStart, fromRail } from "../control/entry";
 import { firstRunShown } from "../views/firstrun";
 import { choosePick, pickedId, taking, togglePick } from "./picker";
-import { openFinding, openLabPlan, toggleMoreRows, useThisLoad } from "./verdictpresses";
+import { openFinding, openLabPlan, openLevel, toPlace, toggleMoreRows, useThisLoad } from "./verdictpresses";
 import { addFromMenu, editColumn, removeColumn, saveVariant, settleSwitch, shutDialog, undoColumn } from "./columns";
 import { cancelLargest, findLargest } from "./largest";
 import { shutMenu } from "./menus";
-import { bringExample, firstApp, firstBack, firstOwn, firstPickBack, firstUse, openYourPart, quickAdd } from "./first";
+import { bringExample, FIRST_PRESSES } from "./first";
 import { forgetDevice, undoForget } from "./undo";
 import { pin, pinNow, unpin } from "../pin";
+import {
+  retryUnit,
+  setUnitTake,
+  takeBank,
+  toUnitBox,
+  undoUnitKhz,
+  unitExport,
+  unitTime,
+  useUnit,
+} from "../unit/presses";
+import { unitOn } from "../unit/journey";
+import { takeBenchScript, useBenchFix } from "../bench/presses";
+import { designPack } from "../actions/designpack";
+import { retryStageParts, toPartsStage, tryOwnPart, useInverterPart, usePart } from "./stagepresses";
 
 type Press = (el: HTMLElement) => void;
 
@@ -191,10 +212,13 @@ function addExample(el: HTMLElement): void {
 /** Pin the result on the drawing as A: every key figure then says how far it moved from it. */
 function pinA(): void {
   if (!pinNow()) return;
-  say(`${pin.a!.name} pinned as A. Change one input to see each figure against it.`);
   draw.panel(true);
   draw.stage();
-  at<HTMLElement>("[data-unpin]")?.focus();
+  // Said after the redraw, which would write over it. The keyboard goes to Unpin where it is in
+  // sight, else back to the menu's press, which Compare was chosen from.
+  say(`${pin.a!.name} pinned as A. Change one input to see each figure against it.`);
+  const unpin = [...document.querySelectorAll<HTMLElement>("[data-unpin]")].find((e) => e.getClientRects().length);
+  (unpin ?? at<HTMLElement>("#export-button"))?.focus();
 }
 
 function unpinA(): void {
@@ -202,7 +226,8 @@ function unpinA(): void {
   say("A unpinned.");
   draw.panel(true);
   draw.stage();
-  at<HTMLElement>("[data-pin-a]")?.focus();
+  // Compare is in Export's menu: the keyboard goes to the menu's press.
+  at<HTMLElement>("#export-button")?.focus();
 }
 
 /** The map under the losses, shown or put away: solved once it is shown. */
@@ -307,10 +332,12 @@ function startFromPart(el: HTMLElement): void {
 function toStep(el: HTMLElement): void {
   const to = Number(el.dataset.step);
   // On from step 1 with no part on the page: the made-up part the list shows comes with it.
-  if (app.state.step === DEVICE && to > DEVICE && !app.state.devices.length) {
+  if (app.state.step === DEVICE && to > DEVICE && !app.state.devices.length && !unitOn()) {
     const made = shownMadeUp();
     if (made) bringExample(made);
   }
+  // Kept, what it must do leads into the design at its first block: the walk, block by block.
+  if (app.state.step === REQUIREMENTS && to === DESIGN) walkIn();
   goTo(to);
   const box = el.dataset.box;
   if (box) {
@@ -394,6 +421,8 @@ const PRESSES: [string, Press][] = [
   ["usualLoad", useUsualLoad],
   ["useLoad", useThisLoad],
   ["openFinding", (el) => openFinding(el.dataset.openFinding!)],
+  ["answerLevel", openLevel],
+  ["toPlace", toPlace],
   ["proposedLoad", useProposedLoad],
   ["usualMotor", useUsualMotor],
   ["motionFull", (el) => void openMotionFull(el)],
@@ -420,31 +449,48 @@ const PRESSES: [string, Press][] = [
   ["suitSupply", suitSupply],
   ["resizeSized", () => void resizeSized()],
   ["pinA", pinA],
-  [
-    "recommend",
-    () => {
-      ui.recommend = !ui.recommend;
-      draw.panel(true);
-      at<HTMLElement>("[data-recommend]")?.focus();
-    },
-  ],
-  ["yourPart", openYourPart],
+  ["recommend", toggleRecommend],
   ["changeApplication", startOver],
-  ["firstApp", firstApp],
-  ["firstPickBack", firstPickBack],
-  ["firstUse", firstUse],
-  ["firstOwn", firstOwn],
+  ...FIRST_PRESSES, // the first screen: its ways in, an application, a part, a description
+  ["unitUse", () => void useUnit()],
+  ["unitGo", toUnitBox],
+  ["partsStage", toPartsStage],
+  ["usePart", usePart],
+  ["inverterPart", useInverterPart],
+  ["stageOwn", tryOwnPart],
+  ["stageRetry", retryStageParts],
+  ["unitRetry", retryUnit],
+  ["unitTime", unitTime],
+  ["unitTake", setUnitTake],
+  ["unitBank", takeBank],
+  ["unitKhzUndo", undoUnitKhz],
+  ["unitExport", (el) => void unitExport(el)],
+  ["designPack", designPack],
   ["labPlan", openLabPlan],
-  ["firstBack", firstBack],
-  ["quickAdd", () => void quickAdd()],
+  ["benchUse", useBenchFix],
+  ["benchScript", (el) => void takeBenchScript(el)],
   ["unpin", unpinA],
   ["example", addExample],
   ["exampleGo", addPicked],
   ["exampleOpen", togglePick],
   ["exampleChoose", choosePick],
-  ["controlOpen", openControl],
   ["controlRail", fromRail],
   ["labCopy", () => void copyStart()],
+  ["duty", dutyPress],
+  ["toPathPart", toPathPart],
+  ["blockDoor", blockPress],
+  ["blockGo", blockGo],
+  ...ACT_PRESSES, // a block's three actions, Modify's header and Back to ours
+  ...BOARD_PRESSES, // Start from your board, and a board brought to a block's Import
+  ["door", doorPress],
+  ["pathLink", toggleLink],
+  ["movedUndo", undoMoved],
+  ["frontWay", setFrontWay],
+  ["frontKhz", setFrontKhz],
+  ["invKhz", setInverterKhz],
+  ["linkPart", setLinkPart],
+  ...SUPPLY_PRESSES, // a rail of the control supplies, its way, and the Supply block's door
+  ["linkKind", setLinkKind],
   ["step", toStep],
   ["tab", openTab],
   ["focus", setFocus],

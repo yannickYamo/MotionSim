@@ -10,7 +10,7 @@ from conftest import V_REF, line, linear_device
 from test_mosfet import fet
 from test_mosfet import op as fet_op
 
-from motionsim.drivers import at_speed_and_torque, speed_torque_map
+from motionsim.drivers import Asking, at_speed_and_torque, speed_torque_map
 from motionsim.engine import OperatingPoint, solve
 from motionsim.measured import DoublePulse, apply_double_pulse
 from motionsim.motor import Motor, Pmsm, Unreachable, operating_state
@@ -95,7 +95,7 @@ BASE = OperatingPoint(v_dc=V_REF, i_rms=0.0, modulation_index=0.0, power_factor=
 
 def test_motor_point_equals_the_engine_at_the_same_electrical_point() -> None:
     # The fundamental alone: the ripple at the switching frequency is tested on its own.
-    point = at_speed_and_torque(igbt(), SPM_MACHINE, 3000, 2.0, BASE, ripple=False)
+    point = at_speed_and_torque(igbt(), SPM_MACHINE, 3000, 2.0, BASE, Asking(ripple=False))
     state = operating_state(SPM, 3000, 2.0, 150.0)
     direct = solve(
         igbt(),
@@ -153,7 +153,7 @@ def test_recovery_energy_goes_to_the_diode_and_is_refused_for_a_mosfet() -> None
 def test_ripple_at_the_switching_frequency_adds_to_conduction_and_dead_time_takes_voltage() -> None:
     from dataclasses import replace
 
-    plain = at_speed_and_torque(igbt(), SPM_MACHINE, 3000, 2.0, BASE, ripple=False)
+    plain = at_speed_and_torque(igbt(), SPM_MACHINE, 3000, 2.0, BASE, Asking(ripple=False))
     rippled = at_speed_and_torque(igbt(), SPM_MACHINE, 3000, 2.0, BASE)
     assert rippled.ripple_pp > 0 and rippled.capacitor_rms > 0
     assert rippled.stage.i_peak == plain.stage.i_peak  # the stage reported is the fundamental

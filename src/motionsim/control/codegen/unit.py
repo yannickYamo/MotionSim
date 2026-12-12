@@ -131,6 +131,10 @@ class Constant:
     unit: str
     source: str
     switch: bool = False
+    # The block and parameter it holds, where it is one of a block's parameters as the scheme
+    # gives it: the figure a live link may set on a running board, and the design edit it makes.
+    block: str = ""
+    param: str = ""
 
     def declared(self) -> str:
         if self.switch:
@@ -156,6 +160,7 @@ class Unit:
     step: list[str] = field(default_factory=list)
     solver: bool = False  # whether it needs the current reference's solver
     helpers: list[str] = field(default_factory=list)  # functions of its own, before the step
+    counts: bool = False  # whether it reads an encoder's count (in->encoder_count) for the plant's angle
 
     @property
     def p(self) -> dict:
@@ -173,7 +178,8 @@ class Unit:
         described = next(p for p in type(self.block).params if p.name == name)
         source = self.spec.sources.get(name) or f"the block's default: {described.about}"
         value = self.p[name]
-        self.constants.append(Constant(self.upper(name), value, described.unit, source, isinstance(value, bool)))
+        switch = isinstance(value, bool)
+        self.constants.append(Constant(self.upper(name), value, described.unit, source, switch, self.spec.name, name))
         return self.upper(name)
 
     def derived(self, name: str, value: float, unit: str, why: str) -> str:

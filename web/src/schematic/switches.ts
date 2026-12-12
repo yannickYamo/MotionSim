@@ -20,6 +20,8 @@ interface SwitchDrawn {
   text: string;
   over: boolean;
   fet: boolean;
+  /** A GaN switch has no body diode: it conducts backwards through its channel, so none is drawn. */
+  gan?: boolean;
   pack: Packaging | null;
   ruledOut: boolean;
 }
@@ -91,7 +93,7 @@ export function transistor(s: SwitchDrawn): string {
   const glow = glowOf(s, Number(id.slice(1)) - 1 || 0);
   // Gate from the left, channel in the middle, diode on the right.
   const body = s.fet ? fetBody(x, y) : bipolarBody(x, y);
-  const diode = diodeOf(x, y);
+  const diode = s.gan ? "" : diodeOf(x, y);
   const label = text ? `<text class="reading" x="${x + 34}" y="${y + 5}">${escape(text)}</text>` : "";
   // A gate driven from outside: its gate resistor, drawn as a resistor, then the terminal
   // the driver connects to. A driver inside the package: a block marked with a pulse.

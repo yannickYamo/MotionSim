@@ -106,14 +106,34 @@ def test_the_server_sends_one_line_a_step_and_the_answer_last(running, monkeypat
 
 
 def test_a_page_that_stops_waiting_stops_the_search_on_the_server(running, monkeypatch) -> None:
+    # No clock: the second step stands until the page has gone, and the test goes on when the
+    # server has left the search, however busy the machine is.
     tried_at: list[float] = []
-    monkeypatch.setattr(heavier, "_tried", _fake(tried_at, slow=0.3))
+    page_gone, left = threading.Event(), threading.Event()
+    tried = _fake(tried_at)
+
+    def held(data, ws, k, coarse=True):
+        if k == 2.0:
+            assert page_gone.wait(timeout=60)
+        return tried(data, ws, k, coarse)
+
+    search = server.stream
+
+    def watched(*asked):
+        try:
+            yield from search(*asked)
+        finally:
+            left.set()
+
+    monkeypatch.setattr(heavier, "_tried", held)
+    monkeypatch.setattr(server, "stream", watched)
     sock = _raw(running, DATA)
     seen = b""
     while b'"probe"' not in seen:  # the first step's line
         seen += sock.recv(4096)
     sock.close()
-    time.sleep(2.0)  # a search left running would have tried six more scales by now
+    page_gone.set()
+    assert left.wait(timeout=60), "the server went on with a search nobody reads"
     # The step on its way when the page went is the last: seen gone before the next one starts.
     assert tried_at == [1.0, 2.0], tried_at
 

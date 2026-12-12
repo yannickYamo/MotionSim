@@ -5,9 +5,10 @@ import type { Largest, Probe } from "../api";
 import { startWaiting } from "../elapsed";
 import { motionRequest, request } from "../state";
 import { RESULTS } from "../steps";
-import { app, designNow, draw, focused, res, stopLargest } from "../store";
+import { app, designNow, draw, focused, largestAsked, res, stopLargest } from "../store";
 import { at, say } from "../views/html";
 import { trail } from "../views/largest";
+import { got } from "../requests";
 
 /** A probe of the search finished: it goes on the trail, which is drawn again in place, so
  *  that nothing else on the page moves and the Cancel button keeps the focus. */
@@ -23,34 +24,32 @@ export function findLargest(): void {
   const { state } = app;
   const c = focused();
   if (!c) return;
-  res.biggestAsked?.stop.abort();
-  const stop = new AbortController();
-  const job = { at: startWaiting(), stop, probes: [] as Probe[] };
+  const job = { at: startWaiting(), probes: [] as Probe[] };
   res.biggestAsked = job;
   res.biggest = "working";
   draw.panel(true);
   const asked = `${designNow()}|${state.focus}`;
   const keep = (v: Largest | Refused) => {
-    if (stop.signal.aborted) return; // cancelled: the button is back already
     res.biggestAsked = null;
     if (`${designNow()}|${state.focus}` === asked) {
       res.biggest = v;
       say(v instanceof Refused ? "The largest load could not be found." : "Found the largest load.");
     } else if (res.biggest === "working") res.biggest = null;
   };
-  void api
-    .largest({ ...request(state), device: c.id, ...motionRequest(state) }, (p) => probed(job, p), stop.signal)
+  const body = { ...request(state), device: c.id, ...motionRequest(state) };
+  // Given up (LET_GO), the page was drawn again by Cancel and the button is back already:
+  // drawn once more, the stop it said would be spoken over.
+  const landed = (v: Largest | Refused) => {
+    keep(v);
+    if (state.step === RESULTS && state.tab === "limits") draw.panel(true);
+  };
+  void largestAsked
+    .ask((stop) => api.largest(body, (p) => probed(job, p), stop))
     .then(
-      (v) => keep(v),
+      (v) => got(v) && landed(v),
       // No answer says nothing of the load: it is not worked out, never "cannot work".
-      (e) => keep(e instanceof Refused ? e : new NotWorkedOut((e as Error).message)),
-    )
-    .then(() => {
-      // Given up, the page was drawn again by Cancel: drawn once more, the stop it said would
-      // be spoken over.
-      if (stop.signal.aborted) return;
-      if (state.step === RESULTS && state.tab === "limits") draw.panel(true);
-    });
+      (e) => landed(e instanceof Refused ? e : new NotWorkedOut((e as Error).message)),
+    );
 }
 
 /** Stop the search for the largest load: it goes no further than the probe it is at, and the

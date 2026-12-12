@@ -64,11 +64,11 @@ describe("the lab plan on the page", () => {
     expect(document.querySelector("[data-fold] b:not(:first-child) b, [data-fold] i")).toBeNull();
     expect(document.body.textContent).toContain("<b>estimated</b>");
   });
-  it("says on the verdict how many tests and which one the verdict leans on most", () => {
+  it("says at the bench how many measurements and which one the verdict leans on most", () => {
     res.lab = plan();
     document.body.innerHTML = labLead();
     const lead = document.querySelector(".lab-lead")!;
-    expect(lead.textContent).toContain("2 bench tests");
+    expect(lead.textContent).toContain("2 measurements");
     expect(lead.textContent).toContain("leans most on the gate held off");
     expect(lead.querySelector("button[data-lab-plan]")).not.toBeNull();
   });

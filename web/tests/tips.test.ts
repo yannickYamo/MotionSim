@@ -5,8 +5,15 @@ import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { coldTips, COOL, keyCaps, QUICK, tooltips, WAIT } from "../src/tips";
 
-const point = (el: Element, type = "pointerover", pointerType = "mouse") =>
+/** Point at a control as a hand does: the pointer comes over it, moving. */
+const point = (el: Element, type = "pointerover", pointerType = "mouse") => {
   el.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerType }));
+  if (type === "pointerover" && pointerType === "mouse")
+    el.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, pointerType }));
+};
+/** A control that comes under a pointer at rest: the page changed, the hand did not move. */
+const drawnUnder = (el: Element) =>
+  el.dispatchEvent(new PointerEvent("pointerover", { bubbles: true, pointerType: "mouse" }));
 const $ = (s: string) => document.querySelector<HTMLElement>(s)!;
 const tip = () => document.querySelector<HTMLElement>("#tt");
 const up = () => !!tip() && !tip()!.hidden;
@@ -33,6 +40,22 @@ afterEach(() => {
 });
 
 describe("a tip pointed at", () => {
+  it("says nothing of a control drawn under a pointer at rest, until the pointer moves on it", () => {
+    drawnUnder($("#a"));
+    vi.advanceTimersByTime(WAIT * 3);
+    expect(up()).toBe(false);
+    $("#a").dispatchEvent(new PointerEvent("pointermove", { bubbles: true, pointerType: "mouse" }));
+    vi.advanceTimersByTime(WAIT - 1);
+    expect(up()).toBe(false);
+    vi.advanceTimersByTime(1);
+    expect(up()).toBe(true);
+    // Pressed, it is taken down and does not come back for a move on the same control.
+    $("#a").dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerType: "mouse" }));
+    $("#a").dispatchEvent(new PointerEvent("pointermove", { bubbles: true, pointerType: "mouse" }));
+    vi.advanceTimersByTime(WAIT * 2);
+    expect(up()).toBe(false);
+  });
+
   it("waits the first time, and is the control's title, kept from the browser's own tip", () => {
     point($("#a"));
     expect($("#a").hasAttribute("title")).toBe(false);

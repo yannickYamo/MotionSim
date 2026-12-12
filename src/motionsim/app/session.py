@@ -31,6 +31,7 @@ import secrets
 import threading
 import time
 from collections.abc import Callable, Iterable
+from dataclasses import dataclass
 from typing import Any
 
 from motionsim.app.pagestate import UNITS
@@ -240,6 +241,18 @@ def checked_doc(doc: object) -> dict:
     return doc
 
 
+@dataclass(frozen=True)
+class Called:
+    """What a change is called in the activity log, and the change it takes back if it is an undo."""
+
+    what: str = ""  # its name in words; left empty, it is named after the figures it changed
+    kind: str = "change"  # "change", or "undo" for one that takes another back
+    undoes: str = ""  # the id of the change taken back
+
+
+UNNAMED = Called()  # a change named after its figures
+
+
 class Stale(Refusal):
     """An undo that would put a figure back over a later change of it."""
 
@@ -297,11 +310,9 @@ class Session:
         doc: dict,
         base: int | None,
         source: str,
-        what: str = "",
+        called: Called = UNNAMED,
         labels: dict[str, dict] | None = None,
         client: str = "",
-        kind: str = "change",
-        undoes: str = "",
     ) -> dict:
         """Write the parts of a session given (a part left out is left as it is), as made on
         version `base` (None: on the latest). Returns what came of it: the new version, the
@@ -342,7 +353,7 @@ class Session:
                 o["by"] = owners.get(o["path"], "page")
             entry = None
             if source != "page":
-                entry = self._entry(changes, source, what, labels or {}, at, version, kind, undoes)
+                entry = self._entry(changes, source, called, labels or {}, at, version)
                 _mark_made(entry, now_doc, merged)
                 self._keep_entry(link, entry)
             elif overwrote:
@@ -361,12 +372,10 @@ class Session:
         self,
         changes: dict[Path, tuple[Any, Any]],
         source: str,
-        what: str,
+        called: Called,
         labels: dict[str, dict],
         at: float,
         version: int,
-        kind: str,
-        undoes: str,
     ) -> dict:
         figures = []
         for path in sorted(changes):
@@ -388,14 +397,14 @@ class Session:
             "id": secrets.token_hex(6),
             "at": at,
             "source": source,
-            "kind": kind,
-            "what": what or _what(figures),
+            "kind": called.kind,
+            "what": called.what or _what(figures),
             "figures": figures,
             "version": version,
             "undone": None,
-            "undoes": undoes or None,
+            "undoes": called.undoes or None,
             "overwritten": None,
-            "undoable": kind != "undo",
+            "undoable": called.kind != "undo",
         }
 
     def _keep_entry(self, link, entry: dict) -> None:
@@ -507,11 +516,9 @@ class Session:
                 {k: doc.get(k) for k in PARTS},
                 now["version"],
                 "undo",
-                what=f"Undid: {entry['what']}",
+                Called(f"Undid: {entry['what']}", kind="undo", undoes=change_id),
                 labels=labels,
                 client=client,
-                kind="undo",
-                undoes=change_id,
             )
             with self.store.transaction() as link:
                 entry["undone"] = {"at": time.time(), "by": (out["change"] or {}).get("id")}

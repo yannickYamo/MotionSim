@@ -102,7 +102,7 @@ def _held_note(gate, device, asked, out: dict) -> str | None:
 def event(data: dict, workspace: Workspace) -> dict:
     """The switching event of the device's hottest switch at the design point."""
     from motionsim.drivers import at_speed_and_torque
-    from motionsim.event import event_out, switching_event
+    from motionsim.event import Counted, event_out, switching_event
     from motionsim.event.check import against_datasheet
     from motionsim.motor import Unreachable
     from motionsim.service.verdict.design_point import hardest_period
@@ -125,8 +125,7 @@ def event(data: dict, workspace: Workspace) -> dict:
         v_dc=gate.op.v_dc,
         current=period["current"],
         tj=tj,
-        e_on=period["e_on"],
-        e_off=period["e_off"],
+        counted=Counted(period["e_on"], period["e_off"]),
         given=given,
     )
     out = event_out(ev)

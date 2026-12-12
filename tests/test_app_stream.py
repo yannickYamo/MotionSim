@@ -101,7 +101,18 @@ class Socket:
     def message(self):
         """The next message as the JSON it is, or the closing event where the app closes."""
         event = self._next()
-        return json.loads(event.data) if isinstance(event, events.TextMessage) else event
+        while isinstance(event, events.Ping):
+            # The app asks whether the page is still there while a long answer is worked out:
+            # answered as a browser answers it, and not a message of the search.
+            self.raw.sendall(self.link.send(event.response()))
+            event = self._next()
+        if not isinstance(event, events.TextMessage):
+            return event
+        text = event.data
+        while not event.message_finished:  # a long message comes in pieces as the socket gives them
+            event = self._next()
+            text += event.data
+        return json.loads(text)
 
     def messages(self) -> list:
         """Every message up to the close."""

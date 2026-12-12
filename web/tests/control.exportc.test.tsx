@@ -144,6 +144,19 @@ describe("Export as C / C++ code", () => {
     expect(result.textContent).toContain("The replay passed");
     expect(result.textContent).toContain("float: within 1.0e-4 of full scale, the worst modulator.m at 1.0e-5");
     expect(result.textContent).toContain("double: within 1.0e-9");
+    expect(result.querySelector("[data-law-in-float]")).toBeNull();
+  });
+
+  it("says where single precision does not hold the law to the lab's run, though the C is right", async () => {
+    const said = "in single precision the law parts from the lab's run by up to 0.0015 of full scale";
+    vi.spyOn(control, "exportC").mockResolvedValue({ ...made, replay: { ...made.replay, law_in_float: { said } } });
+    await ran();
+    await act(async () => {
+      fireEvent.click(button());
+      await Promise.resolve();
+    });
+    await waitFor(() => expect($(".lab-export-c-result")).not.toBeNull());
+    expect($("[data-law-in-float]")!.textContent).toBe(`the law in single precision fails: ${said}`);
   });
 
   it("saves the zip it was given", async () => {

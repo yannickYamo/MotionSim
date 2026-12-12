@@ -18,6 +18,20 @@ TWO_PI = 2.0 * math.pi
 PWM_NAMES = tuple(p.value for p in Pwm)
 
 
+def sensed_angle(theta_e: float) -> float:
+    """The electrical angle as a sensor gives it: within half a turn of nought, [-π, π). Firmware
+    is handed it so, and so the lab's sensing reads it: the angle the plant integrates without end
+    is not what a board sees, and a law that does not wrap its own sums is caught."""
+    return (theta_e + math.pi) % TWO_PI - math.pi
+
+
+def encoder_count(theta_e: float, pairs: int, counts: float) -> float:
+    """What an encoder of `counts` a turn gives at the electrical angle `theta_e`: the whole counts
+    of the shaft's angle, 0 to counts - 1, as a timer counting the encoder holds it (whole, in a
+    float)."""
+    return math.floor(theta_e / pairs / (TWO_PI / counts)) % counts
+
+
 @register
 class CurrentSampling(Block):
     kind = "current_sampling"
@@ -278,11 +292,12 @@ class PositionSensing(Block):
         "The rotor's angle and speed as the controller sees them: ideal, or through an encoder's counts and delay."
     )
     definition = (
-        "Gives the controller the rotor's angle and speed: as they are (ideal), or as an encoder of so many "
+        "Gives the controller the rotor's angle and speed: as they are, the angle within half a turn as a sensor "
+        "gives it (ideal), or as an encoder of so many "
         "counts a turn reads them, so many seconds late, with the speed taken from the counts over a window."
     )
     math = (
-        r"\hat\theta_m[k] = \frac{2\pi}{N}\left\lfloor \frac{N\,\theta_m(t_k - T_\ell)}{2\pi} \right\rfloor",
+        r"\hat\theta_m[k] = \frac{2\pi}{N}\left(\left\lfloor \frac{N\,\theta_m(t_k - T_\ell)}{2\pi} \right\rfloor \,\mathrm{mod}\, N\right)",
         r"\hat\omega_m[k] = \frac{\hat\theta_m[k] - \hat\theta_m[k-W]}{W\,T_s}",
         r"\hat\theta_e = p\,\hat\theta_m",
     )
@@ -319,10 +334,10 @@ class PositionSensing(Block):
         theta, omega_m = inputs
         pairs = self.ctx.pole_pairs
         if self.p["sensor"] == "ideal":
-            return theta, omega_m, pairs * omega_m
-        self._line.append(theta / pairs)
-        read = math.floor(self._line[0] / self._count) * self._count
-        # The angle may come wrapped to one electrical turn: a jump of whole turns between two
+            return sensed_angle(theta), omega_m, pairs * omega_m
+        self._line.append(encoder_count(theta, pairs, self.p["counts"]))
+        read = self._line[0] * self._count
+        # The count wraps at a turn of the shaft: a jump of whole electrical turns between two
         # samples is taken back out, so the speed is that of the shaft and not of the wrap.
         # The turns are counted whole, apart from the angle: added to it they would grow
         # without end, and single precision would lose the angle's own digits in the sum.

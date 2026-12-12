@@ -11,9 +11,11 @@ import { typedFigures } from "../parse";
 import { DEVICE, MOST, RESULTS } from "../steps";
 import { fieldsOf, kindOf, sentFigures } from "../typedkind";
 import { app, draw, invalidate, ownDevices, res, ui } from "../store";
+import { reduced } from "../views/html";
 import { wrongWords } from "../views/typed";
 import { refusalOf } from "../wording";
 import { partsMoved } from "./reports";
+import { importFor, joinStage } from "../stageparts";
 
 /** Lay a device's model open beside its datasheet reading, or fold it away again. An answer
  *  for a model that has been folded away, or given way to another, is dropped. */
@@ -35,7 +37,7 @@ export async function openReview(id: string): Promise<void> {
   if (!current()) return;
   ui.review = review;
   draw.panel(true);
-  document.querySelector("#review")?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  document.querySelector("#review")?.scrollIntoView({ block: "nearest", behavior: reduced() ? "auto" : "smooth" });
 }
 
 /** Put a part just brought among the parts under test, in place of a made-up one. */
@@ -114,7 +116,9 @@ export async function addTyped(): Promise<void> {
     const figures = sentFigures(kind, checked.figures, app.setup.typed);
     // Typed again with a figure the tool took, it is the same part, and keeps its name.
     const from = ui.typedFrom;
-    const answer = await api.addTyped(figures, from);
+    // Typed in under a stage's "Try your own part", it is that stage's: it joins its ranking.
+    const forStage = importFor();
+    const answer = await api.addTyped(figures, forStage ? null : from);
     const read = { values: 0, curves: 0, flagged: [] };
     ui.reading = { name: answer.name, outcome: { device: answer.device, read }, file: answer.text };
     partsMoved();
@@ -122,13 +126,16 @@ export async function addTyped(): Promise<void> {
     const id = answer.device.id;
     // Its figures as typed are kept with it, for a figure the tool took to be given later.
     state.typedOf = { ...state.typedOf, [id]: { ...state.typed, kind } };
-    place(id, from);
+    if (forStage) joinStage(forStage, id);
+    else place(id, from);
     ui.typedFrom = null;
     state.typed = {};
     ui.typedNotes = {};
     ui.typedOpen = false;
-    void suggestFor();
-    schedule();
+    if (!forStage) {
+      void suggestFor();
+      schedule();
+    }
   } catch (e) {
     const refused = refusalOf(e, (message) => new Refused(message, "check the figures and try again", ""));
     ui.typedRefused = refused;
@@ -154,7 +161,7 @@ function notAPart(name: string): Refused {
   const reads = api.mode() !== "browser" && app.setup.can_read;
   const kinds = reads ? "a .yaml, .json or .pdf file" : "a .yaml or .json file";
   if (/\.(csv|tsv|txt)$/i.test(name)) {
-    const fix = `a mission profile is brought in step 4, under the load; a part is ${kinds}`;
+    const fix = `a mission profile is brought with the load; a part is ${kinds}`;
     return new Refused("that looks like a table of figures, not a part", fix, "");
   }
   const fix = reads
@@ -201,6 +208,8 @@ function leaveFirstVisit(): void {
 /** Take in whatever the user dropped: a datasheet, a device file, or their own measurements. */
 export async function addPart(file: File): Promise<void> {
   const { state } = app;
+  // Brought under a stage's "Try your own part", it is that stage's: it joins its ranking.
+  const forStage = importFor();
   ui.reading = { name: file.name, at: startWaiting() };
   draw.panel(true);
   try {
@@ -213,12 +222,16 @@ export async function addPart(file: File): Promise<void> {
       ui.review = null;
       void openReview(outcome.device.id);
     }
-    // On the first step the part just brought is the part under test, in place of a made-up
-    // one. Added on the results, it stands beside whatever is there, to be compared with it.
-    takeIn(outcome.device.id, !(state.step === RESULTS || state.reached > DEVICE));
+    if (forStage) {
+      joinStage(forStage, outcome.device.id);
+    } else {
+      // On the first step the part just brought is the part under test, in place of a made-up
+      // one. Added on the results, it stands beside whatever is there, to be compared with it.
+      takeIn(outcome.device.id, !(state.step === RESULTS || state.reached > DEVICE));
+      void suggestFor();
+      schedule();
+    }
     if (!api.keeps()) ui.unsaved = true;
-    void suggestFor();
-    schedule();
   } catch (e) {
     const fix =
       api.mode() === "server" ? "check the terminal that runs motionsim serve" : "check the file and try again";

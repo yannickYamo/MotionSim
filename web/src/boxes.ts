@@ -8,7 +8,7 @@ import { readNumber } from "./parse";
 import type { Read } from "./parse";
 import { POINT_KEYS } from "./state";
 import type { Point } from "./state";
-import { LOAD, MOTOR, SUPPLY } from "./steps";
+import { LOAD, MOTOR, DESIGN, SUPPLY } from "./steps";
 import { app, ui } from "./store";
 import type { BoxNote } from "./store";
 
@@ -175,6 +175,7 @@ export function noteAt(path: string, value: string | number): { raw?: string; wh
 /** The step whose form holds a box, by where the box's figure lives. */
 export function stepOfPath(path: string): number {
   const head = path.split(".")[0];
+  if (head === "link" || head === "rails") return DESIGN;
   if (head === "motors") return MOTOR;
   if (head === "conditions") return SUPPLY;
   if (["load", "segments", "sink", "start"].includes(head)) return LOAD;

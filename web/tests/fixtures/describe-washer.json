@@ -1,0 +1,47 @@
+{
+  "draft": {
+    "product": "example",
+    "label": "washing machine",
+    "why": "a direct-drive washer",
+    "requirements": [
+      {
+        "key": "drum.load",
+        "label": "Drum load",
+        "unit": "kg dry",
+        "value": 8.0,
+        "prov": "said",
+        "words": "an 8 kg drum",
+        "outside": false
+      },
+      {
+        "key": "drum.spin",
+        "label": "Spin speed",
+        "unit": "rpm",
+        "value": 1400.0,
+        "prov": "said",
+        "words": "spins at 1400 rpm",
+        "outside": false
+      },
+      {
+        "key": "drum.wash",
+        "label": "Wash speed",
+        "unit": "rpm",
+        "value": null,
+        "prov": "proposed",
+        "words": "",
+        "outside": false
+      },
+      {
+        "key": "drum.mains",
+        "label": "Mains",
+        "unit": "V",
+        "value": null,
+        "prov": "proposed",
+        "words": "",
+        "outside": false
+      }
+    ]
+  },
+  "reply": "",
+  "cost": 0.0004
+}

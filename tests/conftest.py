@@ -174,7 +174,13 @@ def _no_model_from_the_shell(monkeypatch):
 def _nothing_kept_from_another_test():
     """Each test asks the engine afresh: an answer kept for another test, one that changed
     some part of the engine for its own sake, is never handed to this one."""
+    from motionsim.power import solved
+    from motionsim.power.system import edge
     from motionsim.service import remembered
+    from motionsim.service.unit import meetings
 
     remembered.forget()
+    solved.clear()  # nor a power stage solved for another test, or with a solver it patched
+    edge.forget()  # and no search starts where another test's ended
+    meetings._motor_started.cache_clear()  # nor a motor's start worked out for another
     yield

@@ -1,0 +1,206 @@
+/* The Controller block's door: the controller in use as a short list of its figures, the three actions,
+   the families of the library as presses each with its state in words, and a datasheet's fields
+   beside their sources. Tokens of the lit bench only. */
+.controller-spec {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--s1) var(--s3);
+  margin: var(--s3) 0 0;
+}
+.controller-spec dt {
+  color: var(--ink-2);
+}
+.controller-spec dd {
+  margin: 0;
+  color: var(--ink);
+}
+/* The library as a table: name (the press that takes it), core, clock, the step's load as a bar over
+   the period with the limit marked, its fit in a word, and the row's figures a press further. */
+.controller-table {
+  margin-top: var(--s2);
+  font-variant-numeric: tabular-nums;
+}
+table.controller-table th,
+table.controller-table td {
+  padding: 2px var(--s2) 2px 0;
+  vertical-align: middle;
+}
+table.controller-table th.num,
+table.controller-table td.num {
+  text-align: right;
+}
+table.controller-table tbody th {
+  padding-left: var(--s2);
+}
+table.controller-table .controller-core {
+  white-space: nowrap;
+}
+/* The row in use: a bar of the accent at its start, its name in full ink. */
+.controller-family.is-on > th {
+  box-shadow: inset 2px 0 0 var(--ink);
+}
+.controller-family th button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+  width: auto;
+  min-height: 40px;
+  padding: 0;
+  background: none;
+  border: 0;
+  border-radius: var(--r-sm);
+  color: var(--ink-2);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  transition: transform var(--dur-1) var(--ease-out);
+}
+.controller-family.is-on th button {
+  color: var(--ink);
+}
+.controller-family th button:active {
+  transform: scale(0.97);
+}
+@media (hover: hover) and (pointer: fine) {
+  .controller-family th button:hover {
+    color: var(--ink);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
+.controller-family button:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.controller-family .ours-tag {
+  font-weight: 400;
+}
+.controller-load {
+  white-space: nowrap;
+  color: var(--ink);
+}
+.load-bar {
+  position: relative;
+  display: inline-block;
+  width: 56px;
+  height: 6px;
+  margin-right: var(--s2);
+  vertical-align: middle;
+  border-radius: 3px;
+  background: var(--line);
+}
+.load-bar > span {
+  position: absolute;
+  inset: 0 auto 0 var(--lo);
+  width: max(2px, calc(var(--hi) - var(--lo)));
+  border-radius: 3px;
+  background: var(--ok);
+}
+.load-bar.tone-undecided > span {
+  background: var(--ink-2);
+}
+.load-bar.tone-caution > span {
+  background: var(--caution);
+}
+/* The limit the load is judged against, a tick on the track. */
+.load-bar::after {
+  content: "";
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  left: var(--limit);
+  width: 1px;
+  background: var(--ink-2);
+}
+.controller-more-press {
+  display: inline-grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  background: none;
+  border: 0;
+  border-radius: var(--r);
+  color: var(--ink-2);
+  cursor: pointer;
+}
+.controller-more-press .icon {
+  transition: transform var(--dur-1) var(--ease-out);
+}
+.controller-more-press[aria-expanded="true"] .icon {
+  transform: rotate(180deg);
+}
+.controller-detail td {
+  padding: 0 0 var(--s3);
+}
+.controller-detail .controller-spec {
+  margin: 0;
+  font-size: var(--t-small);
+}
+.controller-own {
+  margin-top: var(--s4);
+}
+/* A phone's row: the core goes to the row's figures, the rest stays on one line. */
+@media (max-width: 600px) {
+  .controller-table .controller-core {
+    display: none;
+  }
+  .load-bar {
+    width: 32px;
+  }
+  .controller-load .load-how {
+    display: none;
+  }
+  .controller-more-press {
+    width: 44px;
+    height: 44px;
+  }
+}
+.controller-name {
+  font-weight: 600;
+}
+.controller-state {
+  font-size: var(--t-small);
+}
+.controller-state.tone-ok {
+  color: var(--ok);
+}
+.controller-state.tone-caution {
+  color: var(--caution);
+}
+.controller-state.tone-undecided {
+  color: var(--ink-2);
+}
+.controller-read {
+  width: 100%;
+  margin-top: var(--s3);
+  border-collapse: collapse;
+}
+.controller-read caption {
+  text-align: left;
+  caption-side: top;
+}
+.controller-read th,
+.controller-read td {
+  padding: var(--s1) var(--s2);
+  border-top: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+.controller-read thead th {
+  color: var(--ink-2);
+  font-weight: 400;
+}
+.controller-read q {
+  color: var(--ink-2);
+}
+.controller-file input[type="file"] {
+  min-height: 44px;
+}
+/* A phone's presses are 44 px: Undo, the datasheet's file. */
+@media (max-width: 600px) {
+  .controller-door button.link,
+  .controller-file input[type="file"] {
+    min-height: 44px;
+  }
+}

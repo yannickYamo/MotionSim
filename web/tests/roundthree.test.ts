@@ -153,7 +153,7 @@ describe("the page's own style sheets", () => {
   ];
   it("use the shared radii and motion tokens, as the lab's do", () => {
     for (const f of sheets) {
-      const css = readFileSync(f, "utf8").replace(/--ease-out: cubic-bezier\([^)]*\);/, "");
+      const css = readFileSync(f, "utf8").replace(/--ease-(out|ui): cubic-bezier\([^)]*\);/g, "");
       expect(css, f).not.toMatch(/var\(--radius\)/);
       expect(css, f).not.toMatch(/var\(--ease\)/);
       expect(css, f).not.toMatch(/cubic-bezier\(/);

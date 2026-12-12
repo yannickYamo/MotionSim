@@ -52,21 +52,31 @@ def key_warning() -> str | None:
         return None
 
 
+@dataclass(frozen=True)
+class Budget:
+    """What one reading may cost: past either the reading is refused in words, before
+    spending where that can be known beforehand."""
+
+    calls: int = provider.MAX_CALLS  # the most model calls the whole reading may make
+    pages: int | None = None  # the most pages the file may have; None: the reader's usual most
+
+
+USUAL = Budget()
+
+
 def read_datasheet(
     pdf: str | Path,
     output: str | Path | None = None,
     *,
-    max_calls: int = provider.MAX_CALLS,
-    max_pages: int | None = None,
+    budget: Budget = USUAL,
     curves: bool = True,
     say: Callable[[str], None] | None = None,
     client=None,
 ) -> Reading:
     """Read a datasheet PDF: its tables, checked, and its figures, digitised.
 
-    `max_calls` is the most model calls the whole reading may make (default 40) and
-    `max_pages` the most pages the file may have (default 80); past either the reading is
-    refused in words, before spending where that can be known beforehand. `say` is given
+    `budget` is the most model calls the whole reading may make (40 unless said) and the
+    most pages the file may have (80 unless said). `say` is given
     the plan before the first call (the terminal's error stream when not given). With
     `output`, the observations are written there as soon as the tables are checked and
     again when the figures are done. Raises NoReader or ReaderFailed, each one plain line.
@@ -76,11 +86,11 @@ def read_datasheet(
     from motionsim.observe.digitise import digitise_curves
     from motionsim.observe.verify import check
 
-    ledger = provider.Ledger(max_calls=max_calls)
+    ledger = provider.Ledger(max_calls=budget.calls)
     name = reader.reader_name()
     document, pages = reader.read_document(
         pdf,
-        max_pages=reader.MAX_PAGES if max_pages is None else max_pages,
+        max_pages=reader.MAX_PAGES if budget.pages is None else budget.pages,
         ledger=ledger,
         say=reader._to_stderr if say is None else say,
         client=client,

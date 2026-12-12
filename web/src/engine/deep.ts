@@ -5,11 +5,15 @@ import { api, NotWorkedOut, Refused } from "../api";
 import { requestOf, series } from "../compare";
 import type { Series } from "../compare";
 import { startWaiting } from "../elapsed";
+import { got, Lines } from "../requests";
+import type { Got } from "../requests";
 import { motionRequest, request } from "../state";
 import { RESULTS } from "../steps";
 import { shown } from "../shown";
-import { app, designNow, draw, focused, invalidate, res } from "../store";
+import { app, designNow, draw, focused, invalidate, res, ui } from "../store";
 import { refusalOf } from "../wording";
+import { equipment } from "../bench/set";
+import { searchSettled } from "./searching";
 
 /** The answers asked for again by a later pass while an earlier asking was still out. */
 const askedAgain = new Set<string>();
@@ -18,11 +22,18 @@ const askedAgain = new Set<string>();
  *  earlier count is for a state that is no longer on the page, whatever its inputs. */
 let generation = 0;
 
+/** What is out now, side by side. The answers still out for a design that is gone are let
+ *  go together, so that the engine stops working them out and the answer for the design
+ *  that is here is not kept waiting. */
+const out = new Lines();
+const letGo = (): void => out.letGo();
+
 /** A whole new state is put in place: no answer asked for under the one before is kept, and
  *  none of it is owed. */
 export function newState(): void {
   generation++;
   askedAgain.clear();
+  letGo();
 }
 
 /** One pass of the slower results: it is for the inputs and the device it began with. Once
@@ -34,7 +45,11 @@ function passOf() {
     begun.at === generation &&
     designNow() === begun.inputs &&
     ((app.state.compare === "devices" && key.includes(":")) || app.state.focus === begun.focus);
-  return async <T>(key: string, call: () => Promise<T>, store: (v: T | Refused) => void): Promise<void> => {
+  return async <T>(
+    key: string,
+    call: (stop: AbortSignal) => Promise<T>,
+    store: (v: T | Refused) => void,
+  ): Promise<void> => {
     // Only the results are redrawn by a slow answer: if the user has moved to another
     // step meanwhile, that step is theirs and is left as it is.
     if (app.state.step !== RESULTS || !still(key)) return;
@@ -48,15 +63,15 @@ function passOf() {
     draw.panel(true);
     // In a comparison of devices each answer is one device's own; anywhere else it is
     // the answer for the device on the drawing.
-    let got: T | Refused;
+    let answer: Got<T | Refused>;
     try {
-      got = await call();
+      answer = await out.ask(call);
     } catch (e) {
-      got = refusalOf(e, (message) => new NotWorkedOut(message));
+      answer = refusalOf(e, (message) => new NotWorkedOut(message));
     }
     // Asked for a state no longer on the page: nothing of it is the page's any more.
     if (begun.at !== generation) return;
-    if (still(key)) store(got);
+    if (got(answer) && still(key)) store(answer);
     res.loading.delete(key);
     res.started.delete(key);
     if (!res.loading.size) draw.busy(false);
@@ -109,7 +124,7 @@ async function comparedCycles(run: Run, list: Series[], shownId: string): Promis
   for (const x of list) {
     if (state.step !== RESULTS) return false;
     if (res.cycles.has(x.key) || !x.candidate) continue;
-    const ask = () => api.cycle({ ...requestOf(x), device: x.candidate!.id, ...motionOf(x) });
+    const ask = (stop: AbortSignal) => api.cycle({ ...requestOf(x), device: x.candidate!.id, ...motionOf(x) }, stop);
     await run(`cycle:${x.key}`, ask, (v) => {
       res.cycles.set(x.key, v);
     });
@@ -135,7 +150,7 @@ async function labResults(run: Run, req: ReturnType<typeof request> & { device: 
   if (res.capable === null) {
     await run(
       "capability",
-      () => api.capability(req),
+      (stop) => api.capability(req, stop),
       (v) => (res.capable = v),
     );
   }
@@ -145,8 +160,26 @@ async function labResults(run: Run, req: ReturnType<typeof request> & { device: 
   const moved = !(res.cycle instanceof Refused) ? { checks: res.cycle.checks } : undefined;
   await run(
     "labplan",
-    () => api.labPlan({ ...req, motion: moved }),
+    (stop) => api.labPlan({ ...req, motion: moved }, stop),
     (v) => (res.lab = v),
+  );
+}
+
+/** The bench day twinned on the user's bench: asked only with the Limits tab open or the bench's
+ *  place on the answer in view, where it is shown, for it runs the control lab through every test. */
+async function benchResults(run: Run, req: ReturnType<typeof request> & { device: string }): Promise<void> {
+  if ((app.state.tab !== "limits" && !ui.benchWanted) || res.bench !== null) return;
+  const body = { ...req, load: motionRequest(app.state).load, equipment: equipment() };
+  // After the search for the load it carries: on the one engine the two would each take both's time.
+  await run(
+    "benchplan",
+    (stop) =>
+      searchSettled(stop).then(() => {
+        res.started.set("benchplan", Date.now()); // its time is its own, not the wait's
+        if (app.state.step === RESULTS) draw.panel(true);
+        return api.benchPlan(body, stop);
+      }),
+    (v) => (res.bench = v),
   );
 }
 
@@ -157,13 +190,13 @@ async function tabResults(
   ownMap = true,
 ): Promise<void> {
   const { state } = app;
-  const cycle = () => api.cycle({ ...req, ...motionRequest(state) });
+  const cycle = (stop: AbortSignal) => api.cycle({ ...req, ...motionRequest(state) }, stop);
   // The motion is followed whatever tab is open: the verdict on the device rests on it too.
   if (res.cycle === null) await run("cycle", cycle, (v) => (res.cycle = v));
   if (ownMap && state.tab === "losses" && shown.map && res.grid === null) {
     await run(
       "map",
-      () => api.map({ ...req, ...mapRange(8) }),
+      (stop) => api.map({ ...req, ...mapRange(8) }, stop),
       (v) => (res.grid = v),
     );
   }
@@ -173,25 +206,32 @@ async function tabResults(
   if (limits && res.advised === null) {
     const air = state.sink.t_ambient;
     const t_ambient = air === "" || Number.isNaN(Number(air)) ? 40 : Number(air);
-    const ask = () => api.recommend({ ...req, t_ambient }).then((x) => x.items);
+    const ask = (stop: AbortSignal) => api.recommend({ ...req, t_ambient }, stop).then((x) => x.items);
     await run("recommend", ask, (v) => (res.advised = v));
   }
   if (limits) await labResults(run, req);
+  if (limits) await benchResults(run, req);
 }
 
 /** The map of each device compared is shown: under the losses, once the map is asked for. */
 const mapsCompared = (): boolean => app.state.compare === "devices" && app.state.tab === "losses" && shown.map;
 
+/** Whether the slower results can be asked for: on the results, nothing refused, and the
+ *  front end not being asked for these inputs. Its answer may move the link's voltage, and a
+ *  motion followed before it is in would be followed again. */
+const ready = (): boolean => app.state.step === RESULTS && !res.blocked && !res.frontEnd?.asking;
+
 /** The slower results, worked out only for the tab that is open. */
 export async function deep(): Promise<void> {
   const { state } = app;
   const c = focused();
-  if (state.step !== RESULTS || !c?.result || res.blocked) return;
+  if (!c?.result || !ready()) return;
   const req = { ...request(state), device: c.id };
   // Whatever was worked out for other inputs is not an answer for these.
   // What is compared beside the design is not one of its inputs: changing only that keeps
   // the design's own results, its map among them, and works out only what is compared.
   if (designNow() !== res.resultsOf) {
+    letGo();
     invalidate("deep");
     res.resultsOf = designNow();
   }
@@ -216,7 +256,8 @@ async function comparedVariants(run: Run, list: Series[], device: string): Promi
   for (const x of list) {
     if (!x.over || res.variants.has(x.key)) continue;
     if (app.state.step !== RESULTS) return false;
-    const ask = () => api.proposal({ ...requestOf(x), devices: [device] }).then((p) => p.candidates[0]);
+    const ask = (stop: AbortSignal) =>
+      api.proposal({ ...requestOf(x), devices: [device] }, stop).then((p) => p.candidates[0]);
     await run(`variant:${x.key}`, ask, (v) => {
       res.variants.set(x.key, v);
     });
@@ -231,7 +272,7 @@ async function comparedMaps(run: Run, list: Series[]): Promise<void> {
   for (const x of list) {
     if (state.step !== RESULTS) return;
     if (res.grids.has(x.key)) continue;
-    const ask = () => api.map({ ...request(state), device: x.key, ...mapRange(6) });
+    const ask = (stop: AbortSignal) => api.map({ ...request(state), device: x.key, ...mapRange(6) }, stop);
     await run(`map:${x.key}`, ask, (v) => {
       res.grids.set(x.key, v);
     });

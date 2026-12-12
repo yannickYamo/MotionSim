@@ -4,7 +4,7 @@ device's own figure where it gives one, and one computed for a generic package w
 
 from __future__ import annotations
 
-from motionsim.device.schema import Chip, ChipKind, Device, FosterNetwork
+from motionsim.device.schema import Chip, Device, FosterNetwork
 from motionsim.engine import assumed
 from motionsim.engine.point import OperatingPoint, PeakBasis
 from motionsim.package.materials import current_density
@@ -80,18 +80,7 @@ def thermal_network(device: Device, chip: Chip, variant: str = "typical") -> tup
         template, _ = assumed.response_template(
             package.construction, package.outline, package.topology.positions, variant
         )
-        kind = "diode" if chip.kind is ChipKind.diode else "switch"
-        stages = assumed.response(
-            template,
-            device.ratings.i_nominal,
-            variant,
-            package.interface,
-            kind,
-            device.diode is not None,
-            rth=chip.thermal.rth,
-            technology=device.technology,
-            v_rated=device.ratings.v_max,
-        )
+        stages = assumed.response(device, chip, template, variant)
         network = FosterNetwork(
             r=[share * chip.thermal.rth for share, _ in stages],
             tau=[tau for _, tau in stages],

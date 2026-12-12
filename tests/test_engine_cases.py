@@ -22,7 +22,7 @@ from motionsim.device import (
     SwitchingEnergy,
     Topology,
 )
-from motionsim.engine import OperatingPoint, Pwm, Role, Validity, solve, solve_roles
+from motionsim.engine import OperatingPoint, Pwm, Role, Span, Validity, solve, solve_roles
 from motionsim.engine.limits import hottest, max_current
 from motionsim.engine.modulation import phase_leg_roles, waveform
 from motionsim.engine.mosfet import charge_energies
@@ -360,7 +360,7 @@ def test_on_a_shared_board_a_steady_loss_leaves_no_range_across_the_assumed_ther
 
     device = igbt(tau=False, e_on=energy(0.0), e_off=energy(0.0), e_rr=energy(0.0))
     op = point(t_sink=air, rth_free=rth_free, rth_board=rth_board)
-    r = solve_roles(device, [held_on("busy", 0.9), held_on("idle", 0.2)], op, period=0.02, p_out=0.0)
+    r = solve_roles(device, [held_on("busy", 0.9), held_on("idle", 0.2)], op, Span(period=0.02, p_out=0.0))
     busy, idle = (share * current * (V0_SW + R_SW * current) for share in (0.9, 0.2))
     everything = 2 * busy + 2 * idle
     case = air + max(rth_free * busy + rth_board * (everything - busy), rth_board * everything)
@@ -390,7 +390,7 @@ def test_a_package_of_two_legs_is_heated_by_its_own_leg_and_the_hottest_of_the_o
     rth_cs, current = 0.5, 10.0
     device = igbt(topology=Topology.h_bridge, rth_case_sink=rth_cs, rth_mutual=0.0, e_on=energy(0.0), e_off=energy(0.0))
     roles = [steady(leg, current, share, leg=leg) for leg, share in (("a", 0.9), ("b", 0.5), ("c", 0.1))]
-    r = solve_roles(device, roles, point(t_sink=40.0), period=0.02, p_out=0.0)
+    r = solve_roles(device, roles, point(t_sink=40.0), Span(period=0.02, p_out=0.0))
     a, b, c = (2 * share * current * (V0_SW + R_SW * current) for share in (0.9, 0.5, 0.1))
     cases = {role.name: role.t_case for role in r.roles}
     assert cases["a"] == pytest.approx(40.0 + rth_cs * (a + b), abs=0.01)
@@ -449,7 +449,7 @@ def test_the_stage_is_described_by_the_role_with_the_hottest_junction_be_it_a_di
     current = 10.0
     device = igbt(rth_case_sink=0.0, e_on=energy(0.0), e_off=energy(0.0), e_rr=energy(0.0))
     roles = [steady("drives", current, 0.6), steady("freewheels", current, 0.0, back=0.9)]
-    r = solve_roles(device, roles, point(t_sink=40.0), period=0.02, p_out=0.0)
+    r = solve_roles(device, roles, point(t_sink=40.0), Span(period=0.02, p_out=0.0))
     switch_hot = 40.0 + 0.8 * 0.6 * current * (V0_SW + R_SW * current)
     diode_hot = 40.0 + 1.5 * 0.9 * current * (V0_D + R_D * current)
     assert diode_hot > switch_hot
@@ -535,7 +535,11 @@ def test_a_pass_that_would_not_survive_the_doubt_in_its_losses_is_undecided() ->
 
     def temperature(rating: float) -> guard.Check:
         device.ratings.tj_max = rating
-        return next(c for c in guard.check(device, op, r, 20.0, junction_margin=0.0) if c.topic == "temperature")
+        return next(
+            c
+            for c in guard.check(device, op, r, 20.0, margins=guard.Margins(junction_margin=0.0))
+            if c.topic == "temperature"
+        )
 
     # Were the doubted share of the loss that much higher, the junction would rise that much more.
     edge = top + r.doubt * rise
@@ -566,7 +570,11 @@ def test_a_hot_chip_whose_loss_is_in_doubt_holds_the_pass_though_the_stage_as_a_
 
     def temperature(device: Device, r, rating: float) -> guard.Check:
         device.ratings.tj_max = rating
-        return next(c for c in guard.check(device, op, r, 20.0, junction_margin=0.0) if c.topic == "temperature")
+        return next(
+            c
+            for c in guard.check(device, op, r, 20.0, margins=guard.Margins(junction_margin=0.0))
+            if c.topic == "temperature"
+        )
 
     # The diode on a poor thermal path: the hottest chip, and the one in doubt.
     device = stage(rth_d=12.0)
@@ -602,7 +610,11 @@ def test_a_temperature_range_names_the_assumption_that_widens_it_most() -> None:
     def held(device: Device, op: OperatingPoint) -> tuple[str | None, str]:
         r = solve(device, op)
         device.ratings.tj_max = (max(r.tj_switch_peak, r.tj_diode_peak) + r.tj_peak_range[1]) / 2
-        check = next(c for c in guard.check(device, op, r, 20.0, junction_margin=0.0) if c.topic == "temperature")
+        check = next(
+            c
+            for c in guard.check(device, op, r, 20.0, margins=guard.Margins(junction_margin=0.0))
+            if c.topic == "temperature"
+        )
         assert check.level is guard.Level.undecided
         return r.range_lead, check.message
 
@@ -675,11 +687,21 @@ def test_the_doubt_is_reckoned_on_the_range_and_from_the_air_where_the_heatsink_
     edge = (top + 10.0) + r.doubt * (top + 10.0 - 40.0)  # from the top of the range, down to the air
     device.ratings.tj_max = edge + 1.0
     assert (
-        guard.verdict([c for c in guard.check(device, op, r, 20.0, junction_margin=0.0) if c.topic == "temperature"])
+        guard.verdict(
+            [
+                c
+                for c in guard.check(device, op, r, 20.0, margins=guard.Margins(junction_margin=0.0))
+                if c.topic == "temperature"
+            ]
+        )
         is guard.Level.ok
     )
     device.ratings.tj_max = edge - 1.0
-    found = next(c for c in guard.check(device, op, r, 20.0, junction_margin=0.0) if c.topic == "temperature")
+    found = next(
+        c
+        for c in guard.check(device, op, r, 20.0, margins=guard.Margins(junction_margin=0.0))
+        if c.topic == "temperature"
+    )
     assert found.level is guard.Level.undecided and "beyond the datasheet's data" in found.message
 
 
@@ -762,7 +784,7 @@ def test_a_peak_current_with_no_room_for_the_current_loop_to_overshoot_is_a_caut
     r = solve(device, op)
 
     def current(i_peak: float, **more) -> list[guard.Check]:
-        return [c for c in guard.check(device, op, r, i_peak, **more) if c.topic == "current"]
+        return [c for c in guard.check(device, op, r, i_peak, drive=guard.DriveCurrent(**more)) if c.topic == "current"]
 
     device.ratings.i_pulsed = 100.0
     # 15% over 86 A is 98.9 A, under the rating; 15% over 88 A is 101.2 A, past it.
@@ -809,7 +831,11 @@ def test_a_narrow_range_that_crosses_the_rating_does_not_point_at_something_it_n
     top = max(r.tj_switch_peak, r.tj_diode_peak)
     narrow = replace(r, tj_peak_range=(top - 1.0, top + 3.0), range_lead="mounting")
     device.ratings.tj_max = top + 1.0
-    said = next(c for c in guard.check(device, op, narrow, 20.0, junction_margin=0.0) if c.topic == "temperature")
+    said = next(
+        c
+        for c in guard.check(device, op, narrow, 20.0, margins=guard.Margins(junction_margin=0.0))
+        if c.topic == "temperature"
+    )
     assert said.level is guard.Level.undecided
     assert "largest part" not in said.message and "Its case-to-heatsink" not in said.message
     assert "A transient thermal curve, or how the chips" in said.message

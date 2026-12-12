@@ -1,43 +1,56 @@
 // Putting the views on the page: the frame, the panel of the open step, and the parts of
 // it that follow the engine's answers.
 
+import { pathRefusal } from "./pathanswer";
 import { api } from "../api";
 import { escape } from "../format";
 import { icon } from "../icons";
 import { since, tick } from "../elapsed";
-import { DEVICE, LOAD, MOTOR, RESULTS, STEPS, SUPPLY, TABS } from "../steps";
+import { DESIGN, DEVICE, LOAD, MOTOR, RESULTS, STEPS, SUPPLY, TABS } from "../steps";
 import { unusedEntries } from "../boxes";
-import { app, draw, focused, pending, res, ui, verdictOf } from "../store";
+import { app, draw, focused, pending, res, ui } from "../store";
 import { refitPick } from "../events/picker";
 import { renderDialogs, DIALOGS } from "./adding";
 import { devicesPanel } from "./device";
 import { $, followedNote, reduced, refusal, say, spinner, waiting } from "./html";
 import { loadPanel, renderPreview } from "./load";
+import { hold, keepPlace } from "./held";
 import { put } from "./morph";
 import { fitBlock, motorPanel } from "./motor";
-import { nextButton, renderRail } from "./rail";
+import { dutySwitch, modifyTail, named, nextButton, renderRail } from "./rail";
 import { notReady } from "./tabs/ready";
 import { loadResults, resultsNow } from "./resultsload";
 import { controlEntry } from "../control/entry";
 import { renderStage } from "./stage";
 import { landOnColumn } from "./oncolumn";
+import { landOnUndo } from "../unit/presses";
 import { supplyPanel } from "./supply";
-import { verdictHead, verdictSaid as saidOf } from "./verdictline";
+import { verdictFinal, verdictHead, verdictSaid as saidOf } from "./verdictline";
+import { levelPress, shownAt } from "./answerlevel";
+import { assumedRow } from "./assumed";
 import { pin } from "../pin";
 import { heroSkeleton, whatIfBar } from "./whatif";
-import { firstRunPanel, firstRunShown } from "./firstrun";
+import { applicationPanel, askingShown, firstRunShown, yourPartPanel, yourPartShown } from "./firstrun";
+import { designPanel } from "./design";
+import { requirementsPanel } from "./requirements";
 import { CHAT_BUTTON, CHAT_PANEL } from "../chat/chat";
 import { SETTINGS_DIALOG, SETTINGS_ITEM } from "../settings/view";
 import { drawProposal } from "../engine/proposed";
 import { redrawProposal } from "./proposed";
+import { unitOn } from "../unit/journey";
+import { chipNow, DRIVE_INVERTER } from "../stageparts";
+import { stageChips, stagePanel } from "./stageparts";
+import { unitSpoken } from "../unit/answer";
+import { unitDutyPanel, unitPartsPanel, unitResultsPanel } from "../unit/views";
 
 /** One item of the Export menu. */
 const exportItem = (attrs: string, words: string, off: string) =>
   `<button type="button" role="menuitem" tabindex="-1" ${attrs} ${off}>${words}</button>`;
 
-/** The ways to keep the results, in one menu: the .md report, the PDF, the setup file. A way
- *  that writes the results waits until they are final. */
-function exportMenu(): string {
+/** The ways to keep the answer, in one menu: the .md report, the PDF, the setup file. A way
+ *  that writes the answer waits until it is final. `compare`: Compare as the menu's own group,
+ *  so the foot is one row at every width (back, this menu, the primary; D409). */
+function exportMenu(compare = false): string {
   // With no answer from the engine the figures on screen are from before: a report would set
   // them beside the inputs as they now stand, so none is written, and the notice says why.
   const off = res.fault ? 'disabled aria-describedby="fault"' : focused()?.result && !pending() ? "" : "disabled";
@@ -50,16 +63,26 @@ function exportMenu(): string {
     ),
     exportItem('data-report title="Opens the print dialog: choose Save as PDF"', `${icon("printer")}PDF`, off),
     exportItem("data-save-setup", `${icon("device-floppy")}Setup file`, ""),
+    compare
+      ? `<hr />` +
+        exportItem(
+          'data-pin-a title="Keep these figures as A; every key figure then shows its change from A"',
+          `${icon("pin")}Compare`,
+          "",
+        )
+      : "",
   ].join("");
+  // On a phone the press is the menu's dots alone, named More.
   return (
     `<button type="button" class="ghost" id="export-button" popovertarget="export-menu" aria-haspopup="menu" ` +
-    `aria-expanded="false">${icon("download")}Export${icon("chevron-down")}</button>` +
+    `aria-expanded="false"><span class="on-desk">${icon("download")}Export${icon("chevron-down")}</span>` +
+    `<span class="on-phone">${icon("dots")}<span class="sr-only">More</span></span></button>` +
     `<div id="export-menu" class="menu" popover="auto" role="menu" aria-labelledby="export-button">${items}</div>`
   );
 }
 
-/** The foot of the results: the way back as a link, Export, and the next action: pinning the
- *  result as A to change one input against it, the one orange press, until a result is pinned. */
+/** The foot of the answer, one row: Back at its left as on every step, then Export (which holds
+ *  Compare) and the one orange press, the control lab, until a result is pinned. */
 function resultsActions(): string {
   const { state } = app;
   const c = focused();
@@ -67,19 +90,30 @@ function resultsActions(): string {
     const choose = `<button type="button" class="primary" data-step="${DEVICE}">${icon("cpu")}Choose a device</button>`;
     return `<div class="actions results-actions"><span></span>${choose}</div>`;
   }
-  const back = `<button type="button" class="link" data-step="${LOAD}">${icon("arrow-left")}Back to the load</button>`;
+  const back = `<button type="button" class="ghost" data-step="${DESIGN}">${icon("arrow-left")}Back</button>`;
   // On a refusal the way to the step at fault is the primary action, in the tab above.
-  const final = !!c?.result && !pending() && !res.blocked && !res.fault && verdictOf(c).motion !== "pending";
-  const pinNext =
-    final && !pin.a
-      ? `<button type="button" class="primary" data-pin-a title="Keep these figures as A; every key figure ` +
-        `then shows its change from A">${icon("pin")}Compare with a change</button>`
-      : "";
+  const final = verdictFinal(c);
+  // Until the verdict is final the press keeps its place, unseen and not to be pressed: the
+  // foot does not lay itself out again when the answer comes.
+  const held = final ? "" : ' disabled aria-hidden="true" tabindex="-1"';
+  // A design refused, failed or waiting for a figure has no verdict on its way: no place is kept.
+  const coming = !!c?.result && !res.blocked && !res.fault && !res.waiting && !pathRefusal(c);
+  // The next meaningful step is the control lab: the primary, held until the verdict is final. Keeping
+  // these figures as A is in Export's menu; once A is pinned nothing at the foot is orange.
+  const lab = labPress(final, coming, held);
   const saved = ui.savedMd ? `<p class="quiet saved">${icon("circle-check")}Saved ${escape(ui.savedMd)}</p>` : "";
   return (
-    `<div class="actions results-actions">${back}<span class="save-as">${exportMenu()}${pinNext}</span></div>` + saved
+    `<div class="actions results-actions">${back}` +
+    `<span class="save-as">${exportMenu(!pin.a && final)}${lab}</span></div>${saved}`
   );
 }
+
+/** The control lab's press at the foot of the answer: unseen and held until the verdict is final. */
+const labPress = (final: boolean, coming: boolean, held: string): string =>
+  pin.a || !(final || coming)
+    ? ""
+    : `<button type="button" class="primary${final ? "" : " awaited"}" data-control-rail data-go${held}>` +
+      `Open the control lab${icon("arrow-right")}</button>`;
 
 const tryAgain = `${icon("rotate-clockwise")}Try again`;
 
@@ -94,7 +128,7 @@ function resultsPanel(): string {
       "check the connection, then try again.</p>";
     const again = `<button type="button" class="ghost" data-retry-results>${tryAgain}</button>`;
     const note = `<div class="fault" role="alert">${icon("info-circle")}<div>${said}<p>${again}</p></div></div>`;
-    return `<h2 tabindex="-1">Results</h2>${note}`;
+    return `<h2 tabindex="-1">The answer</h2>${note}`;
   }
   if (!results) {
     const redraw = () => {
@@ -108,7 +142,7 @@ function resultsPanel(): string {
       ui.resultsFailed = true;
       redraw();
     });
-    return `<h2 tabindex="-1">Results</h2>${waiting("Opening the results.")}`;
+    return `<h2 tabindex="-1">The answer</h2>${waiting("Opening the answer.")}`;
   }
   // An answer for inputs that have since moved is not shown under them, on any tab.
   // With no answer from the engine, no verdict stands: the figures from before stay beside
@@ -123,12 +157,33 @@ function resultsPanel(): string {
   const tab = ([t, name]: (typeof TABS)[number]) =>
     `<button type="button" role="tab" id="tab-${t}" aria-selected="${state.tab === t}" aria-controls="tab-body" ` +
     `tabindex="${state.tab === t ? 0 : -1}" data-tab="${t}">${name}</button>`;
-  const tabs = `<div class="tabs" role="tablist" aria-label="Results">${TABS.map(tab).join("")}</div>`;
+  const tabs = `<div class="tabs" role="tablist" aria-label="The answer"${shownAt(2)}>${TABS.map(tab).join("")}</div>`;
   const fault = ui.reportFault ? `<p class="help said-wrong" role="alert">${escape(ui.reportFault)}</p>` : "";
-  // The verdict first, then the tabs that say why, then what is set beside the design.
-  return `<h2 tabindex="-1">Results</h2>${verdictHead()}${tabs}
-<div id="tab-body" role="tabpanel" aria-labelledby="tab-${state.tab}" tabindex="0">${body}</div>
-${results.compareArea()}${controlEntry()}${resultsActions()}${fault}`;
+  // The verdict and its one figure first; its reason and what changes it a press under it; the
+  // tabs a press further. Then the journey's end: the bench and the Design Pack.
+  // The tab's body holds its place while the answer is worked out again (held.ts): what is
+  // set beside the design, under it, does not move up and back.
+  const busy = pending() ? ' aria-busy="true"' : "";
+  const c = focused();
+  const final = verdictFinal(c);
+  const head = verdictHead(final && !pending() ? results.heroFigure(c) : "");
+  // What the verdict is on, while part of it is assumed, is said with its reason, not on every tab.
+  const assumed = state.tab === "proposal" ? assumedRow() : "";
+  const depth =
+    `<div id="answer-depth" class="answer-depth" data-level-body="1"${shownAt(1)}>${assumed}${tabs}` +
+    `<div id="tab-body" role="tabpanel" aria-labelledby="tab-${state.tab}" tabindex="0" data-holds${busy}>` +
+    `${body}</div>` +
+    `${levelPress(2, "answer-depth")}</div>`;
+  const has = state.devices.length > 0;
+  // The answer leads on to three places, in the order they are used: the control lab, the twin
+  // (the bench day) and the Design Pack.
+  const pack = has ? results.packPlace(final) : "";
+  const bench = has ? results.benchPlace() : "";
+  // The verdict's box apart from what follows it: on a phone the drawing comes between the two.
+  // Under the verdict and its depth, the three places in order; the comparison comes after them.
+  const places = has ? `<div class="answer-places">${controlEntry()}${bench}${pack}</div>` : "";
+  return `<div class="answer-top"><h2 tabindex="-1">The answer</h2>${head}</div><div class="answer-rest">${depth}
+${places}${results.compareArea()}${resultsActions()}${fault}</div>`;
 }
 
 /** A step whose starting figures come from the part, while the engine that works them out is
@@ -145,10 +200,38 @@ function startingPanel(k: number): string {
   );
 }
 
-/** Step 1 asks the first visit's one question until a part is brought. */
-const firstStep = (): string => (firstRunShown() ? firstRunPanel() : devicesPanel());
+/** The parts step: on the first visit's own way in, the ways to bring your part; else the parts. */
+/** On a stage other than the drive's inverter (its chip, or a block of the line, pressed), that
+ *  stage's parts; the inverter's step is as it was, under the chips. */
+const partsStep = (): string =>
+  yourPartShown() ? yourPartPanel() : chipNow().id === DRIVE_INVERTER ? stageChips() + devicesPanel() : stagePanel();
 
-const PANELS = [firstStep, motorPanel, supplyPanel, loadPanel, resultsPanel];
+/** What it must do: its few figures, and the one press that keeps them and builds the design. */
+const requirementsStep = (): string => requirementsPanel();
+
+const PANELS = [
+  applicationPanel,
+  requirementsStep,
+  designPanel,
+  partsStep,
+  motorPanel,
+  supplyPanel,
+  loadPanel,
+  resultsPanel,
+];
+
+/** The same steps with a power unit as the application: what it must do, its design (its blocks,
+ *  no motor), its parts, its duty's three sections under the one switch, and its answer. */
+const UNIT_PANELS = [
+  applicationPanel,
+  requirementsStep,
+  designPanel,
+  unitPartsPanel,
+  unitDutyPanel,
+  unitDutyPanel,
+  unitDutyPanel,
+  unitResultsPanel,
+];
 
 /** The refusal is said above the form of any step that could hold the input at fault. */
 const refusedHere = (): boolean =>
@@ -216,6 +299,8 @@ function otherTabBanner(): string {
 
 function banner(): string {
   if (ui.otherTab) return otherTabBanner();
+  // The unit has no drive worked out: only what the browser kept and a setup opened are said.
+  if (unitOn()) return keptBanner() + setupBanner();
   if (res.fault) return faultBanner();
   const refused = refusedHere() ? refusal(res.blocked!) : "";
   // What the browser keeps is said beside the rest, never in its place: a refusal, a note on
@@ -273,21 +358,35 @@ export function renderPanel(keepFocus = false): void {
   // Opened afresh, the results' code is fetched again where it did not come before.
   if (!keepFocus && state.step === RESULTS) ui.resultsFailed = false;
   const waitingForEngine = !!ui.starting && state.step >= MOTOR && state.step <= LOAD;
-  const body = waitingForEngine ? startingPanel(state.step) : PANELS[state.step]();
-  put(panel, `<div id="banner">${banner()}</div>${body}`, view);
+  const body = unitOn()
+    ? UNIT_PANELS[state.step]()
+    : waitingForEngine
+      ? startingPanel(state.step)
+      : PANELS[state.step]();
+  // A way taken from a chart: what it moved stays where it was read when the answer redraws;
+  // on the unit, the chart it was taken from with it.
+  // The keyboard with it: on the heading of a step opened afresh, and never left on the page.
+  const back = keepPlace(panel, ".stage-chart.has-moved, .path-moved", keepFocus);
+  put(panel, `${dutySwitch()}<div id="banner">${banner()}</div>${body}${modifyTail()}`, view);
+  hold(panel, view);
+  back();
   refitPick();
   document.body.dataset.at = String(state.step);
-  // On a phone the first visit's question comes before the drawing, as the verdict does.
+  named(STEPS[state.step].name);
+  // On a phone the first visit's question comes before the drawing, as the verdict does; asked
+  // before an application, the drawing (nothing of it yet) waits.
   document.body.toggleAttribute("data-first", firstRunShown());
+  document.body.toggleAttribute("data-asking", askingShown());
   const tab = panel.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
   if (!keepFocus) tab?.scrollIntoView({ block: "nearest", inline: "nearest" });
   renderPreview();
   renderDialogs();
-  if (!keepFocus) panel.querySelector<HTMLElement>("h2")?.focus({ preventScroll: true });
   markStale();
   speak();
   showFollowed();
   landOnColumn();
+  landOnUndo();
+  if (state.step === RESULTS) resultsNow()?.watchBench();
 }
 
 /** The note that figures moved, with Keep and Put back, is brought into sight when it appears:
@@ -302,6 +401,11 @@ function showFollowed(): void {
 /** What a screen reader is told: the verdict on the device on the drawing once it is that
  *  of the inputs as they stand, or that figures followed the device. Each is said once. */
 function speak(): void {
+  if (unitOn()) {
+    const said = app.state.step === RESULTS ? unitSpoken() : "";
+    if (said) announce(`Battery power unit: ${said}.`);
+    return;
+  }
   const f = ui.followed;
   if (f) {
     const n = f.changes.length;
@@ -316,9 +420,7 @@ function speak(): void {
   }
   const c = focused();
   const settled = app.state.step === RESULTS && c && !res.stale && !res.blocked && !res.fault && !res.waiting;
-  if (!settled) return;
-  const v = verdictOf(c);
-  if (v.motion === "pending") return;
+  if (!settled || !verdictFinal(c)) return;
   announce(`${c.name}: ${saidOf(c)}.`);
   verdictSaid = true;
 }
@@ -342,7 +444,7 @@ export function markStale(): void {
   document.body.toggleAttribute("data-pending", now);
   // What the Limits tab asks for is worked out ahead while another tab is open: that is not
   // the open tab waiting, and dims nothing.
-  const ahead = app.state.tab === "limits" ? [] : ["recommend", "capability", "labplan"];
+  const ahead = app.state.tab === "limits" ? [] : ["recommend", "capability", "labplan", "benchplan"];
   const stale = res.stale || [...res.loading].some((key) => !ahead.includes(key));
   // Said on the page itself too, for whatever watches it from outside to know it has settled.
   document.body.toggleAttribute("data-stale", stale);
@@ -432,7 +534,7 @@ export function topBar(): string {
     `<p class="dialog-actions"><button type="button" class="ghost" data-reset-keep>Keep</button>` +
     `<button type="button" class="danger" data-reset-sure>Clear everything</button></p></div>`;
   return (
-    `<header class="top"><h1 class="brand">MotionSim</h1>` +
+    `<header class="top"><h1 class="brand">MotionSim<span class="sr" data-step-name></span></h1>` +
     `<span class="top-note">Datasheets as models for motor drives</span>` +
     `<p id="engine-status" class="engine-status" role="status" aria-live="polite" hidden></p>${CHAT_BUTTON}${files}` +
     `<button type="button" class="top-button more-button" popovertarget="top-more" ` +
@@ -450,10 +552,11 @@ export function topBar(): string {
 export function frame(): string {
   const stage =
     `<main id="stage"><p id="verdict-strip" class="verdict-strip" aria-hidden="true"></p>` +
-    `<div id="plate" class="plate" tabindex="0" role="group" aria-label="Power stage drawing"></div>` +
-    `<p class="swipe-hint">${icon("arrow-right")}Slide the drawing sideways to see the motor.</p>` +
+    `<div class="plate-box"><div id="plate" class="plate" tabindex="0" role="group" aria-label="Power stage drawing">` +
+    `</div><div id="model" class="model" hidden></div></div>` +
+    `<p class="swipe-hint">${icon("arrow-right")}Slide the drawing sideways to see all of it.</p>` +
     `<div id="switcher" class="switcher"></div><dl id="readouts" class="readouts"></dl>` +
-    `<section id="pwm" class="pwm-view" aria-label="Switching periods"></section></main>`;
+    `<section id="pwm" class="pwm-view" aria-label="Switching periods" data-holds></section></main>`;
   // One place speaks to a screen reader, and only when what it says changes: regions that
   // are redrawn as the user types would be read out again at every key.
   const spoken = `<p id="announce" class="sr-only" role="status" aria-live="polite"></p>`;

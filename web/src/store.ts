@@ -5,11 +5,12 @@
 import { NotWorkedOut, Refused } from "./api";
 import type { Advice, Candidate, Capability, Cycle, DeviceSummary, KeptPart, Largest, Level, LoadPreset } from "./api";
 import type { MapGrid, Probe, Proposal, Reading, ReadOutcome, Recommendation, Setup, Stage, Suggest } from "./api";
-import type { CoolingOffer, FrontEndAnswer, LabPlan } from "./api";
+import type { BenchPlan, CoolingOffer, FrontEndAnswer, LabPlan, PathAnswer } from "./api";
 import type { Change, LoadBefore } from "./follow";
 import { fieldsOf } from "./motorentry";
 import type { State } from "./state";
-import { LOAD, MOTOR, SUPPLY } from "./steps";
+import { Line } from "./requests";
+import { DESIGN, LOAD, MOTOR, SUPPLY } from "./steps";
 
 /** The engine's first answer and what the user has entered. Set once the page starts. */
 export const app = { setup: null as unknown as Setup, state: null as unknown as State };
@@ -57,17 +58,31 @@ export const res = {
   advised: null as Recommendation[] | Refused | null,
   /** The bench tests the verdict on the part on the drawing asks for, in order. */
   lab: null as LabPlan | Refused | null,
+  /** The bench day twinned on the bench as set (benchSet), asked once the Limits tab is open. */
+  bench: null as BenchPlan | Refused | null,
+  /** The bench day as it was before a figure of the bench was set: kept on screen, marked stale,
+   *  while it runs again, so that nothing under it moves and the box in hand stays. */
+  benchWas: null as BenchPlan | null,
   /** What the device under test can drive. */
   capable: null as Capability | Refused | null,
   /** How far the load could be scaled up. */
   biggest: null as Largest | Refused | "working" | null,
   /** When the largest load was asked for, how to stop it, and its probes so far. */
-  biggestAsked: null as { at: number; stop: AbortController; probes: Probe[] } | null,
+  biggestAsked: null as { at: number; probes: Probe[] } | null,
   /** The cooling figure the tool offers where the chosen cooling's own is left empty, for
    *  the inputs it was worked out for. */
   offer: null as { key: string; answer: CoolingOffer | Refused | "asking" } | null,
   /** The front end of a drive fed from the mains, for the inputs it was worked out for. */
-  frontEnd: null as { key: string; answer: FrontEndAnswer | Refused | "asking" } | null,
+  /** `asking`: the question for the inputs as they stand is out. Its answer may move the
+   *  link's voltage, so nothing that rests on the design is asked until it is in. */
+  frontEnd: null as { key: string; answer: FrontEndAnswer | Refused | "asking"; asking?: boolean } | null,
+  /** The power path, for the inputs it was worked out for. */
+  path: null as {
+    key: string;
+    answer: PathAnswer | Refused | null;
+    asking: boolean;
+    fault: { at: number; said: string } | null;
+  } | null,
   /** Whether the motor as described fits the part: asked of the engine at the motor step. */
   fit: null as FitNote | Refused | null,
   /** What suits the device under test: the supply, and how each kind of motor fits it. */
@@ -103,6 +118,30 @@ export interface PartRead {
 }
 
 /** What the screen remembers that is neither an input nor an answer. */
+/** A choice made on the power path, kept until the next: see `ui.moved`. */
+export interface Moved {
+  what: string;
+  /** The choices as they stand after it: the line is shown only while they still do. */
+  now: string;
+  before: PathAnswer | null;
+  back: {
+    railWays: Record<string, string>;
+    kind: string;
+    front: string;
+    khz: string;
+    fKhz: number;
+    /** A figure entered at a part's set-up on the line: the design's inputs as they stood. */
+    entry?: Entered;
+  };
+}
+
+/** The inputs a part's set-up on the power path changes, as they stood before an entry. */
+export type Entered = Pick<
+  State,
+  "conditions" | "motors" | "supply" | "supplyOwn" | "pointOf" | "motorOwn" | "kindPicked"
+> &
+  Partial<Pick<State, "railWays" | "rails" | "railOwn">>;
+
 export const ui = {
   /** Another tab saved a newer setup: this tab has stopped saving until the user chooses. */
   otherTab: false,
@@ -156,6 +195,11 @@ export const ui = {
   resultsFailed: false,
   /** The equations' or the printed report's code did not come: said above the step, with Try again. */
   fetchFault: null as null | { what: "equations" | "report"; text: string },
+  /** How deep the answer is opened: 0 the verdict and one figure, 1 its reason and what changes
+   *  it, 2 every tab. A tab other than the verdict's is always read at 2. */
+  answerLevel: 0 as 0 | 1 | 2,
+  /** The bench place came into view: the bench day is worked out for it, off the first paint. */
+  benchWanted: false,
   /** The folds the user has opened or closed, kept through redraws: true is open. */
   folds: new Map<string, boolean>(),
   /** Boxes whose text is not what the state holds: what was typed, and what the box says of it.
@@ -181,6 +225,45 @@ export const ui = {
   firstApp: "",
   /** The application picked on the first screen, whose practice is shown before a part is chosen. */
   firstPick: "",
+  /** The application step shows the tiles, though a part is on the page: Applications was pressed. */
+  tiles: false,
+  /** The first screen's way in: an application, a part of one's own, or a few sentences. */
+  way: "app" as "app" | "part" | "describe" | "board",
+  /** The product the first screen's drawing shows: the tile under the pointer or the keyboard, the
+   *  product a part or a draft points to; "" for the default (the last one used, else the first). */
+  preview: "",
+  /** Start from a part was pressed: the parts on the page then, so the one brought after it is
+   *  told apart (its applications ranked for it); null when the part did not come first. */
+  partFirst: null as string[] | null,
+  /** The part Start from a part locked in as the design's switch: the user's, even where it is one
+   *  of ours that an application is built on. "" once another application or part is chosen. */
+  partLocked: "",
+  /** Describe it: the words sent, the draft that came back (or why none did), and while it is asked. */
+  draft: null as DescribeDraft | null,
+  drafting: false,
+  draftSaid: "",
+  draftWords: "",
+  /** The requirements the draft gave ("<application>.<id>"), tagged on "What it must do". */
+  drafted: [] as string[],
+  /** The DC link's block is open on the power path: its parts are shown. */
+  linkOpen: false,
+  /** The part of the power path whose set-up is open under its block (the link's is
+   *  `linkOpen`); null until one is pressed: on the mains the front end's is open. */
+  door: null as string | null,
+  /** The last choice made on the power path: what it was, the answer before it and the choices
+   *  to go back to, for the line that says what moved and its undo. */
+  moved: null as Moved | null,
+  /** The unit's last choice from a stage's chart: what it was, the unit it holds for, the
+   *  efficiency before it and the sections it changed, as they were, to go back to. */
+  unitMoved: null as {
+    what: string;
+    now: string;
+    before: number | null;
+    sections: Record<string, unknown>;
+    stage: "boost" | "inverter" | "charger" | "bus";
+    /** Taken by the keyboard: Undo takes the focus once it is drawn. */
+    focus?: boolean;
+  } | null,
   /** On the first visit the user chose their own part: the ways to bring it, and the compact table. */
   yourPart: false,
   /** The part came by the first visit's fast path: the verdict is the next press, the motor,
@@ -189,13 +272,20 @@ export const ui = {
   pasted: "",
   /** The recommendation among the parts on the page is open on the verdict. */
   recommend: false,
+  /** The stage the Parts step shows (its chip pressed, or a block of the line); "" for the first. */
+  partsStage: "",
+  /** The stage (or side of one) whose "Try your own part" is open: a part brought joins its ranking. */
+  stageOwnFor: "",
 };
 
 export type Scope = "all" | "deep" | "compared" | "motion";
 
+/** The search for the largest load: the one asked last is the one wanted. */
+export const largestAsked = new Line();
+
 /** No largest load is asked for any more, and none is shown: a request on its way is stopped. */
 export function stopLargest(): void {
-  res.biggestAsked?.stop.abort();
+  largestAsked.letGo();
   res.biggestAsked = null;
   res.biggest = null;
 }
@@ -207,7 +297,7 @@ export function invalidate(scope: Scope): void {
   if (scope === "all" || scope === "deep") {
     ui.savedMd = ""; // saved for the inputs as they stood: not said of new ones
     res.cycle = res.grid = res.advised = null;
-    res.capable = res.lab = null;
+    res.capable = res.lab = res.bench = res.benchWas = null;
     stopLargest();
     res.cycles.clear();
     res.grids.clear();
@@ -218,7 +308,7 @@ export function invalidate(scope: Scope): void {
     res.variants.clear();
   }
   if (scope === "motion") {
-    res.cycle = res.lab = null;
+    res.cycle = res.lab = res.bench = res.benchWas = null;
     res.cycles.clear();
   }
 }
@@ -245,6 +335,11 @@ export const inputsNow = (): string =>
     motorOwn: null,
     pointOf: null,
     loadPicked: "",
+    // The parts brought for a stage are offered there; what is in use is in the figures above.
+    stageOwn: null,
+    // The lead as the design reads it: one not yet settled is the one underTest() settles on, so
+    // settling it (a view asking for the device under test) is not a change of input.
+    lead: leadOf(),
   });
 
 /** The inputs of the design itself: what is set beside it to compare is left out, so that
@@ -258,11 +353,17 @@ export const designNow = (): string =>
  *  unticked or taken away does the design follow another, the first ticked as the list
  *  shows them; or when the user asks to start the design from another part. */
 export function underTest(): string | undefined {
+  const next = leadOf();
+  app.state.lead = next;
+  return next || undefined;
+}
+
+/** The device the design starts from, read without settling it: the lead while it is ticked, else
+ *  the first ticked as the list shows them. */
+function leadOf(): string {
   const { state } = app;
   if (state.lead && state.devices.includes(state.lead)) return state.lead;
-  const next = app.setup.devices.find((d) => state.devices.includes(d.id))?.id ?? state.devices[0];
-  state.lead = next ?? "";
-  return next;
+  return app.setup.devices.find((d) => state.devices.includes(d.id))?.id ?? state.devices[0] ?? "";
 }
 
 /** The devices ticked, in the order the list shows them. */
@@ -276,6 +377,10 @@ export function focused(): Candidate | null {
 
 /** Results are shown once the device, the motor and the conditions have all been given. */
 export const conditionsGiven = (): boolean => app.state.reached >= LOAD && app.state.devices.length > 0;
+
+/** The part is judged at the design point from the design on: every block is proposed there, so
+ *  its switch and its motor are judged on their own checks before the answer is asked (D401). */
+export const pointJudged = (): boolean => app.state.reached >= DESIGN && app.state.devices.length > 0;
 
 /** The inputs have moved and their answer has not come: nothing worked out for the inputs as
  *  they were (a verdict, a figure, a word to a screen reader) may stand on the page, since it
@@ -350,6 +455,26 @@ export function redrawAll(): void {
 
 /** What the page asks to have redrawn. Set by the views; the engine side calls them without
  *  knowing what a redraw is, and so can be run and tested with no page at all. */
+/** Work the answer out again for a design that changed without a box being typed in (an
+ *  application's load put in place): set by the engine, which the store cannot import. */
+export const rework = { now: (): void => undefined };
+
+/** A draft of what the product must do, from Describe it (app/chat.py `draft_of`). */
+export interface DescribeDraft {
+  product: string | null;
+  label: string | null;
+  why: string;
+  requirements: {
+    key: string;
+    label: string;
+    unit: string;
+    value: number | null;
+    prov: "said" | "proposed";
+    words: string;
+    outside: boolean;
+  }[];
+}
+
 export const draw = {
   panel: (keepFocus = false): void => void keepFocus,
   stage: (): void => undefined,

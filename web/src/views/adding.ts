@@ -106,8 +106,8 @@ function motorBody(id: string | null): string {
   ];
   const title = id ? "Edit this motor" : "This motor, with a change";
   const lead =
-    `<p class="quiet">A copy of the ${escape(kind.label.toLowerCase())} of step 2, set beside it as a column. ` +
-    "Change what you want to compare: the motor of step 2 stays as it is.</p>";
+    `<p class="quiet">A copy of the ${escape(kind.label.toLowerCase())} of the duty, set beside it as a column. ` +
+    "Change what you want to compare: your motor stays as it is.</p>";
   return (
     `${head("variant-dialog-title", title)}${lead}<div class="fields">${fields.join("")}</div>` +
     `<h3>At the design point</h3><div class="fields">${at.join("")}</div>${saveBar(id ? "Save" : "Add this motor")}`

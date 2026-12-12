@@ -251,9 +251,9 @@ def _family_curve(
     anchor: list[Observation],
     members: list[_Trace],
     by_colour: bool,
-    energy: bool,
 ) -> CurveObservation:
     """One series of a family as a curve, with what the tables say of it."""
+    energy = figure.kind is FigureKind.switching_energy_vs_current
     notes = []
     if len(members) == 1:
         trace = members[0]
@@ -338,7 +338,6 @@ def digitise_family(
             anchors[members[0]],
             [traces[order[k]] for k in members],
             coloured is not None,
-            energy,
         )
         for members in groups.values()
     ]
@@ -483,16 +482,23 @@ def digitise_gate_resistance(
         )
     place = "V" if by_voltage else "ohm"
     return [
-        _anchored(figure, axes, names[s.name][0], s.tj_c, curves[k], error, f"{rg:g} {place}")
+        _anchored(figure, axes, names[s.name][0], s.tj_c, curves[k], _Tie(f"{rg:g} {place}", error))
         for k, s, error, (rg, _) in zip(order, series, errors, anchors, strict=True)
     ]
 
 
+@dataclass(frozen=True)
+class _Tie:
+    """Where a curve passes through the tabulated energy, and how nearly."""
+
+    at: str  # the table's gate resistance or test voltage, with its unit
+    error: float  # how far the curve misses the tabulated energy there, as a share of it
+
+
 def _anchored(
-    figure: ReadFigure, axes: ReadAxes, quantity: Quantity, tj_c: float | None, curve: _Curve, error: float, anchor: str
+    figure: ReadFigure, axes: ReadAxes, quantity: Quantity, tj_c: float | None, curve: _Curve, tie: _Tie
 ) -> CurveObservation:
-    """One curve of a figure against gate resistance or voltage, tied to the table: it passes
-    through the tabulated energy at the anchor, off by error."""
+    """One curve of a figure against gate resistance or voltage, tied to the table."""
     return CurveObservation(
         quantity=quantity,
         page=figure.page,
@@ -503,11 +509,11 @@ def _anchored(
         x_axis=axes.x,
         y_axis=axes.y,
         test_voltage_v=axes.test_voltage_v,
-        anchor_error=rounded(error, 3),
+        anchor_error=rounded(tie.error, 3),
         method="vector",
         status=ReviewStatus.unverified,
         flags=[],
-        notes=[f"at {axes.test_current_a:g} A; passes through the tabulated energy at {anchor}"],
+        notes=[f"at {axes.test_current_a:g} A; passes through the tabulated energy at {tie.at}"],
     )
 
 

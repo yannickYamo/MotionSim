@@ -1,0 +1,765 @@
+{
+  "example": {
+    "input": {
+      "product": "wash-machine",
+      "motor": { "kind": "pmsm", "magnets": "surface", "poles": 48, "outrunner": false },
+      "board": {
+        "stages": [
+          { "id": "source" },
+          { "id": "front_end", "switches": 1, "magnet": "choke" },
+          { "id": "link" },
+          { "id": "inverter", "switches": 6 }
+        ],
+        "caps": 2,
+        "pkg": "module",
+        "positions": 6,
+        "sink": true,
+        "aux": true,
+        "out": { "ways": 3, "words": "U V W" },
+        "inputGroup": "source_in"
+      },
+      "doors": ["source", "front_end", "link", "inverter", "aux", "control", "motor"]
+    },
+    "chips": [
+      { "block": "budget", "other": "front_end", "way": "out", "said": "230 V one phase mains" },
+      { "block": "budget", "other": "motor", "way": "out", "said": "2.76 N·m at 1400 rpm" },
+      { "block": "budget", "other": "supply", "way": "out", "said": "390 V" },
+      { "block": "front_end", "other": "budget", "way": "in", "said": "230 V mains, 1.88 A" },
+      { "block": "front_end", "other": "switch", "way": "out", "said": "390 V link" },
+      { "block": "switch", "other": "front_end", "way": "in", "said": "390 V, 1.08 A" },
+      { "block": "switch", "other": "motor", "way": "out", "said": "16 kHz" },
+      { "block": "switch", "other": "supply", "way": "out", "said": "6 gates to drive" },
+      { "block": "switch", "other": "control", "way": "out", "said": "16 kHz" },
+      { "block": "motor", "other": "budget", "way": "in", "said": "405 W" },
+      { "block": "motor", "other": "switch", "way": "in", "said": "16 kHz" },
+      { "block": "motor", "other": "control", "way": "out", "said": "24 pole pairs" },
+      { "block": "supply", "other": "budget", "way": "in", "said": "2.8 W from the bus" },
+      { "block": "supply", "other": "switch", "way": "in", "said": "its gates at 15 V" },
+      { "block": "supply", "other": "controller", "way": "in", "said": "150 mA at 3.3 V" },
+      { "block": "supply", "other": "controller", "way": "out", "said": "3.3 V" },
+      { "block": "supply", "other": "switch", "way": "out", "said": "15 V gate drive" },
+      { "block": "controller", "other": "switch", "way": "in", "said": "16 kHz" },
+      { "block": "controller", "other": "supply", "way": "in", "said": "3.3 V" },
+      { "block": "controller", "other": "control", "way": "out", "said": "32 kHz control rate" },
+      { "block": "control", "other": "controller", "way": "in", "said": "its timers and ADC" },
+      { "block": "control", "other": "switch", "way": "in", "said": "16 kHz" }
+    ]
+  },
+  "example-mosfet": {
+    "input": {
+      "product": "robot",
+      "motor": { "kind": "pmsm", "magnets": "surface", "poles": 14, "outrunner": false },
+      "board": {
+        "stages": [{ "id": "source" }, { "id": "link" }, { "id": "inverter", "switches": 6 }],
+        "caps": 3,
+        "pkg": "smd",
+        "positions": 1,
+        "sink": true,
+        "aux": true,
+        "out": { "ways": 3, "words": "U V W" },
+        "inputGroup": "source_in"
+      },
+      "doors": ["source", "link", "inverter", "aux", "control", "motor"]
+    },
+    "chips": [
+      { "block": "budget", "other": "switch", "way": "out", "said": "48 V, 33.1 A, 33.1 A peak" },
+      { "block": "budget", "other": "motor", "way": "out", "said": "4.74 N·m at 3000 rpm" },
+      { "block": "budget", "other": "supply", "way": "out", "said": "48 V" },
+      { "block": "switch", "other": "budget", "way": "in", "said": "48 V, 33.1 A" },
+      { "block": "switch", "other": "motor", "way": "out", "said": "20 kHz" },
+      { "block": "switch", "other": "supply", "way": "out", "said": "6 gates to drive" },
+      { "block": "switch", "other": "control", "way": "out", "said": "20 kHz" },
+      { "block": "motor", "other": "budget", "way": "in", "said": "1.49 kW" },
+      { "block": "motor", "other": "switch", "way": "in", "said": "20 kHz" },
+      { "block": "motor", "other": "control", "way": "out", "said": "7 pole pairs" },
+      { "block": "supply", "other": "budget", "way": "in", "said": "2.2 W from the bus" },
+      { "block": "supply", "other": "switch", "way": "in", "said": "its gates at 10 V" },
+      { "block": "supply", "other": "controller", "way": "in", "said": "150 mA at 3.3 V" },
+      { "block": "supply", "other": "controller", "way": "out", "said": "3.3 V" },
+      { "block": "supply", "other": "switch", "way": "out", "said": "10 V gate drive" },
+      { "block": "controller", "other": "switch", "way": "in", "said": "20 kHz" },
+      { "block": "controller", "other": "supply", "way": "in", "said": "3.3 V" },
+      { "block": "controller", "other": "control", "way": "out", "said": "20 kHz control rate" },
+      { "block": "control", "other": "controller", "way": "in", "said": "its timers and ADC" },
+      { "block": "control", "other": "switch", "way": "in", "said": "20 kHz" }
+    ]
+  },
+  "example-mosfet-40v": {
+    "input": {
+      "product": "hammer",
+      "motor": { "kind": "pmsm", "magnets": "surface", "poles": 14, "outrunner": false },
+      "board": {
+        "stages": [{ "id": "source" }, { "id": "link" }, { "id": "inverter", "switches": 6 }],
+        "caps": 8,
+        "pkg": "smd",
+        "positions": 1,
+        "sink": true,
+        "aux": true,
+        "out": { "ways": 3, "words": "U V W" },
+        "inputGroup": "source_in"
+      },
+      "doors": ["source", "link", "inverter", "aux", "control", "motor"]
+    },
+    "chips": [
+      { "block": "budget", "other": "switch", "way": "out", "said": "18 V, 40.6 A, 40.6 A peak" },
+      { "block": "budget", "other": "motor", "way": "out", "said": "2.16 N·m at 3000 rpm" },
+      { "block": "budget", "other": "supply", "way": "out", "said": "18 V" },
+      { "block": "switch", "other": "budget", "way": "in", "said": "18 V, 40.6 A" },
+      { "block": "switch", "other": "motor", "way": "out", "said": "20 kHz" },
+      { "block": "switch", "other": "supply", "way": "out", "said": "6 gates to drive" },
+      { "block": "switch", "other": "control", "way": "out", "said": "20 kHz" },
+      { "block": "motor", "other": "budget", "way": "in", "said": "679 W" },
+      { "block": "motor", "other": "switch", "way": "in", "said": "20 kHz" },
+      { "block": "motor", "other": "control", "way": "out", "said": "7 pole pairs" },
+      { "block": "supply", "other": "budget", "way": "in", "said": "2.0 W from the bus" },
+      { "block": "supply", "other": "switch", "way": "in", "said": "its gates at 10 V" },
+      { "block": "supply", "other": "controller", "way": "in", "said": "150 mA at 3.3 V" },
+      { "block": "supply", "other": "controller", "way": "out", "said": "3.3 V" },
+      { "block": "supply", "other": "switch", "way": "out", "said": "10 V gate drive" },
+      { "block": "controller", "other": "switch", "way": "in", "said": "20 kHz" },
+      { "block": "controller", "other": "supply", "way": "in", "said": "3.3 V" },
+      { "block": "controller", "other": "control", "way": "out", "said": "20 kHz control rate" },
+      { "block": "control", "other": "controller", "way": "in", "said": "its timers and ADC" },
+      { "block": "control", "other": "switch", "way": "in", "said": "20 kHz" }
+    ]
+  },
+  "example-mosfet-80v": {
+    "input": {
+      "product": "drone",
+      "motor": { "kind": "pmsm", "magnets": "surface", "poles": 4, "outrunner": false },
+      "board": {
+        "stages": [{ "id": "source" }, { "id": "link" }, { "id": "inverter", "switches": 6 }],
+        "caps": 3,
+        "pkg": "smd",
+        "positions": 1,
+        "sink": true,
+        "aux": true,
+        "out": { "ways": 3, "words": "U V W" },
+        "inputGroup": "source_in"
+      },
+      "doors": ["source", "link", "inverter", "aux", "control", "motor"]
+    },
+    "chips": [
+      { "block": "budget", "other": "switch", "way": "out", "said": "44.4 V, 24.8 A, 24.8 A peak" },
+      { "block": "budget", "other": "motor", "way": "out", "said": "0.202 N·m at 50000 rpm" },
+      { "block": "budget", "other": "supply", "way": "out", "said": "44.4 V" },
+      { "block": "switch", "other": "budget", "way": "in", "said": "44.4 V, 24.8 A" },
+      { "block": "switch", "other": "motor", "way": "out", "said": "48 kHz" },
+      { "block": "switch", "other": "supply", "way": "out", "said": "6 gates to drive" },
+      { "block": "switch", "other": "control", "way": "out", "said": "48 kHz" },
+      { "block": "motor", "other": "budget", "way": "in", "said": "1.06 kW" },
+      { "block": "motor", "other": "switch", "way": "in", "said": "48 kHz" },
+      { "block": "motor", "other": "control", "way": "out", "said": "2 pole pairs" },
+      { "block": "supply", "other": "budget", "way": "in", "said": "2.2 W from the bus" },
+      { "block": "supply", "other": "switch", "way": "in", "said": "its gates at 10 V" },
+      { "block": "supply", "other": "controller", "way": "in", "said": "150 mA at 3.3 V" },
+      { "block": "supply", "other": "controller", "way": "out", "said": "3.3 V" },
+      { "block": "supply", "other": "switch", "way": "out", "said": "10 V gate drive" },
+      { "block": "controller", "other": "switch", "way": "in", "said": "48 kHz" },
+      { "block": "controller", "other": "supply", "way": "in", "said": "3.3 V" },
+      { "block": "controller", "other": "control", "way": "out", "said": "48 kHz control rate" },
+      { "block": "control", "other": "controller", "way": "in", "said": "its timers and ADC" },
+      { "block": "control", "other": "switch", "way": "in", "said": "48 kHz" }
+    ]
+  },
+  "example-gan": {
+    "input": {
+      "product": "vacuum-cleaner",
+      "motor": { "kind": "pmsm", "magnets": "surface", "poles": 2, "outrunner": false },
+      "board": {
+        "stages": [{ "id": "source" }, { "id": "link" }, { "id": "inverter", "switches": 6 }],
+        "caps": 5,
+        "pkg": "smd",
+        "positions": 1,
+        "sink": true,
+        "aux": true,
+        "out": { "ways": 3, "words": "U V W" },
+        "inputGroup": "source_in"
+      },
+      "doors": ["source", "link", "inverter", "aux", "control", "motor"]
+    },
+    "chips": [
+      { "block": "budget", "other": "switch", "way": "out", "said": "25.2 V, 17.5 A, 17.5 A peak" },
+      { "block": "budget", "other": "motor", "way": "out", "said": "0.0405 N·m at 100000 rpm" },
+      { "block": "budget", "other": "supply", "way": "out", "said": "25.2 V" },
+      { "block": "switch", "other": "budget", "way": "in", "said": "25.2 V, 17.5 A" },
+      { "block": "switch", "other": "motor", "way": "out", "said": "40 kHz" },
+      { "block": "switch", "other": "supply", "way": "out", "said": "6 gates to drive" },
+      { "block": "switch", "other": "control", "way": "out", "said": "40 kHz" },
+      { "block": "motor", "other": "budget", "way": "in", "said": "424 W" },
+      { "block": "motor", "other": "switch", "way": "in", "said": "40 kHz" },
+      { "block": "motor", "other": "control", "way": "out", "said": "1 pole pairs" },
+      { "block": "supply", "other": "budget", "way": "in", "said": "1.9 W from the bus" },
+      { "block": "supply", "other": "switch", "way": "in", "said": "its gates at 5 V" },
+      { "block": "supply", "other": "controller", "way": "in", "said": "150 mA at 3.3 V" },
+      { "block": "supply", "other": "controller", "way": "out", "said": "3.3 V" },
+      { "block": "supply", "other": "switch", "way": "out", "said": "5 V gate drive" },
+      { "block": "controller", "other": "switch", "way": "in", "said": "40 kHz" },
+      { "block": "controller", "other": "supply", "way": "in", "said": "3.3 V" },
+      { "block": "controller", "other": "control", "way": "out", "said": "40 kHz control rate" },
+      { "block": "control", "other": "controller", "way": "in", "said": "its timers and ADC" },
+      { "block": "control", "other": "switch", "way": "in", "said": "40 kHz" }
+    ]
+  },
+  "example-sic": {
+    "input": {
+      "product": "air-conditioning",
+      "motor": { "kind": "pmsm", "magnets": "interior", "poles": 6, "outrunner": false },
+      "board": {
+        "stages": [
+          { "id": "source" },
+          { "id": "front_end", "switches": 1, "magnet": "choke" },
+          { "id": "link" },
+          { "id": "inverter", "switches": 6 }
+        ],
+        "caps": 2,
+        "pkg": "to247",
+        "positions": 1,
+        "sink": true,
+        "aux": true,
+        "out": { "ways": 3, "words": "U V W" },
+        "inputGroup": "source_in"
+      },
+      "doors": ["source", "front_end", "link", "inverter", "aux", "control", "motor"]
+    },
+    "chips": [
+      { "block": "budget", "other": "front_end", "way": "out", "said": "230 V one phase mains" },
+      { "block": "budget", "other": "motor", "way": "out", "said": "2.05 N·m at 4200 rpm" },
+      { "block": "budget", "other": "supply", "way": "out", "said": "390 V" },
+      { "block": "front_end", "other": "budget", "way": "in", "said": "230 V mains, 4.18 A" },
+      { "block": "front_end", "other": "switch", "way": "out", "said": "390 V link" },
+      { "block": "switch", "other": "front_end", "way": "in", "said": "390 V, 2.41 A" },
+      { "block": "switch", "other": "motor", "way": "out", "said": "20 kHz" },
+      { "block": "switch", "other": "supply", "way": "out", "said": "6 gates to drive" },
+      { "block": "switch", "other": "control", "way": "out", "said": "20 kHz" },
+      { "block": "motor", "other": "budget", "way": "in", "said": "902 W" },
+      { "block": "motor", "other": "switch", "way": "in", "said": "20 kHz" },
+      { "block": "motor", "other": "control", "way": "out", "said": "3 pole pairs" },
+      { "block": "supply", "other": "budget", "way": "in", "said": "2.6 W from the bus" },
+      { "block": "supply", "other": "switch", "way": "in", "said": "its gates at 18 V" },
+      { "block": "supply", "other": "controller", "way": "in", "said": "150 mA at 3.3 V" },
+      { "block": "supply", "other": "controller", "way": "out", "said": "3.3 V" },
+      { "block": "supply", "other": "switch", "way": "out", "said": "18 V gate drive" },
+      { "block": "controller", "other": "switch", "way": "in", "said": "20 kHz" },
+      { "block": "controller", "other": "supply", "way": "in", "said": "3.3 V" },
+      { "block": "controller", "other": "control", "way": "out", "said": "20 kHz control rate" },
+      { "block": "control", "other": "controller", "way": "in", "said": "its timers and ADC" },
+      { "block": "control", "other": "switch", "way": "in", "said": "20 kHz" }
+    ]
+  },
+  "example-sic-module": {
+    "input": {
+      "product": "car",
+      "motor": { "kind": "pmsm", "magnets": "interior", "poles": 8, "outrunner": false },
+      "board": {
+        "stages": [{ "id": "source" }, { "id": "link" }, { "id": "inverter", "switches": 6 }],
+        "caps": 2,
+        "pkg": "module",
+        "positions": 2,
+        "sink": true,
+        "aux": true,
+        "out": { "ways": 3, "words": "U V W" },
+        "inputGroup": "source_in"
+      },
+      "doors": ["source", "link", "inverter", "aux", "control", "motor"]
+    },
+    "chips": [
+      { "block": "budget", "other": "switch", "way": "out", "said": "800 V, 93.2 A, 93.2 A peak" },
+      { "block": "budget", "other": "motor", "way": "out", "said": "156 N·m at 4500 rpm" },
+      { "block": "budget", "other": "supply", "way": "out", "said": "800 V" },
+      { "block": "switch", "other": "budget", "way": "in", "said": "800 V, 93.2 A" },
+      { "block": "switch", "other": "motor", "way": "out", "said": "20 kHz" },
+      { "block": "switch", "other": "supply", "way": "out", "said": "6 gates to drive" },
+      { "block": "switch", "other": "control", "way": "out", "said": "20 kHz" },
+      { "block": "motor", "other": "budget", "way": "in", "said": "73.5 kW" },
+      { "block": "motor", "other": "switch", "way": "in", "said": "20 kHz" },
+      { "block": "motor", "other": "control", "way": "out", "said": "4 pole pairs" },
+      { "block": "supply", "other": "budget", "way": "in", "said": "5.3 W from the bus" },
+      { "block": "supply", "other": "switch", "way": "in", "said": "its gates at 15 V" },
+      { "block": "supply", "other": "controller", "way": "in", "said": "150 mA at 3.3 V" },
+      { "block": "supply", "other": "controller", "way": "out", "said": "3.3 V" },
+      { "block": "supply", "other": "switch", "way": "out", "said": "15 V gate drive" },
+      { "block": "controller", "other": "switch", "way": "in", "said": "20 kHz" },
+      { "block": "controller", "other": "supply", "way": "in", "said": "3.3 V" },
+      { "block": "controller", "other": "control", "way": "out", "said": "20 kHz control rate" },
+      { "block": "control", "other": "controller", "way": "in", "said": "its timers and ADC" },
+      { "block": "control", "other": "switch", "way": "in", "said": "20 kHz" }
+    ]
+  },
+  "unit": {
+    "input": {
+      "product": "unit",
+      "motor": null,
+      "board": {
+        "stages": [
+          { "id": "input" },
+          { "id": "charger", "switches": 4, "magnet": "choke", "inlet": 3, "inletWords": "AC" },
+          { "id": "boost", "switches": 2, "magnet": "choke" },
+          { "id": "link" },
+          { "id": "inverter", "switches": 6, "magnet": "filter" }
+        ],
+        "caps": 8,
+        "pkg": "module",
+        "positions": 2,
+        "sink": true,
+        "aux": true,
+        "out": { "ways": 4, "words": "L1 L2 L3 N" },
+        "inputGroup": "pack_in"
+      },
+      "energy": { "modules": 0, "kwh": 409.6, "chargers": 2, "solar": false, "grid": false },
+      "doors": ["pack", "charger", "boost", "inverter", "aux", "control"]
+    },
+    "chips": [
+      { "block": "budget", "other": "switch", "way": "out", "said": "100 kVA" },
+      { "block": "budget", "other": "supply", "way": "out", "said": "800 V bus" },
+      { "block": "switch", "other": "budget", "way": "in", "said": "100 kVA" },
+      { "block": "switch", "other": "controller", "way": "out", "said": "5 stages to control" },
+      { "block": "supply", "other": "budget", "way": "in", "said": "800 V bus" },
+      { "block": "controller", "other": "switch", "way": "in", "said": "20 kHz" },
+      { "block": "controller", "other": "supply", "way": "in", "said": "3.3 V" },
+      { "block": "controller", "other": "control", "way": "out", "said": "20 kHz control rate" },
+      { "block": "control", "other": "controller", "way": "in", "said": "its timers and ADC" }
+    ]
+  },
+  "home_battery": {
+    "input": {
+      "product": "home_battery",
+      "motor": null,
+      "board": {
+        "stages": [
+          { "id": "input" },
+          { "id": "solar", "switches": 2, "magnet": "choke", "inlet": 2, "inletWords": "PV" },
+          { "id": "boost", "switches": 2, "magnet": "choke" },
+          { "id": "link" },
+          { "id": "inverter", "switches": 6, "magnet": "filter" }
+        ],
+        "caps": 2,
+        "pkg": "to247",
+        "positions": 1,
+        "sink": true,
+        "aux": false,
+        "out": { "ways": 4, "words": "L1 L2 L3 N" },
+        "inputGroup": "pack_in"
+      },
+      "energy": { "modules": 15, "kwh": 10.24, "chargers": 0, "solar": true, "grid": true },
+      "doors": ["solar", "pack", "boost", "inverter", "control"]
+    },
+    "chips": [
+      { "block": "budget", "other": "switch", "way": "out", "said": "5 kVA" },
+      { "block": "switch", "other": "budget", "way": "in", "said": "5 kVA" },
+      { "block": "switch", "other": "controller", "way": "out", "said": "4 stages to control" },
+      { "block": "controller", "other": "switch", "way": "in", "said": "20 kHz" },
+      { "block": "controller", "other": "supply", "way": "in", "said": "3.3 V" },
+      { "block": "controller", "other": "control", "way": "out", "said": "20 kHz control rate" },
+      { "block": "control", "other": "controller", "way": "in", "said": "its timers and ADC" }
+    ]
+  },
+  "string_inverter": {
+    "input": {
+      "product": "string_inverter",
+      "motor": null,
+      "board": {
+        "stages": [
+          { "id": "input" },
+          { "id": "solar", "switches": 2, "magnet": "choke", "inlet": 4, "inletWords": "PV" },
+          { "id": "boost", "switches": 2, "magnet": "choke" },
+          { "id": "link" },
+          { "id": "inverter", "switches": 6, "magnet": "filter" }
+        ],
+        "caps": 3,
+        "pkg": "to247",
+        "positions": 1,
+        "sink": true,
+        "aux": false,
+        "out": { "ways": 4, "words": "L1 L2 L3 N" },
+        "inputGroup": "pack_in"
+      },
+      "energy": { "modules": 24, "kwh": 15.360000000000001, "chargers": 0, "solar": true, "grid": true },
+      "doors": ["solar", "pack", "boost", "inverter", "control"]
+    },
+    "chips": [
+      { "block": "budget", "other": "switch", "way": "out", "said": "10 kVA" },
+      { "block": "switch", "other": "budget", "way": "in", "said": "10 kVA" },
+      { "block": "switch", "other": "controller", "way": "out", "said": "4 stages to control" },
+      { "block": "controller", "other": "switch", "way": "in", "said": "20 kHz" },
+      { "block": "controller", "other": "supply", "way": "in", "said": "3.3 V" },
+      { "block": "controller", "other": "control", "way": "out", "said": "20 kHz control rate" },
+      { "block": "control", "other": "controller", "way": "in", "said": "its timers and ADC" }
+    ]
+  },
+  "power_station": {
+    "input": {
+      "product": "power_station",
+      "motor": null,
+      "board": {
+        "stages": [
+          { "id": "input" },
+          { "id": "solar", "switches": 2, "magnet": "choke", "inlet": 2, "inletWords": "PV" },
+          { "id": "boost", "switches": 2, "magnet": "choke" },
+          { "id": "link" },
+          { "id": "inverter", "switches": 4, "magnet": "filter" }
+        ],
+        "caps": 2,
+        "pkg": "to247",
+        "positions": 1,
+        "sink": true,
+        "aux": false,
+        "out": { "ways": 3, "words": "L N PE" },
+        "inputGroup": "pack_in"
+      },
+      "energy": { "modules": 4, "kwh": 2.048, "chargers": 0, "solar": true, "grid": false },
+      "doors": ["solar", "pack", "boost", "inverter", "control"]
+    },
+    "chips": [
+      { "block": "budget", "other": "switch", "way": "out", "said": "1.5 kVA" },
+      { "block": "switch", "other": "budget", "way": "in", "said": "1.5 kVA" },
+      { "block": "switch", "other": "controller", "way": "out", "said": "4 stages to control" },
+      { "block": "controller", "other": "switch", "way": "in", "said": "20 kHz" },
+      { "block": "controller", "other": "supply", "way": "in", "said": "3.3 V" },
+      { "block": "controller", "other": "control", "way": "out", "said": "20 kHz control rate" },
+      { "block": "control", "other": "controller", "way": "in", "said": "its timers and ADC" }
+    ]
+  },
+  "board": {
+    "input": {
+      "product": "robot",
+      "motor": { "kind": "pmsm", "magnets": "surface", "poles": 14, "outrunner": false },
+      "board": {
+        "stages": [{ "id": "source" }, { "id": "link" }, { "id": "inverter", "switches": 6 }],
+        "caps": 2,
+        "pkg": "smd",
+        "positions": 1,
+        "sink": true,
+        "aux": true,
+        "out": { "ways": 3, "words": "U V W" },
+        "inputGroup": "source_in"
+      },
+      "doors": ["source", "link", "inverter", "aux", "control", "motor"],
+      "fromFile": {
+        "outline": { "w": 126.3, "d": 78.2 },
+        "parts": [
+          { "ref": "Q1", "x": 29.15, "y": 9, "w": 10, "d": 15.5, "kind": "switch", "bottom": false, "block": "switch" },
+          {
+            "ref": "Q2",
+            "x": 29.15,
+            "y": 26,
+            "w": 10,
+            "d": 15.5,
+            "kind": "switch",
+            "bottom": false,
+            "block": "switch"
+          },
+          {
+            "ref": "C1",
+            "x": 40.25,
+            "y": 14.4,
+            "w": 1.8,
+            "d": 4.4,
+            "kind": "small",
+            "bottom": false,
+            "block": "budget"
+          },
+          {
+            "ref": "C2",
+            "x": 43.25,
+            "y": 14.4,
+            "w": 1.8,
+            "d": 4.4,
+            "kind": "small",
+            "bottom": false,
+            "block": "budget"
+          },
+          {
+            "ref": "U1",
+            "x": 16.7,
+            "y": 26.795,
+            "w": 6.9,
+            "d": 4.41,
+            "kind": "ic",
+            "bottom": false,
+            "block": "switch"
+          },
+          {
+            "ref": "R1",
+            "x": 24.95,
+            "y": 21.55,
+            "w": 2.4,
+            "d": 0.9,
+            "kind": "small",
+            "bottom": false,
+            "block": "switch"
+          },
+          { "ref": "R2", "x": 24.95, "y": 38.05, "w": 2.4, "d": 0.9, "kind": "small", "bottom": false, "block": "" },
+          {
+            "ref": "R10",
+            "x": 35.75,
+            "y": 40,
+            "w": 1.8,
+            "d": 4.4,
+            "kind": "small",
+            "bottom": false,
+            "block": "switch"
+          },
+          { "ref": "Q3", "x": 63.15, "y": 9, "w": 10, "d": 15.5, "kind": "switch", "bottom": false, "block": "switch" },
+          {
+            "ref": "Q4",
+            "x": 63.15,
+            "y": 26,
+            "w": 10,
+            "d": 15.5,
+            "kind": "switch",
+            "bottom": false,
+            "block": "switch"
+          },
+          {
+            "ref": "C3",
+            "x": 74.25,
+            "y": 14.4,
+            "w": 1.8,
+            "d": 4.4,
+            "kind": "small",
+            "bottom": false,
+            "block": "budget"
+          },
+          {
+            "ref": "C4",
+            "x": 77.25,
+            "y": 14.4,
+            "w": 1.8,
+            "d": 4.4,
+            "kind": "small",
+            "bottom": false,
+            "block": "budget"
+          },
+          {
+            "ref": "U2",
+            "x": 50.7,
+            "y": 26.795,
+            "w": 6.9,
+            "d": 4.41,
+            "kind": "ic",
+            "bottom": false,
+            "block": "switch"
+          },
+          {
+            "ref": "R3",
+            "x": 58.95,
+            "y": 21.55,
+            "w": 2.4,
+            "d": 0.9,
+            "kind": "small",
+            "bottom": false,
+            "block": "switch"
+          },
+          { "ref": "R4", "x": 58.95, "y": 38.05, "w": 2.4, "d": 0.9, "kind": "small", "bottom": false, "block": "" },
+          {
+            "ref": "R11",
+            "x": 69.75,
+            "y": 40,
+            "w": 1.8,
+            "d": 4.4,
+            "kind": "small",
+            "bottom": false,
+            "block": "switch"
+          },
+          { "ref": "Q5", "x": 97.15, "y": 9, "w": 10, "d": 15.5, "kind": "switch", "bottom": false, "block": "switch" },
+          {
+            "ref": "Q6",
+            "x": 97.15,
+            "y": 26,
+            "w": 10,
+            "d": 15.5,
+            "kind": "switch",
+            "bottom": false,
+            "block": "switch"
+          },
+          {
+            "ref": "C5",
+            "x": 108.25,
+            "y": 14.4,
+            "w": 1.8,
+            "d": 4.4,
+            "kind": "small",
+            "bottom": false,
+            "block": "budget"
+          },
+          {
+            "ref": "C6",
+            "x": 111.25,
+            "y": 14.4,
+            "w": 1.8,
+            "d": 4.4,
+            "kind": "small",
+            "bottom": false,
+            "block": "budget"
+          },
+          {
+            "ref": "U3",
+            "x": 84.7,
+            "y": 26.795,
+            "w": 6.9,
+            "d": 4.41,
+            "kind": "ic",
+            "bottom": false,
+            "block": "switch"
+          },
+          {
+            "ref": "R5",
+            "x": 92.95,
+            "y": 21.55,
+            "w": 2.4,
+            "d": 0.9,
+            "kind": "small",
+            "bottom": false,
+            "block": "switch"
+          },
+          { "ref": "R6", "x": 92.95, "y": 38.05, "w": 2.4, "d": 0.9, "kind": "small", "bottom": false, "block": "" },
+          {
+            "ref": "R12",
+            "x": 103.75,
+            "y": 40,
+            "w": 1.8,
+            "d": 4.4,
+            "kind": "small",
+            "bottom": false,
+            "block": "switch"
+          },
+          { "ref": "C7", "x": 12.65, "y": 12, "w": 3, "d": 9, "kind": "can", "bottom": false, "block": "budget" },
+          {
+            "ref": "U4",
+            "x": 59.1,
+            "y": 61.95,
+            "w": 10.1,
+            "d": 10.1,
+            "kind": "ic",
+            "bottom": false,
+            "block": "controller"
+          },
+          { "ref": "Y1", "x": 73.45, "y": 64.9, "w": 1.4, "d": 4.2, "kind": "small", "bottom": false, "block": "" },
+          {
+            "ref": "J3",
+            "x": 85.25,
+            "y": 62.29,
+            "w": 1.8,
+            "d": 9.42,
+            "kind": "connector",
+            "bottom": false,
+            "block": ""
+          },
+          {
+            "ref": "U5",
+            "x": 26.7,
+            "y": 60.795,
+            "w": 6.9,
+            "d": 4.41,
+            "kind": "ic",
+            "bottom": false,
+            "block": "supply"
+          },
+          {
+            "ref": "L1",
+            "x": 26.45,
+            "y": 71,
+            "w": 7.4,
+            "d": 4,
+            "kind": "magnetic",
+            "bottom": false,
+            "block": "supply"
+          },
+          { "ref": "C8", "x": 39.25, "y": 70.8, "w": 1.8, "d": 4.4, "kind": "small", "bottom": false, "block": "" },
+          { "ref": "U6", "x": 43.35, "y": 59.1, "w": 5.6, "d": 7.8, "kind": "ic", "bottom": false, "block": "supply" },
+          { "ref": "C9", "x": 53.7, "y": 65.8, "w": 0.9, "d": 2.4, "kind": "small", "bottom": false, "block": "" },
+          {
+            "ref": "J2",
+            "x": 121,
+            "y": 19.77,
+            "w": 2.3,
+            "d": 12.46,
+            "kind": "connector",
+            "bottom": false,
+            "block": ""
+          },
+          { "ref": "R7", "x": 38.95, "y": 52.55, "w": 2.4, "d": 0.9, "kind": "small", "bottom": false, "block": "" },
+          { "ref": "R8", "x": 72.95, "y": 52.55, "w": 2.4, "d": 0.9, "kind": "small", "bottom": false, "block": "" },
+          { "ref": "R9", "x": 106.95, "y": 52.55, "w": 2.4, "d": 0.9, "kind": "small", "bottom": false, "block": "" },
+          { "ref": "J1", "x": 3, "y": 22.31, "w": 2.3, "d": 7.38, "kind": "connector", "bottom": false, "block": "" }
+        ],
+        "tracks": [
+          [22.85, 28.36, 24.65, 28.36, 0.3],
+          [24.65, 28.36, 24.65, 22, 0.3],
+          [24.65, 22, 25.35, 22, 0.3],
+          [26.95, 22, 31.65, 22, 0.3],
+          [31.65, 22, 31.65, 23, 0.3],
+          [22.85, 29.64, 27.65, 29.64, 0.3],
+          [22.85, 30.91, 24.65, 30.91, 0.3],
+          [24.65, 30.91, 24.65, 38.5, 0.3],
+          [24.65, 38.5, 25.35, 38.5, 0.3],
+          [26.95, 38.5, 31.65, 38.5, 0.3],
+          [31.65, 38.5, 31.65, 40, 0.3],
+          [17.45, 30.91, 17.45, 32.5, 0.4],
+          [56.85, 28.36, 58.65, 28.36, 0.3],
+          [58.65, 28.36, 58.65, 22, 0.3],
+          [58.65, 22, 59.35, 22, 0.3],
+          [60.95, 22, 65.65, 22, 0.3],
+          [65.65, 22, 65.65, 23, 0.3],
+          [56.85, 29.64, 61.65, 29.64, 0.3],
+          [56.85, 30.91, 58.65, 30.91, 0.3],
+          [58.65, 30.91, 58.65, 38.5, 0.3],
+          [58.65, 38.5, 59.35, 38.5, 0.3],
+          [60.95, 38.5, 65.65, 38.5, 0.3],
+          [65.65, 38.5, 65.65, 40, 0.3],
+          [51.45, 30.91, 51.45, 32.5, 0.4],
+          [90.85, 28.36, 92.65, 28.36, 0.3],
+          [92.65, 28.36, 92.65, 22, 0.3],
+          [92.65, 22, 93.35, 22, 0.3],
+          [94.95, 22, 99.65, 22, 0.3],
+          [99.65, 22, 99.65, 23, 0.3],
+          [90.85, 29.64, 95.65, 29.64, 0.3],
+          [90.85, 30.91, 92.65, 30.91, 0.3],
+          [92.65, 30.91, 92.65, 38.5, 0.3],
+          [92.65, 38.5, 93.35, 38.5, 0.3],
+          [94.95, 38.5, 99.65, 38.5, 0.3],
+          [99.65, 38.5, 99.65, 40, 0.3],
+          [85.45, 30.91, 85.45, 32.5, 0.4],
+          [46.15, 60, 46.15, 57, 0.4],
+          [46.15, 57, 59.85, 57, 0.4],
+          [59.85, 57, 59.85, 64.25, 0.4],
+          [32.65, 73, 40.15, 71.4, 0.8],
+          [27.65, 73, 27.45, 64.9, 0.8],
+          [61.4, 62.7, 61.4, 61, 0.2],
+          [61.4, 61, 74.15, 61, 0.2],
+          [74.15, 61, 74.15, 65.5, 0.2]
+        ],
+        "pours": [
+          [10.15, 6, 106, 11],
+          [10.15, 42.5, 106, 4.5],
+          [27.15, 19.4, 16, 15.6],
+          [61.15, 19.4, 16, 15.6],
+          [95.15, 19.4, 16, 15.6]
+        ]
+      }
+    },
+    "chips": [
+      { "block": "budget", "other": "switch", "way": "out", "said": "48 V, 33.1 A, 33.1 A peak" },
+      { "block": "budget", "other": "motor", "way": "out", "said": "4.74 N·m at 3000 rpm" },
+      { "block": "budget", "other": "supply", "way": "out", "said": "48 V" },
+      { "block": "switch", "other": "budget", "way": "in", "said": "48 V, 33.1 A" },
+      { "block": "switch", "other": "motor", "way": "out", "said": "20 kHz" },
+      { "block": "switch", "other": "supply", "way": "out", "said": "6 gates to drive" },
+      { "block": "switch", "other": "control", "way": "out", "said": "20 kHz" },
+      { "block": "motor", "other": "budget", "way": "in", "said": "1.49 kW" },
+      { "block": "motor", "other": "switch", "way": "in", "said": "20 kHz" },
+      { "block": "motor", "other": "control", "way": "out", "said": "7 pole pairs" },
+      { "block": "supply", "other": "budget", "way": "in", "said": "2.2 W from the bus" },
+      { "block": "supply", "other": "switch", "way": "in", "said": "its gates at 10 V" },
+      { "block": "supply", "other": "controller", "way": "in", "said": "150 mA at 3.3 V" },
+      { "block": "supply", "other": "controller", "way": "out", "said": "3.3 V" },
+      { "block": "supply", "other": "switch", "way": "out", "said": "10 V gate drive" },
+      { "block": "controller", "other": "switch", "way": "in", "said": "20 kHz" },
+      { "block": "controller", "other": "supply", "way": "in", "said": "3.3 V" },
+      { "block": "controller", "other": "control", "way": "out", "said": "20 kHz control rate" },
+      { "block": "control", "other": "controller", "way": "in", "said": "its timers and ADC" },
+      { "block": "control", "other": "switch", "way": "in", "said": "20 kHz" }
+    ]
+  }
+}

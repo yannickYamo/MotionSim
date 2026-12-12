@@ -17,6 +17,9 @@ export interface FrontEndChoice {
   efficiency?: number;
   power_factor?: number;
   within_limit?: boolean | null;
+  /** The room its inductors take (m³), and how many parts it is built with. */
+  volume?: number;
+  parts?: number;
 }
 /** The front end chosen, in full. */
 export interface FrontEndResult {
@@ -29,6 +32,8 @@ export interface FrontEndResult {
   loss: number;
   loss_switches: number;
   loss_diodes: number;
+  /** What the stage's inductors lose, W: in `loss` with the switches' and the diodes'. */
+  loss_wound?: number;
   efficiency: number;
   i_line: number;
   power_factor: number;
@@ -39,7 +44,17 @@ export interface FrontEndResult {
   tj_max: number;
   positions: number;
   roles: { name: string; count: number; conduction: number; switching: number; tj_peak: number }[];
-  inductor: { henry: number; count: number; i_peak: number; i_rms: number; ripple: number } | null;
+  inductor: {
+    henry: number;
+    count: number;
+    i_peak: number;
+    i_rms: number;
+    ripple: number;
+    /** As it is built: its core, winding and gap, what it loses and how far it rises. */
+    said?: string;
+    /** W, all of them. */
+    loss?: number;
+  } | null;
   capacitor: {
     rms: number | null;
     slow: number;
@@ -56,6 +71,8 @@ export interface FrontEndAnswer {
   mains: { v: number; f: number; phases: number };
   recommended: string;
   why: string;
+  /** The chosen stage at half and twice its switching frequency, beside what it is at. */
+  frequencies?: { f_sw: number; loss: number; volume: number; level: string; taken: boolean }[];
   chosen: string;
   v_dc: number;
   v_dc_given: boolean;

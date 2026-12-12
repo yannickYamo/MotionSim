@@ -57,8 +57,10 @@
   color: var(--ink-3);
   cursor: pointer;
 }
-.agent-notice button.notice-close:hover {
-  color: var(--ink);
+@media (hover: hover) and (pointer: fine) {
+  .agent-notice button.notice-close:hover {
+    color: var(--ink);
+  }
 }
 body:has(.newer-build) .agent-notice {
   bottom: calc(var(--newer-top, 64px) + var(--s2));

@@ -89,11 +89,17 @@
     background-color var(--dur-1) var(--ease-out),
     border-color var(--dur-1) var(--ease-out);
 }
-.lab .lab-why-open:hover:not(:disabled),
 .lab .lab-why-open[aria-expanded="true"] {
   background: var(--surface);
   border-color: var(--line);
   color: var(--ink);
+}
+@media (hover: hover) and (pointer: fine) {
+  .lab .lab-why-open:hover:not(:disabled) {
+    background: var(--surface);
+    border-color: var(--line);
+    color: var(--ink);
+  }
 }
 
 /* ---------- 2. The list of schemes ---------- */

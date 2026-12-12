@@ -353,6 +353,18 @@ def column_response(
     return trimmed(*sized(rth, layers, SPREADING_ANGLE, widest).stages())
 
 
+@dataclass(frozen=True)
+class Chips:
+    """Which chip of a package a figure is asked for, and what it shares the package with."""
+
+    chip: str = "switch"  # the chip whose figure it is: switch or diode
+    diode: bool = True  # a diode chip shares the package with the switch
+    density: float | None = None  # A/m2 of rated current usual for the technology; None: a silicon IGBT's
+
+
+SWITCH_WITH_DIODE = Chips()
+
+
 @lru_cache(maxsize=256)
 @kept("response", _stages_plain, _stages_back)
 def response_shape(
@@ -360,9 +372,7 @@ def response_shape(
     i_rated: float,
     variant: str = "typical",
     interface: str = "grease",
-    chip: str = "switch",
-    diode: bool = True,
-    density: float | None = None,
+    chips: Chips = SWITCH_WITH_DIODE,
 ) -> tuple[tuple[float, float], ...]:
     """Shape of a chip's thermal step response in a generic moulded leadframe module,
     junction to the package's own face.
@@ -375,9 +385,9 @@ def response_shape(
     """
     from motionsim.fit.foster import fit_foster
 
-    model = build(template, i_rated, variant, interface, diode=diode, density=density)
+    model = build(template, i_rated, variant, interface, diode=chips.diode, density=chips.density)
     plate = model.plates[0]
-    index = next(k for k, c in enumerate(plate.chips) if chip in c.name)
+    index = next(k for k, c in enumerate(plate.chips) if chips.chip in c.name)
     times = np.geomspace(2e-5, 20.0, 36)
     # Junction to the package's own face: the layer under the package belongs to the
     # mounting and has its own place in the result.

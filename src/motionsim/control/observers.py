@@ -104,7 +104,7 @@ class Observer(Block):
         self._i_last = cx.mul(cx.mul(i_dq, turn), back)
         # The stage holds each voltage through a period: what it held through the period
         # just over, and what the kernel holds through the first of a running drive.
-        held = cx.mul(held_voltage(c.rs, c.ld, c.lq, c.ts, w, v_dq.real, v_dq.imag), turn)
+        held = cx.mul(held_voltage(c.rs, c.ld, c.lq, c.ts, w, v_dq), turn)
         self._v_before = held
         self._v_first = cx.mul(held, cmath.exp(1j * w * c.ts))
         # Each observer's state is where the last instant left it: one period back.

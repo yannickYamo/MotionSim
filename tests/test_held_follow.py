@@ -17,7 +17,7 @@ from motionsim.engine.solver import package_waves
 from motionsim.load import Load, Profile
 from motionsim.motor import Pmsm
 from motionsim.motor.pmsm import operating_state
-from motionsim.transient import _Follower, follow
+from motionsim.transient import Travel, _Follower, follow
 
 ROOT = Path(__file__).parent.parent
 IGBT = load_device(ROOT / "examples/synthetic_igbt_600v_30a.yaml")
@@ -40,7 +40,7 @@ def test_a_chip_sits_on_its_package_loss_through_the_layer_and_on_the_other_chip
     package = IGBT.package.model_copy(update={"topology": Topology.discrete, "rth_case_sink": 0.3, "rth_mutual": 0.5})
     device = IGBT.model_copy(update={"package": package})
     stage = followed.roles(_example_trajectory(tmp_path))
-    result = followed.solve_roles(device, stage, OP, period=0.2, p_out=0.0)
+    result = followed.solve_roles(device, stage, OP, followed.Span(period=0.2, p_out=0.0))
     waves = package_waves(device, stage, result, OP)
     for role, wave in zip(result.roles, waves, strict=True):
         p_sw, p_d = role.p_switch, role.p_diode
@@ -138,9 +138,10 @@ def test_in_a_slow_turn_the_rotor_moves_forward_by_the_turns_it_makes(monkeypatc
     places = []
     slow = _Follower._slow
 
-    def watched(self, out, at, sink_then, t_sink, dt, turns, position):
+    def watched(self, out, at, sink_then, t_sink, timing):
+        _, turns, position = timing
         places.append((turns, position))
-        return slow(self, out, at, sink_then, t_sink, dt, turns, position)
+        return slow(self, out, at, sink_then, t_sink, timing)
 
     monkeypatch.setattr(_Follower, "_slow", watched)
     network = FosterNetwork(r=[0.3, 0.7], tau=[0.002, 0.05], source=Source(kind="synthetic"))
@@ -152,7 +153,7 @@ def test_in_a_slow_turn_the_rotor_moves_forward_by_the_turns_it_makes(monkeypatc
     base = OperatingPoint(v_dc=V_REF, i_rms=0.0, modulation_index=0.0, power_factor=1.0, f_sw=8000.0, t_sink=60.0)
     motor = Pmsm(pole_pairs=4, flux_linkage=0.1, l=0.008, rs=1.0)
     profile = Profile(segments=[{"duration": 30.0, "speed_start": 1.5, "speed_end": 1.5}])
-    follow(device, motor, Load(constant_torque=4.0), profile, base, per_segment=120)
+    follow(device, motor, base, Travel(Load(constant_torque=4.0), profile, per_segment=120))
     assert places and all(turns == pytest.approx(0.025, rel=1e-9) for turns, _ in places)
     # Each chip of each position is followed at the same place; one place per instant is kept.
     # The first pass is the one looked at: each later one starts at another place.

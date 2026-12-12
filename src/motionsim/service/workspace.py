@@ -33,6 +33,13 @@ EXAMPLES = {
     "example-sic": PACKAGE / "example_sic.yaml",
     "example-sic-module": PACKAGE / "example_sic_module.yaml",
 }
+# Made-up parts a stage is built with that no application opens on: offered where a stage's
+# parts are ranked, never as an application. The 12 V supply's bus side of a unit on an 800 V
+# bus is the first.
+STAGE_EXAMPLES = {
+    "example-sic-1200": PACKAGE / "example_sic_1200.yaml",
+}
+MADE_UP = EXAMPLES | STAGE_EXAMPLES
 
 
 @dataclass(frozen=True)
@@ -49,24 +56,56 @@ class Use:
     # a power tool's 40 V part runs from a five-cell pack of 18 V, 21 V at full charge.
     v_supply: float | None = None
     mains: bool = False  # the product plugs into the mains: the supply it opens on is its rectified link
+    # The battery such products carry, as the page's Battery fields take it (motionsim.pack):
+    # its capacity, what its BMS lets it give and take, and what takes braking it cannot.
+    pack: dict | None = None
 
 
 USES = {
     # A legged or wheeled robot carries its battery, and a joint that brakes gives energy back to it.
-    "example-mosfet": Use("joint", "robot joint", supply="battery"),
+    # A 13-cell 48 V pack of about 10 Ah, which takes back what a joint returns as it lowers.
+    "example-mosfet": Use(
+        "joint", "robot joint", supply="battery", pack={"capacity": 10, "i_discharge": 60, "i_charge": 10}
+    ),
     "example": Use("drum", "washing machine", mains=True),
     # The most common pack of cordless tools, five cells; ten-cell 36 V tools use 60 to 80 V parts.
-    "example-mosfet-40v": Use("tool", "power tool", supply="battery", v_supply=18.0),
-    "example-gan": Use("vacuum", "vacuum cleaner", supply="battery"),
+    # Its 5 Ah pack of high-drain cells gives 50 A; the tool brakes by shorting its motor.
+    "example-mosfet-40v": Use(
+        "tool", "power tool", supply="battery", v_supply=18.0, pack={"capacity": 5, "i_discharge": 50, "i_charge": 5}
+    ),
+    # Seven cells, two in parallel, of high-drain cells: about 4 Ah giving 40 A.
+    "example-gan": Use(
+        "vacuum", "vacuum cleaner", supply="battery", pack={"capacity": 4, "i_discharge": 40, "i_charge": 4}
+    ),
     # A drone's speed controller switches its low-inductance motor at 48 kHz, not the 20 kHz
     # a silicon MOSFET's drive usually starts at: the current would ripple by more than half
     # its peak at 20 kHz on 35 µH.
-    "example-mosfet-80v": Use("drone", "drone propulsion", supply="battery", f_sw=48_000),
+    "example-mosfet-80v": Use(
+        "drone",
+        "drone propulsion",
+        supply="battery",
+        f_sw=48_000,
+        pack={"capacity": 10, "i_discharge": 200, "i_charge": 10},
+    ),
     "example-sic": Use("compressor", "air conditioner", mains=True),
     # Three half-bridges on an 800 V battery drive a car: its rule would give the induction
     # motor of an industrial drive of that voltage, where a car has buried magnets.
-    "example-sic-module": Use("vehicle", "electric car", motor="traction", supply="battery"),
+    # About 100 kWh; a car brakes into its pack as far as the pack takes and its brakes take the rest.
+    "example-sic-module": Use(
+        "vehicle",
+        "electric car",
+        motor="traction",
+        supply="battery",
+        pack={"capacity": 130, "i_discharge": 500, "i_charge": 300, "absorber": "brakes"},
+    ),
 }
+
+
+def _source(key: str) -> str:
+    """What such an application's drive runs from, for its power path before it is chosen:
+    the mains, a battery or a DC supply."""
+    use = USES.get(key)
+    return "mains" if use and use.mains else (use.supply if use else "one-way")
 
 
 class Workspace:
@@ -77,7 +116,7 @@ class Workspace:
         folder.mkdir(parents=True, exist_ok=True)
 
     def paths(self) -> dict[str, Path]:
-        found = {key: path for key, path in EXAMPLES.items() if path.exists()}
+        found = {key: path for key, path in MADE_UP.items() if path.exists()}
         for path in sorted(self.folder.glob("*.device.yaml")):
             found[path.name.removesuffix(".device.yaml")] = path
         return found
@@ -104,10 +143,12 @@ class Workspace:
             "t_sc": device.ratings.t_sc,
             "positions": device.package.topology.positions,
             "integrated_driver": device.package.integrated_driver,
-            "example": key in EXAMPLES,
+            "example": key in MADE_UP,
+            # A part a stage is built with and no application opens on: never an application.
+            "stage_part": key in STAGE_EXAMPLES,
             "use": USES[key].said if key in USES else None,
             # What such an application's drives are usually built with, said before a part is chosen.
-            "practice": PRACTICE[key].said() if key in PRACTICE else None,
+            "practice": ({**PRACTICE[key].said(), "source": _source(key)} if key in PRACTICE else None),
             "switching": switching,
             "support": support,
             "needs_gate_drive": not measured,
@@ -121,7 +162,7 @@ class Workspace:
         from its datasheet's PDF, or a device file as it was given. A copy carrying the
         user's own measurements came as the part it was made from did."""
         sources = [t.source for t in _tables(device)] + [device.switch.thermal.source]
-        if key in EXAMPLES or any(x.kind.value == "synthetic" for x in sources):
+        if key in MADE_UP or any(x.kind.value == "synthetic" for x in sources):
             return "made-up"
         if any(x.document == TYPED for x in sources):  # fit.typed's own word for where they came from
             return "typed"
@@ -234,7 +275,7 @@ def add_device(name: str, text: str, workspace: Workspace) -> dict:
 
     key = re.sub(r"[^a-z0-9]+", "-", name.lower().removesuffix(".yaml").removesuffix(".device")).strip("-")
     key = key[:80].strip("-")
-    if not key or key in EXAMPLES:
+    if not key or key in MADE_UP:
         key = "device"
     if len(text.encode("utf-8", "replace")) > MOST_BYTES:
         raise Refusal("that file is too large to be a device model", NOT_A_DEVICE)
@@ -290,7 +331,7 @@ def add_typed(figures: dict | None, workspace: Workspace, replaces: object = Non
     key = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
     # A name that leaves nothing to tell it by, or that is one the page keeps for itself,
     # gets a key of its own, so that no two parts are written over each other.
-    if not re.sub(r"[^a-z0-9]+", "", device.part_number.lower()) or key in EXAMPLES or key == "device":
+    if not re.sub(r"[^a-z0-9]+", "", device.part_number.lower()) or key in MADE_UP or key == "device":
         key = "typed-" + hashlib.sha1(name.encode("utf-8")).hexdigest()[:8]
     text = yaml.safe_dump(device.model_dump(mode="json", exclude_none=True), sort_keys=False, allow_unicode=True)
     (workspace.folder / f"{key}.device.yaml").write_text(text, encoding="utf-8")
@@ -417,7 +458,7 @@ def _reading(key: str, workspace: Workspace) -> dict | None:
 def free_key(key: str, fallback: str = "device") -> str:
     """A name a device brought in may be kept under: never one of the made-up parts', which
     would put the user's part in the place of the example the page and the guide name."""
-    return f"{key}-file" if key in EXAMPLES else key or fallback
+    return f"{key}-file" if key in MADE_UP else key or fallback
 
 
 def bring_device(entry: str, base: Path, workspace: Workspace) -> str:

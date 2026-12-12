@@ -1,0 +1,433 @@
+{
+  "example-mosfet": {
+    "v_supply": 48.0,
+    "why": "For robot joint: permanent-magnet servo through a gear. High torque for its mass, and a gear of tens to one brings the motor's speed down to the joint's",
+    "motors": {
+      "pmsm": {
+        "fit": "recommended",
+        "why": "For robot joint: permanent-magnet servo through a gear. High torque for its mass, and a gear of tens to one brings the motor's speed down to the joint's",
+        "values": {
+          "type": "pmsm",
+          "magnets": "surface",
+          "pole_pairs": 7,
+          "kv": 78.12,
+          "l": 7.071e-5,
+          "rs": 0.02525,
+          "i_max": 63.36
+        },
+        "start": {
+          "v_dc": 48.0,
+          "rpm": 3000,
+          "torque": 4.74,
+          "f_sw": 20000
+        }
+      },
+      "bldc": {
+        "fit": "suits",
+        "why": "the same motors, driven in six steps",
+        "values": {
+          "type": "bldc",
+          "pole_pairs": 7,
+          "kt": 0.09,
+          "r": 0.03636,
+          "l": 5.455e-5,
+          "i_max": 88.0
+        },
+        "start": {
+          "v_dc": 48.0,
+          "rpm": 2000,
+          "torque": 2.2,
+          "f_sw": 20000
+        }
+      },
+      "induction": {
+        "fit": "unusual",
+        "why": "induction motors are wound for hundreds of volts; at about 48 V one would be a special winding",
+        "values": {
+          "type": "induction",
+          "pole_pairs": 2,
+          "rs": 0.01975,
+          "rr": 0.01728,
+          "lm": 0.00158,
+          "lls": 7.406e-5,
+          "llr": 7.406e-5,
+          "i_magnetising": 43.2,
+          "i_max": 64.8
+        },
+        "start": {
+          "v_dc": 48.0,
+          "rpm": 1400,
+          "torque": 9.6,
+          "f_sw": 8000
+        }
+      },
+      "synrm": {
+        "fit": "unusual",
+        "why": "reluctance motors are wound for hundreds of volts; at about 48 V one would be a special winding",
+        "values": {
+          "type": "synrm",
+          "pole_pairs": 2,
+          "ld": 0.001849,
+          "lq": 0.0003783,
+          "rs": 0.01849,
+          "i_max": 63.45
+        },
+        "start": {
+          "v_dc": 48.0,
+          "rpm": 1500,
+          "torque": 4.7,
+          "f_sw": 8000
+        }
+      },
+      "dc": {
+        "fit": "suits",
+        "why": "brushed permanent-magnet motors are low-voltage machines, as this device is",
+        "values": {
+          "type": "dc",
+          "kt": 0.1,
+          "r": 0.1778,
+          "l": 0.0002667,
+          "i_max": 90.0
+        },
+        "start": {
+          "v_dc": 48.0,
+          "rpm": 2500,
+          "torque": 3.6,
+          "f_sw": 20000
+        }
+      },
+      "stepper": {
+        "fit": "suits",
+        "why": "steppers are low-voltage machines, as this device is",
+        "values": {
+          "type": "stepper",
+          "steps_per_rev": 200,
+          "i_phase": 30.8,
+          "r": 0.08182,
+          "l": 0.0002273,
+          "holding_torque": 13.2
+        },
+        "start": {
+          "v_dc": 48.0,
+          "rpm": 300,
+          "torque": 8.8,
+          "f_sw": 30000
+        }
+      },
+      "dc_series": {
+        "fit": "suits",
+        "why": "series-wound motors run from batteries and from rectified mains alike",
+        "values": {
+          "type": "dc_series",
+          "k": 0.002667,
+          "r": 0.1667,
+          "i_max": 90.0
+        },
+        "start": {
+          "v_dc": 48.0,
+          "rpm": 2600,
+          "torque": 6.0,
+          "f_sw": 20000
+        }
+      }
+    },
+    "application": {
+      "id": "joint",
+      "label": "Robot joint",
+      "start": "sensor",
+      "supply": "battery",
+      "mains": false,
+      "pack": {
+        "capacity": 10,
+        "i_discharge": 60,
+        "i_charge": 10
+      },
+      "swings": false
+    }
+  },
+  "example": {
+    "v_supply": 325.0,
+    "why": "For washing machine: permanent-magnet, direct drive, many poles. No belt, high torque to tumble a wet load, and the field weakened for the spin",
+    "motors": {
+      "pmsm": {
+        "fit": "recommended",
+        "why": "For washing machine: permanent-magnet, direct drive, many poles. No belt, high torque to tumble a wet load, and the field weakened for the spin",
+        "values": {
+          "type": "pmsm",
+          "magnets": "surface",
+          "pole_pairs": 24,
+          "kv": 3.077,
+          "l": 0.03,
+          "rs": 4.0,
+          "i_max": 8.5
+        },
+        "start": {
+          "v_dc": 325.0,
+          "rpm": 1400.0,
+          "torque": 2.76,
+          "f_sw": 16000
+        }
+      },
+      "bldc": {
+        "fit": "suits",
+        "why": "the same motors, driven in six steps",
+        "values": {
+          "type": "bldc",
+          "pole_pairs": 7,
+          "kt": 0.6094,
+          "r": 0.6549,
+          "l": 0.0009823,
+          "i_max": 33.08
+        },
+        "start": {
+          "v_dc": 325.0,
+          "rpm": 2000,
+          "torque": 5.6,
+          "f_sw": 20000
+        }
+      },
+      "induction": {
+        "fit": "suits",
+        "why": "induction motors are wound for mains-level supplies like this one",
+        "values": {
+          "type": "induction",
+          "pole_pairs": 2,
+          "rs": 0.3715,
+          "rr": 0.325,
+          "lm": 0.02973,
+          "lls": 0.001393,
+          "llr": 0.001393,
+          "i_magnetising": 15.56,
+          "i_max": 23.32
+        },
+        "start": {
+          "v_dc": 325.0,
+          "rpm": 1400,
+          "torque": 23.4,
+          "f_sw": 8000
+        }
+      },
+      "synrm": {
+        "fit": "suits",
+        "why": "reluctance motors are wound for mains-level supplies like this one",
+        "values": {
+          "type": "synrm",
+          "pole_pairs": 2,
+          "ld": 0.0332,
+          "lq": 0.006793,
+          "rs": 0.332,
+          "i_max": 23.93
+        },
+        "start": {
+          "v_dc": 325.0,
+          "rpm": 1500,
+          "torque": 12.0,
+          "f_sw": 8000
+        }
+      },
+      "dc": {
+        "fit": "unusual",
+        "why": "a brushed motor needs two legs, so a third of this six-switch package would sit idle",
+        "values": {
+          "type": "dc",
+          "kt": 0.6771,
+          "r": 3.334,
+          "l": 0.005002,
+          "i_max": 32.49
+        },
+        "start": {
+          "v_dc": 325.0,
+          "rpm": 2500,
+          "torque": 8.8,
+          "f_sw": 20000
+        }
+      },
+      "stepper": {
+        "fit": "unusual",
+        "why": "a stepper needs four legs: two of these packages, with two legs idle",
+        "values": {
+          "type": "stepper",
+          "steps_per_rev": 200,
+          "i_phase": 11.17,
+          "r": 1.528,
+          "l": 0.004245,
+          "holding_torque": 32.4
+        },
+        "start": {
+          "v_dc": 325.0,
+          "rpm": 300,
+          "torque": 21.6,
+          "f_sw": 30000
+        }
+      },
+      "dc_series": {
+        "fit": "unusual",
+        "why": "a series motor needs two legs, so a third of this six-switch package would sit idle",
+        "values": {
+          "type": "dc_series",
+          "k": 0.0489,
+          "r": 3.056,
+          "i_max": 33.23
+        },
+        "start": {
+          "v_dc": 325.0,
+          "rpm": 2600,
+          "torque": 15.0,
+          "f_sw": 20000
+        }
+      }
+    },
+    "application": {
+      "id": "drum",
+      "label": "Washing machine, direct drive",
+      "start": "sensor",
+      "supply": "one-way",
+      "mains": true,
+      "pack": null,
+      "swings": false
+    }
+  },
+  "example-sic": {
+    "v_supply": 325.0,
+    "why": "For air conditioner: permanent-magnet with buried magnets, sealed in the compressor. The highest efficiency over a wide speed range, in the refrigerant",
+    "motors": {
+      "pmsm": {
+        "fit": "recommended",
+        "why": "For air conditioner: permanent-magnet with buried magnets, sealed in the compressor. The highest efficiency over a wide speed range, in the refrigerant",
+        "values": {
+          "type": "pmsm",
+          "magnets": "interior",
+          "pole_pairs": 3,
+          "kv": 18.46,
+          "ld": 0.008,
+          "lq": 0.016,
+          "rs": 0.9,
+          "i_max": 6.0
+        },
+        "start": {
+          "v_dc": 325.0,
+          "rpm": 4200.0,
+          "torque": 2.05,
+          "f_sw": 20000
+        }
+      },
+      "bldc": {
+        "fit": "suits",
+        "why": "the same motors, driven in six steps",
+        "values": {
+          "type": "bldc",
+          "pole_pairs": 7,
+          "kt": 0.6094,
+          "r": 0.9651,
+          "l": 0.001448,
+          "i_max": 22.45
+        },
+        "start": {
+          "v_dc": 325.0,
+          "rpm": 2000,
+          "torque": 3.8,
+          "f_sw": 20000
+        }
+      },
+      "induction": {
+        "fit": "suits",
+        "why": "induction motors are wound for mains-level supplies like this one",
+        "values": {
+          "type": "induction",
+          "pole_pairs": 2,
+          "rs": 0.5573,
+          "rr": 0.4875,
+          "lm": 0.04459,
+          "lls": 0.002089,
+          "llr": 0.002089,
+          "i_magnetising": 10.37,
+          "i_max": 15.56
+        },
+        "start": {
+          "v_dc": 325.0,
+          "rpm": 1400,
+          "torque": 15.6,
+          "f_sw": 8000
+        }
+      },
+      "synrm": {
+        "fit": "suits",
+        "why": "reluctance motors are wound for mains-level supplies like this one",
+        "values": {
+          "type": "synrm",
+          "pole_pairs": 2,
+          "ld": 0.0498,
+          "lq": 0.01019,
+          "rs": 0.498,
+          "i_max": 15.95
+        },
+        "start": {
+          "v_dc": 325.0,
+          "rpm": 1500,
+          "torque": 8.0,
+          "f_sw": 8000
+        }
+      },
+      "dc": {
+        "fit": "unusual",
+        "why": "brushed permanent-magnet motors are seldom wound for more than about 200 V; this device is meant for about 400 V",
+        "values": {
+          "type": "dc",
+          "kt": 0.6771,
+          "r": 4.89,
+          "l": 0.007334,
+          "i_max": 22.15
+        },
+        "start": {
+          "v_dc": 325.0,
+          "rpm": 2500,
+          "torque": 6.0,
+          "f_sw": 20000
+        }
+      },
+      "stepper": {
+        "fit": "unusual",
+        "why": "steppers are seldom wound for more than about 200 V; this device is meant for about 400 V",
+        "values": {
+          "type": "stepper",
+          "steps_per_rev": 200,
+          "i_phase": 7.444,
+          "r": 2.292,
+          "l": 0.006367,
+          "holding_torque": 21.6
+        },
+        "start": {
+          "v_dc": 325.0,
+          "rpm": 300,
+          "torque": 14.4,
+          "f_sw": 30000
+        }
+      },
+      "dc_series": {
+        "fit": "suits",
+        "why": "series-wound motors run from batteries and from rectified mains alike",
+        "values": {
+          "type": "dc_series",
+          "k": 0.07334,
+          "r": 4.584,
+          "i_max": 22.15
+        },
+        "start": {
+          "v_dc": 325.0,
+          "rpm": 2600,
+          "torque": 10.0,
+          "f_sw": 20000
+        }
+      }
+    },
+    "application": {
+      "id": "compressor",
+      "label": "Air conditioner compressor",
+      "start": "open_loop",
+      "supply": "one-way",
+      "mains": true,
+      "pack": null,
+      "swings": true
+    }
+  }
+}

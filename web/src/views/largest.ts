@@ -61,7 +61,7 @@ export function largestLoad(): string {
   const k = num(biggest.scale, 2);
   if (biggest.scale < 1) {
     const said =
-      `The load of step 4 is already too much: it would have to be ${k} times what it is. ` +
+      `Your load is already too much: it would have to be ${k} times what it is. ` +
       `${escape(sentence(biggest.why))}.`;
     return `<p class="fact warn">${icon("alert-triangle")}<span>${said}</span></p>`;
   }
@@ -72,7 +72,7 @@ export function largestLoad(): string {
     return `<p class="fact">${icon("circle-check")}<span>${said}</span></p>`;
   }
   const said =
-    `The load of step 4 could be <b>${k} times</b> as heavy ` +
+    `Your load could be <b>${k} times</b> as heavy ` +
     "(its inertia, friction, steady torque and mass together) before a check fails. " +
     `First limit: ${escape(sentence(biggest.why))}.`;
   return `<p class="fact">${icon("circle-check")}<span>${said}</span></p>`;

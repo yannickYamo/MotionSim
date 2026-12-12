@@ -11,7 +11,9 @@ What is taken, and said in the result:
   its own control leaves is not counted here (the control lab simulates it);
 - a diode that is not the part under test (the bridge, a boost stage's diode) drops a usual
   figure and has no recovery;
-- the inductor is ideal: what its copper and its core lose is not counted;
+- the inductor is built for a tenth over the power asked (or for what `Chosen.built` says), on
+  the usual cores and materials by their class figures; what its core and copper lose is the
+  stage's loss too, with the ripple it really carries at each instant of the mains;
 - a rectifier is fed by a mains with no impedance, the worst case for its current's shape.
 """
 
@@ -25,9 +27,12 @@ from motionsim.device.schema import Device
 from motionsim.engine import link as links
 from motionsim.engine.modulation import Pwm, Role, phase_leg_roles, waveform
 from motionsim.engine.point import OperatingPoint, Result
-from motionsim.engine.solver import solve_roles
+from motionsim.engine.solver import Span, solve_roles
 from motionsim.errors import Refusal
 from motionsim.package.materials import family
+from motionsim.power import passives, three_level
+from motionsim.power.magnetics import inductors
+from motionsim.power.passives import Built, Wound
 
 # What a diode that is not the part under test drops, V: a silicon rectifier of a mains
 # bridge, and a fast diode a hard-switched stage commutates against (silicon carbide).
@@ -147,6 +152,15 @@ TOPOLOGIES = {
             True,
             "A second inverter facing the mains: a sinusoidal current both ways, so braking energy goes back.",
         ),
+        Topology(
+            "t_type",
+            "Three-level active front end",
+            3,
+            True,
+            True,
+            "An active front end with T-type legs: each edge is half the link, so it loses less in switching "
+            "and its inductors are half the size. Twelve switches and a link in two halves; energy both ways.",
+        ),
     )
 }
 
@@ -190,6 +204,9 @@ class Inductor:
     i_peak: float  # A, the mean's crest with half the ripple on it
     i_rms: float
     ripple: float  # A peak to peak, at its worst instant
+    # The ripple over the mains' period, as pairs of its peak to peak and the share of the
+    # switching period it rises for, each for an equal time; left out, the worst throughout.
+    profile: tuple[tuple[float, float], ...] | None = None
 
 
 @dataclass(frozen=True)
@@ -215,10 +232,15 @@ class FrontEnd:
     stage: Result | None  # the switches' loss and temperatures; None for diodes alone
     op: OperatingPoint | None = None  # what the switches were worked out at: the voltage each one switches
     notes: list[str] = field(default_factory=list)
+    wound: list[Wound] = field(default_factory=list)  # its inductors, at this power
+
+    @property
+    def p_wound(self) -> float:
+        return sum(w.loss for w in self.wound)
 
     @property
     def p_loss(self) -> float:
-        return self.p_switches + self.p_diodes
+        return self.p_switches + self.p_diodes + self.p_wound
 
     @property
     def efficiency(self) -> float:
@@ -262,6 +284,17 @@ class _Shaped:
     cap_rms: float | None
     cap_slow: float
     i_line: float
+    # V the part stands, where that is more than it switches (a T-type leg's outer switch).
+    v_stood: float | None = None
+
+
+PROFILE = 24  # instants of the mains' period an inductor's ripple is kept at
+
+
+def _profile(swing: np.ndarray, duty: np.ndarray) -> tuple[tuple[float, float], ...]:
+    """The ripple and its duty at PROFILE instants evenly through the mains' period."""
+    at = (np.arange(PROFILE) + 0.5) * len(swing) / PROFILE
+    return tuple((float(swing[int(k)]), float(duty[int(k)])) for k in at)
 
 
 def _boost_cell(mains: Mains, v_dc: float, i_peak: float, f_sw: float, cells: int, henry: float | None):
@@ -277,7 +310,16 @@ def _boost_cell(mains: Mains, v_dc: float, i_peak: float, f_sw: float, cells: in
     return theta, duty, mid, volt_seconds / henry, henry
 
 
-def _boost(mains: Mains, v_dc: float, p_in: float, f_sw: float, device: Device, cells: int, henry) -> _Shaped:
+@dataclass(frozen=True)
+class _Cells:
+    """The boost cells a stage is made of."""
+
+    count: int  # cells sharing the line current, half a period apart where there are two
+    henry: float | None  # H of each cell's inductor, where the user gave one
+
+
+def _boost(mains: Mains, v_dc: float, p_in: float, f_sw: float, device: Device, made_of: _Cells) -> _Shaped:
+    cells, henry = made_of.count, made_of.henry
     i_peak = float(np.sqrt(2) * p_in / mains.v_rms)
     _, duty, mid, swing, henry = _boost_cell(mains, v_dc, i_peak, f_sw, cells, henry)
     rms, bottom, top = _triangle(mid, swing)
@@ -307,7 +349,9 @@ def _boost(mains: Mains, v_dc: float, p_in: float, f_sw: float, device: Device, 
         one = np.minimum(2 * duty, 2 * (1 - duty))
         square = both * (2 * mid) ** 2 + one * mid**2 + 2 * (1 - duty) * swing**2 / 12
     cap = float(np.sqrt(max(float(square.mean()) - through**2, 0.0)))
-    inductor = Inductor(henry, cells, float(top.max()), float(np.sqrt((rms**2).mean())), float(swing.max()))
+    inductor = Inductor(
+        henry, cells, float(top.max()), float(np.sqrt((rms**2).mean())), float(swing.max()), _profile(swing, duty)
+    )
     return _Shaped([role], _plain(device), v_dc, diodes, inductor, cap, p_in / (np.sqrt(2) * v_dc), i_peak / np.sqrt(2))
 
 
@@ -344,7 +388,9 @@ def _totem_pole(mains: Mains, v_dc: float, p_in: float, f_sw: float, device: Dev
     )
     through = float((mid * (1 - duty)).mean())
     cap = float(np.sqrt(max(float((rms**2 * (1 - duty)).mean()) - through**2, 0.0)))
-    inductor = Inductor(henry, 1, float(top.max()), float(np.sqrt((rms**2).mean())), float(swing.max()))
+    inductor = Inductor(
+        henry, 1, float(top.max()), float(np.sqrt((rms**2).mean())), float(swing.max()), _profile(swing, duty)
+    )
     return _Shaped([fast, slow], device, v_dc, 0.0, inductor, cap, p_in / (np.sqrt(2) * v_dc), i_peak / np.sqrt(2))
 
 
@@ -377,7 +423,9 @@ def _vienna(mains: Mains, v_dc: float, p_in: float, f_sw: float, device: Device,
         current_off=top,
     )
     diodes = FAST_DROP * 3 * float((mid * (1 - duty)).mean())
-    inductor = Inductor(henry, 3, float(top.max()), float(np.sqrt((rms**2).mean())), float(swing.max()))
+    inductor = Inductor(
+        henry, 3, float(top.max()), float(np.sqrt((rms**2).mean())), float(swing.max()), _profile(swing, duty)
+    )
     return _Shaped([role], _plain(device), half, diodes, inductor, None, 0.0, i_rms)
 
 
@@ -397,12 +445,32 @@ def _active(mains: Mains, v_dc: float, p_in: float, f_sw: float, device: Device,
     return _Shaped(roles, device, v_dc, 0.0, inductor, cap[0], 0.0, i_rms)
 
 
+def _t_type(mains: Mains, v_dc: float, p_in: float, f_sw: float, device: Device, henry) -> _Shaped:
+    """An active front end on T-type legs, every position the part under test. The inductor's
+    ripple is taken as half what two-level legs leave at the same link, frequency and
+    inductance, which is exact for a leg's worst instant."""
+    i_rms = p_in / (3 * mains.v_phase)
+    index = 2 * np.sqrt(2) * mains.v_phase / v_dc
+    wave = waveform(i_rms, index, -1.0, SAMPLES, Pwm.space_vector)
+    per_henry = links.phase_ripple(phase_leg_roles(wave, 6, Pwm.space_vector), v_dc, f_sw, 1.0)
+    assert per_henry is not None  # six alike legs: it is worked out
+    worst = float(per_henry.max()) / 2
+    i_peak = float(np.sqrt(2) * i_rms)
+    if henry is None:
+        henry = worst / (RIPPLE * i_peak)
+    swing = worst / henry
+    inductor = Inductor(henry, 3, i_peak + swing / 2, float(np.sqrt(i_rms**2 + swing**2 / 24)), swing)
+    roles = three_level.leg_roles("t_type", wave)
+    return _Shaped(roles, device, v_dc / 2, 0.0, inductor, None, 0.0, i_rms, v_stood=v_dc)
+
+
 _SHAPED = {
-    "boost": lambda m, v, p, f, d, h: _boost(m, v, p, f, d, 1, h),
-    "interleaved": lambda m, v, p, f, d, h: _boost(m, v, p, f, d, 2, h),
+    "boost": lambda m, v, p, f, d, h: _boost(m, v, p, f, d, _Cells(1, h)),
+    "interleaved": lambda m, v, p, f, d, h: _boost(m, v, p, f, d, _Cells(2, h)),
     "totem_pole": _totem_pole,
     "vienna": _vienna,
     "active": _active,
+    "t_type": _t_type,
 }
 
 
@@ -537,20 +605,23 @@ def _six_pulse(mains: Mains, p_link: float) -> FrontEnd:
     )
 
 
-def _conditions(op: OperatingPoint, v_switched: float, i_line: float, f_sw: float, mains: Mains) -> OperatingPoint:
+def _conditions(op: OperatingPoint, shaped: _Shaped, f_sw: float, mains: Mains) -> OperatingPoint:
     """The inverter's conditions with this stage's own voltage, frequency and current: the
-    same gate drive, dead time and cooling."""
-    return replace(
-        op, v_dc=v_switched, i_rms=i_line, modulation_index=0.0, power_factor=1.0, f_sw=f_sw, f_out=mains.f,
-        pwm=Pwm.sine, n_steps=SAMPLES,
+    same gate drive, dead time and cooling. A part that stands more than it switches is held
+    to its rating on what it stands."""
+    at = replace(
+        op, v_dc=shaped.v_switched, i_rms=shaped.i_line, modulation_index=0.0, power_factor=1.0, f_sw=f_sw,
+        f_out=mains.f, pwm=Pwm.sine, n_steps=SAMPLES,
     )  # fmt: skip
+    return at if shaped.v_stood is None else replace(at, v_dc_peak=max(shaped.v_stood, op.v_top))
 
 
 def _shaped_notes(kind: Topology, device: Device, shaped: _Shaped) -> list[str]:
     notes = [
         "The current is taken as shaped to a sine in phase with the mains: what the stage's own "
         "control leaves of distortion is not counted here.",
-        "The inductor is taken as ideal: what its copper and core lose is not counted.",
+        "The inductor is built on the usual cores and materials by their class figures, and loses with the "
+        "ripple it carries at each instant of the mains.",
     ]
     if kind.id in ("boost", "interleaved"):
         notes.append(
@@ -562,6 +633,13 @@ def _shaped_notes(kind: Topology, device: Device, shaped: _Shaped) -> list[str]:
             f"The rectifying diodes are taken at {FAST_DROP:g} V each, with no recovery. "
             "What the link capacitors carry is not worked out for three levels."
         )
+    if kind.id == "t_type":
+        notes.append(
+            "Every position is the part under test, which stands the whole link as an outer switch and "
+            "commutates half of it: an inner switch rated for half the link would lose less. The inductors' "
+            "ripple is taken as half a two-level leg's. What the link capacitors carry is not worked out for "
+            "three levels."
+        )
     if kind.id == "totem_pole" and len({r.leg for r in shaped.roles}) > 1:
         notes.append("The slow leg is taken as the same part as the fast leg.")
     if shaped.device is not device:
@@ -569,21 +647,75 @@ def _shaped_notes(kind: Topology, device: Device, shaped: _Shaped) -> list[str]:
     return notes
 
 
+@dataclass(frozen=True)
+class Chosen:
+    """What of the stage was chosen for it; each left out is the stage's usual."""
+
+    v_dc: float | None = None  # V the link is held at, where the stage holds one; a rectifier's follows from the mains
+    f_sw: float | None = None  # Hz
+    capacitance: float | None = None  # F on the link
+    inductance: float | None = None  # H of the stage's inductor
+    built: Built | None = None  # what its inductor is built for; left out, a tenth over the power asked
+
+
+AS_USUAL = Chosen()
+
+
+@dataclass(frozen=True)
+class Sized:
+    """A shaping stage at a power, before its switches are solved."""
+
+    henry: float  # its inductor's
+    cap_rms: float  # A rms it leaves on the link's capacitor
+    cap_slow: float  # A rms of that at twice the mains' frequency
+
+
+BUILT_OVER = 1.1
+
+
+@dataclass(frozen=True)
+class _Feeds:
+    """What an inductor's duty is read from: the switching frequency, the mains, and what it is built for."""
+
+    f_sw: float
+    mains: Mains
+    built: Built
+
+
+def _coils(now: Inductor, base: Inductor, feeds: _Feeds) -> Wound:
+    """The stage's inductors, built for the currents of the power they are built for (`base`)
+    with room on the mains' peak, and judged on what they carry now."""
+    f_sw, mains, built = feeds.f_sw, feeds.mains, feeds.built
+
+    def duty(i: Inductor, room: float, t_air: float) -> inductors.Duty:
+        slow_peak = i.i_peak - i.ripple / 2
+        return inductors.Duty(
+            i.henry, room * slow_peak + i.ripple / 2, i.i_rms, i.ripple, f_sw, t_air, profile=i.profile,
+            moving_air=built.moving_air, slow=(mains.f, slow_peak),
+        )  # fmt: skip
+
+    name = "inductors" if now.count > 1 else "inductor"
+    return passives.an_inductor(
+        duty(base, built.room, built.t_air), duty(now, 1.0, built.air_now.t), now.count, ("inductor", name)
+    )
+
+
+def sized(device: Device, mains: Mains, topology: str, power: float, chosen: Chosen = AS_USUAL) -> Sized:
+    """What a shaping stage is sized by at a power drawn, with no switch solved: its inductance
+    and what it leaves on the link's capacitor."""
+    kind = _known(topology, mains)
+    v_dc = link_voltage(mains, topology) if chosen.v_dc is None else chosen.v_dc
+    f_sw = default_frequency(device, mains) if chosen.f_sw is None else chosen.f_sw
+    shaped = _SHAPED[kind.id](mains, v_dc, power, f_sw, device, chosen.inductance)
+    return Sized(shaped.inductor.henry, float(shaped.cap_rms or 0.0), float(shaped.cap_slow))
+
+
 def solve(
-    device: Device | None,
-    mains: Mains,
-    topology: str,
-    p_link: float,
-    op: OperatingPoint,
-    *,
-    v_dc: float | None = None,
-    f_sw: float | None = None,
-    capacitance: float | None = None,
-    inductance: float | None = None,
+    device: Device | None, mains: Mains, topology: str, p_link: float, op: OperatingPoint, chosen: Chosen = AS_USUAL
 ) -> FrontEnd:
     """The front end at one power given to the link, W. op is the inverter's operating point:
-    its gate drive, dead time and cooling are this stage's too. v_dc is the link's voltage where
-    the stage holds one (left out: its usual one); a rectifier's follows from the mains."""
+    its gate drive, dead time and cooling are this stage's too."""
+    v_dc, f_sw, capacitance, inductance = chosen.v_dc, chosen.f_sw, chosen.capacitance, chosen.inductance
     kind = _known(topology, mains)
     if not np.isfinite(p_link) or p_link < 0:
         raise Refusal("the front end is worked out for a power the link draws from the mains, and that is not one")
@@ -601,19 +733,24 @@ def solve(
         )
     f_sw = default_frequency(device, mains) if f_sw is None else f_sw
     build = _SHAPED[kind.id]
-    p_in, shaped, result = p_link, None, None
+    p_in, shaped, result, base, coils = p_link, None, None, None, None
+    built = chosen.built or Built(BUILT_OVER * p_link)
+    feeds = _Feeds(f_sw, mains, built)
     for _ in range(4):  # what the stage loses is drawn from the mains too
         shaped = build(mains, v_dc, p_in, f_sw, device, inductance)
+        inductance = shaped.inductor.henry  # sized on the first pass, kept: it is one part
+        # The same inductance at the power it is built for: the currents it is wound for.
+        base = base or build(mains, v_dc, built.power, f_sw, device, inductance).inductor
         result = solve_roles(
             shaped.device,
             shaped.roles,
-            _conditions(op, shaped.v_switched, shaped.i_line, f_sw, mains),
-            period=1.0 / mains.f,
-            p_out=p_link,
+            _conditions(op, shaped, f_sw, mains),
+            Span(period=1.0 / mains.f, p_out=p_link),
         )
-        p_in = p_link + result.p_inverter + shaped.diodes
-    assert shaped is not None and result is not None
-    at = _conditions(op, shaped.v_switched, shaped.i_line, f_sw, mains)
+        coils = _coils(shaped.inductor, base, feeds)
+        p_in = p_link + result.p_inverter + shaped.diodes + coils.loss
+    assert shaped is not None and result is not None and coils is not None
+    at = _conditions(op, shaped, f_sw, mains)
     slow = float(shaped.cap_slow)
     return FrontEnd(
         topology=kind.id,
@@ -637,4 +774,5 @@ def solve(
         stage=result,
         op=at,
         notes=_shaped_notes(kind, device, shaped),
+        wound=[coils],
     )

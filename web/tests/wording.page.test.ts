@@ -24,7 +24,7 @@ beforeEach(() => {
   app.setup = structuredClone(setup);
   app.state = initial(setup);
   Object.assign(app.state, { devices: ["example-mosfet", "example"], added: ["example-mosfet", "example"] });
-  Object.assign(app.state, { reached: 4, step: 4, focus: "example-mosfet", tab: "proposal" });
+  Object.assign(app.state, { reached: 7, step: 7, focus: "example-mosfet", tab: "proposal" });
   const proposal = structuredClone(answers.proposal) as unknown as Proposal;
   Object.assign(res, { stage: answers.stage.stage, advice: null, proposal, cycle: null });
   res.blocked = res.fault = res.waiting = null;
@@ -76,7 +76,7 @@ describe("the words of the results", () => {
   });
   it("offers a datasheet PDF only where this page reads one", () => {
     vi.spyOn(api, "mode").mockReturnValue("browser");
-    app.state.step = 0;
+    app.state.step = 3;
     renderPanel(true);
     const drop = document.querySelector("#drop")!.textContent;
     expect(drop).toContain("This page does not read a datasheet PDF");

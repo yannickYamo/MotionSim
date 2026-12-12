@@ -53,9 +53,9 @@ beforeEach(() => {
   Object.assign(app.state, {
     devices: ["example-mosfet"],
     added: ["example-mosfet"],
-    reached: 4,
-    step: 4,
-    visited: [0, 1, 2, 3, 4],
+    reached: 7,
+    step: 7,
+    visited: [0, 2, 3, 4, 5, 6, 7],
   });
   Object.assign(res, { stage: answers.stage.stage, advice: null, proposal: answers.proposal, cycle: null });
   res.blocked = res.fault = res.waiting = null;
@@ -191,7 +191,7 @@ describe("the switching event", () => {
       "Gate resistance on 80 Ω, chosen to hold the edges to 5 V/ns for a motor on a cable — raise the limit.",
     );
     press(way);
-    expect(app.state.step).toBe(2);
+    expect(app.state.step).toBe(5);
     expect(document.querySelector<HTMLDetailsElement>('details[data-fold="gate"]')!.open).toBe(true);
     const focused = document.activeElement as HTMLInputElement;
     expect(focused.dataset.edgeLimit).toBe("");

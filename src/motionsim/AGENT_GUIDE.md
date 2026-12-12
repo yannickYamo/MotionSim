@@ -153,6 +153,7 @@ and is named in `refusals` at the top.
 | The comparison in a spreadsheet? | `--csv table.csv`: a row a device, a row a motor |
 | A setting swept (frequency, voltage, cooling)? | run the design once for each value; each run is independent |
 | How fast does it switch, and how far does it overshoot and ring? | `motionsim event design.yaml --json` (`--layout` a file from `motionsim template layout`); read `turn_on`, `turn_off` and `assumed` |
+| Will a battery power unit (pack, boost, inverter making AC, chargers, 12 V supply) do its job? | `motionsim unit init -o unit.yaml`, edit it, `motionsim unit run unit.yaml --json`; read `outcome`, `said`, then each of `interactions` that is not `ok` and `first`. Exit 0 passes, 3 does not, 4 undecided. `motionsim unit control` runs its controls through time; `motionsim unit export-c unit.yaml -o unit_c.zip` writes them as C |
 
 Single questions also have their own commands (`motionsim --help`): `simulate`, `motor`,
 `map`, `propose`, `compare`, `recommend`, `cycle`, `max-current`, `trajectory`, `advise`.

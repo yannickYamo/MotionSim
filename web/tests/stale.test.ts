@@ -193,6 +193,51 @@ describe("the loads offered for a part", () => {
     await settle();
     expect(app.state.loadKind).toBe("drum");
   });
+
+  it("are put in again when a design comes onto the page without its own load, the loads already held", async () => {
+    // The session's design put on the page mid-walk (adoptDesign) comes with no load of its own,
+    // while the loads for this design point are already held: the application's load is put in again,
+    // and with it what its drive does on a trip, or the motor would be judged by another product's drive.
+    const id = "example";
+    const suit = {
+      ...suits[id],
+      application: { id: "drum", label: "Washing machine", start: "sensor", supply: "one-way" },
+    } as Suggest;
+    const offered = (answers.loads.loads as LoadPreset[]).map((p) =>
+      p.id === "drum" ? { ...p, trip_short: true } : p,
+    );
+    app.state = atResults(id);
+    app.state.step = LOAD - 4; // the design, before any load step
+    mock.suggest.mockResolvedValue(suit);
+    mock.loads.mockResolvedValue({ loads: offered });
+    await suggestFor();
+    await presetsFor();
+    await settle();
+    expect(app.state.loadKind).toBe("drum");
+    const asked = mock.loads.mock.calls.length;
+    app.state = { ...app.state, loadKind: "", conditions: { ...app.state.conditions, trip_short: "" } };
+    await presetsFor();
+    await settle();
+    expect(mock.loads.mock.calls.length).toBe(asked); // the same design point: not asked again
+    expect(app.state.loadKind).toBe("drum");
+    expect(app.state.conditions.trip_short).toBe("1");
+    // Another product's load, come with the session's design: its own application's again.
+    app.state = {
+      ...app.state,
+      loadKind: "joint",
+      loadUsual: true,
+      conditions: { ...app.state.conditions, trip_short: "" },
+    };
+    await presetsFor();
+    await settle();
+    expect(app.state.loadKind).toBe("drum");
+    expect(app.state.conditions.trip_short).toBe("1");
+    // A load the person picked stands.
+    app.state = { ...app.state, loadKind: "joint", loadPicked: "joint" };
+    await presetsFor();
+    await settle();
+    expect(app.state.loadKind).toBe("joint");
+  });
 });
 
 describe("the full-screen plot of an edge", () => {
@@ -213,7 +258,7 @@ describe("the full-screen plot of an edge", () => {
 describe("a note that the browser keeps nothing", () => {
   it("stands beside the refusal, the setup note and Try again, never in their place", () => {
     answered();
-    app.state.step = 2;
+    app.state.step = 5;
     res.blocked = new Refused("the supply is below what the motor needs", "raise it", "v_dc");
     ui.setupNote = { bad: true, text: "x.json names a part it does not carry" };
     ui.fetchFault = { what: "report", text: "The printed report could not be fetched" };

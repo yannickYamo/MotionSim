@@ -12,7 +12,17 @@ from motionsim.engine.modulation import Pwm
 from motionsim.engine.notes import Code, Note
 from motionsim.errors import FigureError
 from motionsim.motor import pmsm
-from motionsim.motor.base import _Machine, _rad_s, _sinusoidal_stage, brentq, replace_notes
+from motionsim.motor.base import (
+    Bridge,
+    Power,
+    Sine,
+    Winding,
+    _Machine,
+    _rad_s,
+    _sinusoidal_stage,
+    brentq,
+    replace_notes,
+)
 from motionsim.motor.stage import Stage, Unreachable
 from motionsim.text import written
 
@@ -118,20 +128,28 @@ class Pmsm(_Machine):
             ld, lq = ld / fallen, lq / fallen
         axes = (ld, lq, float(np.arctan2(s.v_q, s.v_d))) if ld != lq and s.v_peak > 0 else None
         return _sinusoidal_stage(
-            i_rms=s.i_rms,
-            v_peak=s.v_peak,
-            power_factor=s.power_factor,
-            f_out=s.f_out,
-            v_dc=v_dc,
-            pwm=pwm,
-            legs=3,
-            p_shaft=s.p_shaft,
-            p_loss=s.p_copper,
+            Sine(
+                i_rms=s.i_rms,
+                v_peak=s.v_peak,
+                power_factor=s.power_factor,
+                f_out=s.f_out,
+            ),
+            Bridge(
+                v_dc=v_dc,
+                pwm=pwm,
+                legs=3,
+                leg_voltage=v_dc / 2,
+            ),
+            Power(
+                p_shaft=s.p_shaft,
+                p_loss=s.p_copper,
+            ),
             summary=[("field weakening", float(s.field_weakening), "yes/no")],
             notes=[],
-            leg_voltage=v_dc / 2,
-            l_phase=(ld + lq) / 2,
-            axes=axes,
+            winding=Winding(
+                l_phase=(ld + lq) / 2,
+                axes=axes,
+            ),
         )
 
 
@@ -246,15 +264,22 @@ class SynRm(_Machine):
         v_pk = float(np.hypot(v_d, v_q))
         power = 1.5 * (v_d * i_d + v_q * i_q)
         return _sinusoidal_stage(
-            i_rms=i_pk / np.sqrt(2),
-            v_peak=v_pk,
-            power_factor=float(power / (1.5 * v_pk * i_pk)) if v_pk * i_pk > 0 else 1.0,
-            f_out=float(self.pole_pairs * _rad_s(rpm) / (2 * np.pi)),
-            v_dc=v_dc,
-            pwm=pwm,
-            legs=3,
-            p_shaft=torque * _rad_s(rpm),
-            p_loss=1.5 * self.rs * i_pk**2,
+            Sine(
+                i_rms=i_pk / np.sqrt(2),
+                v_peak=v_pk,
+                power_factor=float(power / (1.5 * v_pk * i_pk)) if v_pk * i_pk > 0 else 1.0,
+                f_out=float(self.pole_pairs * _rad_s(rpm) / (2 * np.pi)),
+            ),
+            Bridge(
+                v_dc=v_dc,
+                pwm=pwm,
+                legs=3,
+                leg_voltage=v_dc / 2,
+            ),
+            Power(
+                p_shaft=torque * _rad_s(rpm),
+                p_loss=1.5 * self.rs * i_pk**2,
+            ),
             summary=[("field weakening", float(weakening), "yes/no")],
             notes=[
                 Note(
@@ -263,8 +288,9 @@ class SynRm(_Machine):
                     "reluctance motor: inductances taken as constant, so saturation is not modelled",
                 )
             ],
-            leg_voltage=v_dc / 2,
-            l_phase=(self.ld + self.lq) / 2,
+            winding=Winding(
+                l_phase=(self.ld + self.lq) / 2,
+            ),
         )
 
 
@@ -330,21 +356,29 @@ class Induction(_Machine):
         stator = 1.5 * self.rs * i_pk**2
         rotor = 1.5 * self.rr * (self.lm / lr * i_q) ** 2
         return _sinusoidal_stage(
-            i_rms=float(i_pk / np.sqrt(2)),
-            v_peak=float(v_pk),
-            power_factor=float(power / (1.5 * v_pk * i_pk)) if v_pk * i_pk > 0 else 1.0,
-            f_out=float(w / (2 * np.pi)),
-            v_dc=v_dc,
-            pwm=pwm,
-            legs=3,
-            p_shaft=torque * _rad_s(rpm),
-            p_loss=stator + rotor,
+            Sine(
+                i_rms=float(i_pk / np.sqrt(2)),
+                v_peak=float(v_pk),
+                power_factor=float(power / (1.5 * v_pk * i_pk)) if v_pk * i_pk > 0 else 1.0,
+                f_out=float(w / (2 * np.pi)),
+            ),
+            Bridge(
+                v_dc=v_dc,
+                pwm=pwm,
+                legs=3,
+                leg_voltage=v_dc / 2,
+            ),
+            Power(
+                p_shaft=torque * _rad_s(rpm),
+                p_loss=stator + rotor,
+            ),
             summary=[
                 ("field weakening", float(weakening), "yes/no"),
                 ("slip frequency", float((w - self.pole_pairs * _rad_s(rpm)) / (2 * np.pi)), "Hz"),
             ],
             notes=[],
-            leg_voltage=v_dc / 2,
-            # What the switching sees is the leakage: the magnetising branch is far slower.
-            l_phase=self.lls + self.lm * self.llr / (self.lm + self.llr),
+            winding=Winding(
+                # What the switching sees is the leakage: the magnetising branch is far slower.
+                l_phase=self.lls + self.lm * self.llr / (self.lm + self.llr),
+            ),
         )

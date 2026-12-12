@@ -1,0 +1,524 @@
+/* The product in view: the line model laid over the drawing's plate, in the same box, so nothing
+   below it moves when it comes. The lit bench: graphite at rest, neon for the part under work.
+   The model draws above a strip that holds its doors, so no door covers it. */
+
+.plate-box {
+  position: relative;
+  container-type: inline-size;
+  container-name: model-box;
+}
+.plate-box > .plate {
+  width: 100%;
+}
+/* On the answer the strip's room is kept from the start, so nothing moves when the model comes. */
+body[data-at="7"] .plate-box,
+.plate-box[data-level="product"],
+.plate-box[data-level="board"],
+.plate-box[data-level="stage"],
+.plate-box[data-level="schematic"] {
+  padding-bottom: 56px;
+}
+body[data-at="7"] .plate-box + .swipe-hint,
+.plate-box[data-level="product"] + .swipe-hint,
+.plate-box[data-level="board"] + .swipe-hint,
+.plate-box[data-level="stage"] + .swipe-hint,
+.plate-box[data-level="schematic"] + .swipe-hint {
+  display: none;
+}
+.model {
+  /* The power neon of palette.ts NEON.power: the block in focus. */
+  --neon-power: #ff4d1f;
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  background: var(--ground);
+}
+.model[hidden] {
+  display: none;
+}
+.model-canvas {
+  position: absolute;
+  inset: 0 0 var(--strip, 56px);
+  width: 100%;
+  height: calc(100% - var(--strip, 56px));
+  opacity: 0;
+  transition: opacity var(--dur-2) var(--ease-ui);
+}
+.model.is-ready .model-canvas {
+  opacity: 1;
+}
+/* The drawing another product replaces: it fades out under the new one drawing in (swap.ts). */
+.model .model-canvas.is-leaving {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 300ms var(--ease-ui);
+}
+/* Drawn while below the fold: kept blank until it is scrolled to, then it fades in as it draws in. */
+.model.is-waiting .model-canvas {
+  opacity: 0;
+}
+.model-flat path {
+  stroke-linecap: round;
+}
+/* At the schematic the board has turned into the page's own drawing: the model steps aside. */
+.plate-box[data-level="schematic"] .model {
+  background: transparent;
+  border-color: transparent;
+  pointer-events: none;
+}
+.plate-box[data-level="schematic"] .model-canvas {
+  opacity: 0;
+}
+.model-ui {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.model-top {
+  position: absolute;
+  inset: var(--s3) var(--s3) auto;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--s3);
+}
+.model-crumbs,
+.model-doors,
+.model-card {
+  pointer-events: auto;
+}
+.model-crumbs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  border-radius: var(--r);
+  background: rgb(20 19 16 / 0.72);
+}
+.model-crumb,
+.model-door,
+.model-act {
+  min-height: 32px;
+  padding: 0 var(--s3);
+  border: 1px solid transparent;
+  border-radius: var(--r);
+  background: transparent;
+  color: var(--ink-3);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.model-crumb + .model-crumb::before {
+  content: "/";
+  margin-right: var(--s2);
+  color: var(--line-strong);
+}
+.model-crumb[aria-current] {
+  color: var(--ink);
+}
+/* The part you are on: its state through the whole card, in words and why, never colour alone. */
+.model-card {
+  max-width: min(320px, 46cqi);
+  padding: var(--s3);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  background: rgb(20 19 16 / 0.9);
+}
+.model-card.is-ok {
+  border-color: color-mix(in oklab, var(--ok) 45%, var(--line));
+}
+.model-card.is-caution {
+  border-color: color-mix(in oklab, var(--caution) 60%, transparent);
+  background: color-mix(in oklab, var(--caution) 12%, rgb(20 19 16 / 0.92));
+}
+.model-card.is-fail {
+  border-color: color-mix(in oklab, var(--fail) 65%, transparent);
+  background: color-mix(in oklab, var(--fail) 13%, rgb(20 19 16 / 0.92));
+}
+.model-card-head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s2);
+  margin: 0;
+  color: var(--ink);
+  font-size: 14px;
+}
+.model-why {
+  margin: var(--s1) 0 0;
+  color: var(--ink-2);
+  font-size: 13px;
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+.model-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  margin: var(--s3) 0 0;
+}
+.model-act {
+  border-color: var(--line-strong);
+  color: var(--ink);
+}
+/* The lit part is the screen's orange: the card's presses stay outlined beside it. */
+.model-act.primary {
+  min-height: 32px;
+  background: transparent;
+  color: var(--ink);
+  border-color: #ff714c;
+  font-weight: 500;
+}
+.model-act.primary:hover {
+  background: rgb(255 90 31 / 0.12);
+}
+.model-act:hover,
+.model-crumb:hover {
+  color: var(--ink);
+  border-color: var(--line-strong);
+}
+/* The strip of blocks and places wraps onto a second row where they do not all fit: no press is
+   ever cut by the edge (7e, Part C). The drawing's area gives the strip its height (--strip). */
+.model-doors {
+  position: absolute;
+  inset: auto 0 0;
+  min-height: 56px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  align-content: center;
+  gap: var(--s1);
+  padding: 6px var(--s2);
+  border-top: 1px solid var(--line);
+  background: rgb(20 19 16 / 0.94);
+}
+.model-door {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 8px;
+  flex: none;
+  color: var(--ink-2);
+  border-color: var(--line);
+}
+.model-door:hover {
+  color: var(--ink);
+  border-color: var(--line-strong);
+}
+.model-door[aria-pressed="true"] {
+  color: var(--ink);
+  border-color: #ff714c;
+}
+.model-door.is-caution {
+  border-color: color-mix(in oklab, var(--caution) 55%, transparent);
+  background: color-mix(in oklab, var(--caution) 12%, transparent);
+}
+.model-door.is-fail {
+  border-color: color-mix(in oklab, var(--fail) 60%, transparent);
+  background: color-mix(in oklab, var(--fail) 13%, transparent);
+}
+.model-sep {
+  flex: none;
+  width: 1px;
+  height: 24px;
+  margin: 0 2px;
+  background: var(--line);
+}
+.model-end {
+  color: var(--ink);
+}
+.model-state {
+  font-size: 12px;
+}
+.model-state.ok {
+  display: inline-flex;
+  color: var(--ok);
+}
+.model-state .icon {
+  width: 14px;
+  height: 14px;
+}
+.model-state.caution {
+  color: var(--caution);
+}
+.model-state.fail {
+  color: var(--fail);
+}
+.model-crumb:active,
+.model-door:active,
+.model-act:active {
+  transform: scale(0.97);
+}
+.model-morph {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.model-morph i {
+  position: absolute;
+  border: 1.5px solid #ff714c;
+  border-radius: 2px;
+  background: rgb(255 90 31 / 0.18);
+  box-shadow: 0 0 10px rgb(255 90 31 / 0.6);
+  transform-origin: center;
+}
+/* The schematic the board turns into, in the lit bench's weight: the wires a step quieter, the
+   door's own symbols (and only those: data-lit, set by morph3's light) in the neon its part had
+   on the board. Topology, symbols and words are the drawing's own. */
+.plate-box[data-level="schematic"] .schematic .wire {
+  stroke: var(--ink-2);
+  stroke-width: 1.2;
+}
+.plate-box[data-level="schematic"] #plate [data-lit]:is(path, circle, rect),
+.plate-box[data-level="schematic"] #plate [data-lit] :is(path, circle, rect):not(.heat) {
+  stroke: #ff714c;
+}
+.plate-box[data-level="schematic"] #plate [data-lit] :is(.solid, .shaft, .brush, .bar, .motor-mark) {
+  fill: #ff714c;
+}
+.plate-box[data-level="schematic"] .plate {
+  background: var(--ground);
+}
+.plate-box[data-level="schematic"] .model-top {
+  display: none;
+}
+.model-back {
+  color: var(--ink);
+  border-color: #ff714c;
+}
+.plate-box[data-level="schematic"] .model-card {
+  display: none;
+}
+@container model-box (max-width: 560px) {
+  .model-doors {
+    min-height: 64px;
+  }
+  .model-canvas {
+    inset: 0 0 var(--strip, 64px);
+    height: calc(100% - var(--strip, 64px));
+  }
+  .model-door,
+  .model-crumb,
+  .model-act,
+  .model-act.primary {
+    min-height: 44px;
+  }
+  /* The schematic fits the phone's box rather than running off its side. */
+  .plate-box[data-level="schematic"] .schematic {
+    min-width: 0;
+    width: 100%;
+  }
+  .model-top {
+    flex-direction: column;
+    inset: var(--s2) var(--s2) auto;
+  }
+  /* The card's presses stand beside its name, its why under both: the card takes as little of
+     the drawing's height as it can, and the part is framed under it. */
+  .model-card {
+    max-width: 100%;
+    padding: var(--s1) var(--s2);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: var(--s3);
+  }
+  .model-card-head {
+    grid-area: 1 / 1;
+  }
+  .model-acts {
+    grid-area: 1 / 2;
+    flex-wrap: nowrap;
+    margin: 0;
+  }
+  .model-why {
+    grid-area: 2 / 1 / 3 / 3;
+    margin-bottom: var(--s1);
+  }
+  .model-why {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+}
+@media (max-width: 600px) {
+  body[data-at="7"] .plate-box,
+  .plate-box[data-level="product"],
+  .plate-box[data-level="board"],
+  .plate-box[data-level="stage"],
+  .plate-box[data-level="schematic"] {
+    padding-bottom: 64px;
+  }
+  /* A phone's presses on the drawing are whole touch targets, whatever box the drawing is in. */
+  .model-door,
+  .model-crumb,
+  .model-act,
+  .model-act.primary {
+    min-height: 44px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .model-canvas {
+    transition: none;
+  }
+}
+/* At the schematic the strip leads with the way back; the places at its end wait for the
+   product's levels, so the strip fits its box without hiding a press past its edge. */
+.plate-box[data-level="schematic"] .model-end,
+.plate-box[data-level="schematic"] .model-sep:has(+ .model-end) {
+  display: none;
+}
+
+/* Before the design, the strip says what is drawn so far, in the doors' room. */
+.model-shaping p {
+  margin: 0;
+  padding: 0 var(--s2);
+  font-size: var(--t-small);
+  color: var(--ink-2);
+}
+/* A block of the design in focus: its name over its part, in the power neon on the ground. */
+.model-focus {
+  position: absolute;
+  top: 0;
+  left: 0;
+  margin: 0;
+  padding: 3px var(--s2);
+  border: 1px solid color-mix(in oklab, var(--neon-power) 55%, transparent);
+  border-radius: var(--r);
+  background: rgb(20 19 16 / 0.92);
+  color: var(--neon-power);
+  font-size: 13px;
+  line-height: 18px;
+  white-space: nowrap;
+  pointer-events: none;
+  transition: opacity 120ms var(--ease-ui);
+}
+/* Leaving as the camera moves: a short fade out, faster than the fade in (never gone in one frame). */
+.model-focus.is-moving {
+  opacity: 0;
+  transition: opacity 100ms ease-out;
+}
+.model-focus.is-leaving {
+  opacity: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .model-focus,
+  .model-focus.is-moving {
+    transition: none;
+  }
+}
+
+@media (min-width: 901px) {
+  .model-doors {
+    gap: 3px;
+  }
+  .model-door {
+    gap: 3px;
+    font-size: 12.5px;
+    padding: 0 6px;
+  }
+}
+
+/* On the application and what it must do, nothing stands under the drawing: the product takes
+   the column's height, framed to fill it, so the column beside is never set against an empty one. */
+@media (min-width: 1024px) {
+  body[data-at="0"] .plate-box,
+  body[data-at="1"] .plate-box {
+    min-height: calc(100dvh - 160px);
+  }
+  /* On the design and its blocks the product fills the column above its one row of loss tiles:
+     a boxed drawing over an empty half reads as a page not finished. The schematic keeps its plate. */
+  :is(body[data-at="2"], body[data-at="3"], body[data-at="4"], body[data-at="5"], body[data-at="6"])
+    .plate-box:is([data-level="product"], [data-level="board"], [data-level="stage"]) {
+    min-height: calc(100dvh - 230px);
+  }
+}
+
+/* The open door's links: each figure at the link's far end, tied by a leader, and over each link
+   an unseen wide stroke a pointer finds it by. They come and go with the links (linkdraw3.ts). */
+.model-links {
+  position: absolute;
+  top: 0;
+  left: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+.model-link {
+  transition: opacity var(--dur-link) var(--ease-ui);
+}
+.model-link.is-entering,
+.model-link.is-leaving {
+  opacity: 0;
+}
+.model-link.is-back {
+  opacity: 0.45;
+}
+.model-link-hit {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 14px;
+  pointer-events: stroke;
+  cursor: pointer;
+}
+.model-link-leader {
+  fill: none;
+  stroke: color-mix(in oklab, var(--neon-power) 70%, transparent);
+  stroke-width: 1px;
+}
+.model-link.is-hot .model-link-leader {
+  stroke: var(--neon-power);
+}
+.model-link-dot {
+  fill: var(--neon-power);
+}
+/* A callout's words stand in their column, outside the product: no backing over the drawing, the
+   box only its hit area. The link carries the orange, the words the ink (DESIGN "Drawing"). */
+.model-link-box {
+  fill: transparent;
+  pointer-events: all;
+  cursor: pointer;
+}
+.model-link.is-hot .model-link-said {
+  fill: var(--ink);
+}
+/* The detail card: the board drawn again (WebGL, inset3.ts) under a hairline frame, a box round
+   the board on the product and one leader between them, in the second ink, as a manual's detail. */
+.model-inset {
+  pointer-events: none;
+  transition: opacity var(--dur-link) var(--ease-ui);
+}
+.model-inset.is-entering,
+.model-inset.is-leaving {
+  opacity: 0;
+}
+.model-inset-card,
+.model-inset-ring {
+  fill: none;
+  stroke: var(--ink-3);
+  stroke-width: 1px;
+  rx: 4px;
+}
+.model-inset-leader {
+  fill: none;
+  stroke: var(--ink-3);
+  stroke-width: 1px;
+}
+.model-link-said {
+  fill: var(--ink);
+}
+.model-link-said {
+  fill: var(--ink-2);
+  font:
+    500 12.5px "Funnel Sans",
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  dominant-baseline: central;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .model-link,
+  .model-inset {
+    transition: none;
+  }
+}

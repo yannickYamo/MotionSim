@@ -84,9 +84,11 @@ body:has(#chat-panel) .lab-ask {
     border-color var(--dur-1) var(--ease-out),
     color var(--dur-1) var(--ease-out);
 }
-.chat-example:hover {
-  border-color: var(--line-strong);
-  color: var(--ink);
+@media (hover: hover) and (pointer: fine) {
+  .chat-example:hover {
+    border-color: var(--line-strong);
+    color: var(--ink);
+  }
 }
 /* Where it cannot answer, said before anything is typed: the caution's icon and word. */
 .chat-unready {

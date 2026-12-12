@@ -17,7 +17,7 @@ beforeEach(() => {
   connect();
   app.setup = structuredClone(setup);
   app.state = initial(setup);
-  Object.assign(app.state, { devices: ["example-mosfet"], added: ["example-mosfet"], reached: 4, step: 3 });
+  Object.assign(app.state, { devices: ["example-mosfet"], added: ["example-mosfet"], reached: 7, step: 6 });
   Object.assign(res, { stage: answers.stage.stage, advice: null, proposal: answers.proposal, cycle: null });
   res.blocked = res.fault = res.waiting = null;
   ui.notes.clear();
@@ -58,7 +58,7 @@ describe("the load step", () => {
 describe("step 1 once a part is chosen", () => {
   beforeEach(() => {
     app.setup.devices.push({ ...setup.devices[1], id: "mine", name: "Part mine", example: false });
-    Object.assign(app.state, { devices: ["mine"], added: ["mine"], step: 0 });
+    Object.assign(app.state, { devices: ["mine"], added: ["mine"], step: 3 });
   });
   it("shows Your part first, and folds every way to bring another into one", () => {
     renderPanel();
@@ -91,7 +91,7 @@ describe("while the engine starts in the browser", () => {
   it("shows no figures on the motor, supply and load steps that are about to change", () => {
     ui.starting = "Starting the Python runtime";
     try {
-      for (const step of [1, 2, 3]) {
+      for (const step of [4, 5, 6]) {
         app.state.step = step;
         renderPanel();
         expect(document.querySelector('#panel input[data-bind="conditions.v_dc"]'), `step ${step}`).toBeNull();
@@ -99,13 +99,13 @@ describe("while the engine starts in the browser", () => {
         expect(document.querySelector("#panel .lead")!.textContent).toMatch(/still starting in this browser/);
         expect(document.querySelector("#panel .actions .primary")).not.toBeNull();
       }
-      app.state.step = 0;
+      app.state.step = 3;
       renderPanel();
       expect(document.querySelector("#panel .skeleton")).toBeNull();
     } finally {
       ui.starting = null;
     }
-    app.state.step = 2;
+    app.state.step = 5;
     renderPanel();
     expect(document.querySelector('#panel input[data-bind="conditions.v_dc"]')).not.toBeNull();
   });
@@ -113,10 +113,10 @@ describe("while the engine starts in the browser", () => {
 
 describe("the edge limit on the supply step", () => {
   it("is one switch of three in the gate drive's fold, a motor on a cable at first, with why in a line", () => {
-    app.state.step = 2;
+    app.state.step = 5;
     renderPanel();
     const set = document.querySelector("#panel fieldset.edge-limit")!;
-    expect(set.querySelector("legend")!.textContent).toBe("Edge speed limit");
+    expect(set.querySelector("legend")!.textContent).toBe("How fast may the edges be?");
     const radios = [...set.querySelectorAll<HTMLInputElement>('input[type="radio"][data-edge-limit]')];
     expect(radios.map((r) => [r.value, r.closest("label")!.textContent])).toEqual([
       ["cable", "Motor on a cable: 5 V/ns"],
@@ -138,7 +138,7 @@ describe("the edge limit on the supply step", () => {
   it("is picked with one press: kept, sent with the request, and the work done again", async () => {
     const { onChange } = await import("../src/events/choosing");
     const { request } = await import("../src/state");
-    app.state.step = 2;
+    app.state.step = 5;
     renderPanel();
     const none = document.querySelector<HTMLInputElement>('[data-edge-limit][value="none"]')!;
     none.checked = true;

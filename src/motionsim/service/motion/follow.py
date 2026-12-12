@@ -6,7 +6,7 @@ from __future__ import annotations
 import math
 from dataclasses import replace
 from types import SimpleNamespace
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Literal
 
 import numpy as np
 
@@ -45,6 +45,16 @@ def _inrush(data: dict, op: OperatingPoint) -> dict | None:
     return {"energy": found.energy, "peak": found.peak, "time": found.time}
 
 
+def _drawn(run, v_dc: float) -> dict:
+    """A the link gives the stage over the motion: for good (rms over the time) and at the most.
+    What the power path's parts are sized and judged on."""
+    durations = np.array([s.sample.duration for s in run.solved], dtype=float)
+    amps = np.abs(np.asarray(run.dc_power, dtype=float)) / v_dc
+    lasting = float(durations.sum())
+    i_rms = float(np.sqrt((amps**2 * durations).sum() / lasting)) if lasting > 0 else 0.0
+    return {"i_rms": i_rms, "i_peak": float(np.max(amps)) if amps.size else 0.0}
+
+
 def _life(trace, tj, duration: float) -> dict:
     """Thermal-cycling life of the chip that wears out first, from its own temperature
     trace, by a generic model."""
@@ -68,24 +78,34 @@ def _life(trace, tj, duration: float) -> dict:
     }
 
 
-def follow_cycle(m: Motion, op: OperatingPoint | None = None, *, started: bool = True):
+def cannot_follow(problem: str) -> str:
+    """What is said of a motion with an instant past the motor's reach."""
+    return f"the motor cannot follow part of this motion: {problem}"
+
+
+def follow_cycle(
+    m: Motion, op: OperatingPoint | None = None, *, started: bool = True, reach_first: bool | Literal["only"] = False
+):
     """The motion solved instant by instant with temperatures followed through time: the
-    last run of it, and the trace of all of them."""
+    last run of it, and the trace of all of them. reach_first: see transient.follow."""
     from motionsim.engine.mosfet import MissingGateDrive
-    from motionsim.transient import follow
+    from motionsim.transient import Standing, Travel, follow
 
     try:
         return follow(
             m.device,
             m.motor,
-            m.load,
-            m.profile,
             m.op if op is None else op,
-            heatsink=m.sink if op is None else None,
-            repeats=m.repeats,
-            start=m.start if started else None,
-            samples=m.mission if m.mission is not None else m.samples,
-            per_segment=m.per_segment,
+            Travel(
+                m.load,
+                m.profile,
+                per_segment=m.per_segment,
+                samples=m.mission if m.mission is not None else m.samples,
+                start=m.start if started else None,
+                repeats=m.repeats,
+            ),
+            Standing(heatsink=m.sink if op is None else None),
+            reach_first=reach_first,
         )
     except MissingGateDrive as exc:
         raise Refusal(str(exc), GATE_FIX, "v_drive") from None
@@ -123,14 +143,11 @@ def motion_checks(m: Motion, run, reached, link, supply: str) -> list[guard.Chec
     # so the ripple handed on is what lies between the two.
     peak = max(s.heaviest.stage.i_peak for s in run.solved)
     with_ripple = max(s.heaviest.stage.i_peak + (s.heaviest.ripple_pp or 0.0) / 2 for s in run.solved)
-    checks = guard.check(
-        device,
-        op,
-        reached,
-        peak,
+    drive = guard.DriveCurrent(
         i_limit=guard.current_limit(m.motor, max((s.point.ripple_pp or 0.0) for s in run.solved)),
         ripple_pp=2 * (with_ripple - peak),
     )
+    checks = guard.check(device, op, reached, peak, drive=drive)
     checks += dclink.check(link, op.v_dc, device.ratings.v_max, supply=supply)
     hardest, most = _hardest(run), _most_ripple_current(run)
     # The ripple is weighed against the most current of the motion, not the current at the
@@ -152,10 +169,57 @@ def motion_checks(m: Motion, run, reached, link, supply: str) -> list[guard.Chec
         checks.append(few)
     failed = [s for s in run.steps if s.point is None]
     if failed:
-        checks.append(
-            guard.Check(guard.Level.fail, "motion", f"the motor cannot follow part of this motion: {failed[0].problem}")
-        )
+        checks.append(guard.Check(guard.Level.fail, "motion", cannot_follow(failed[0].problem)))
     return checks
+
+
+PACK_FIELDS = {
+    "capacity": ("pack capacity", 0.01, 1e5),
+    "temperature": ("pack temperature", -40, 80),
+    "i_discharge": ("most discharge current", 0.01, 1e5),
+    "i_charge": ("most charging current", 0.0, 1e5),
+    "resistance": ("pack resistance", 1e-6, 100),
+}
+
+
+def _pack(data: dict, v_dc: float):
+    """The battery as the user gave it, or None where no capacity is given: without one the
+    pack cannot be judged, and the supply stays a voltage, as before."""
+    from motionsim import pack
+
+    figures = data.get("pack")
+    if not isinstance(figures, dict) or figures.get("capacity") in (None, ""):
+        return None
+    chemistry = figures.get("chemistry") or "li-ion"
+    if chemistry not in pack.CHEMISTRIES:
+        raise Refusal(f"there is no chemistry called {chemistry}", "li-ion or lfp", "pack_chemistry")
+    if figures.get("absorber") not in (None, "", "resistor", "brakes"):
+        raise Refusal(
+            f"braking the pack cannot take goes to a resistor or the product's brakes, not {figures['absorber']}",
+            "resistor, brakes, or leave it empty",
+            "pack_absorber",
+        )
+    checked = {"chemistry": chemistry, "absorber": figures.get("absorber")}
+    for key, (said, low, high) in PACK_FIELDS.items():
+        value = figures.get(key)
+        if value not in (None, ""):
+            checked[key] = _number(value, said, low=low, high=high, field=f"pack_{key}", unit="")
+    return pack.from_figures(checked, v_dc)
+
+
+def _pack_checks(m: Motion, run, battery) -> list[guard.Check]:
+    """The pack held to the motion, with the motion followed again on the pack nearly empty
+    and sagged under its peak, to say whether the motor still follows it there."""
+    from motionsim import pack
+
+    d = pack.drawn(battery, run.dc_power, [s.sample.duration for s in run.solved])
+    short_of = None
+    if d.v_low is not None and battery.v_cut <= d.v_low < m.op.v_dc:
+        sagged = replace(m.op, v_dc=d.v_low, v_dc_peak=None)
+        again, _ = follow_cycle(m, sagged, started=False)
+        failed = [s for s in again.steps if s.point is None]
+        short_of = failed[0].problem if failed else None
+    return pack.checks(battery, d, short_of)
 
 
 def _hardest(run):
@@ -230,14 +294,15 @@ def _sizing(data: dict, m: Motion, reached) -> dict | None:
     return {"value": needed.value, "lines": needed.lines}
 
 
-def cycle(data: dict, workspace: Workspace) -> dict:
+def cycle(data: dict, workspace: Workspace, *, reach_first: bool | Literal["only"] = False) -> dict:
     """A motor, its load and a motion, followed through time: the junction's trace, the
     energies, how the drive starts, the life the swings leave, and the checks over the
-    whole of it. The one answer to this, for the page, a design and the command line."""
+    whole of it. The one answer to this, for the page, a design and the command line.
+    reach_first, for a search over loads: see transient.follow."""
     from motionsim import dclink
 
     m = motion_inputs(data, workspace)
-    run, trace = follow_cycle(m)
+    run, trace = follow_cycle(m, reach_first=reach_first)
     if not run.solved:
         problem = next(s.problem for s in run.steps if s.problem)
         if any(s.problem == NO_STABLE for s in run.steps):
@@ -259,10 +324,14 @@ def cycle(data: dict, workspace: Workspace) -> dict:
         capacitance=_number(c_link, "DC-link capacitance", low=1e-9, field="c_link") if c_link else None,
     )
     kind = _supply(data)
+    battery = _pack(data["conditions"], m.op.v_dc) if data.get("supply") == "battery" else None
     # A mains front end that returns energy takes it as a battery does, and is said as what it is.
     checks = motion_checks(
         m, run, reached, link, "front-end" if kind == "battery" and data.get("supply") == "mains" else kind
     )
+    if battery is not None:
+        # The pack's own checks say what braking does to it, in place of the general line.
+        checks = [c for c in checks if c.topic != "braking"] + _pack_checks(m, run, battery)
     first, offset = told.first_of(trace, run)
     traces = _traces(m, run, trace, first)
     phases = told.phases_of(run.steps, traces["time"])
@@ -279,6 +348,7 @@ def cycle(data: dict, workspace: Workspace) -> dict:
         "start": m.starting,
         "life": _life(trace, trace.tj[first:], run.duration),
         "inrush": _inrush(data, m.op),
+        "drawn": _drawn(run, m.op.v_dc),
         "summary": cycle_summary(m, run, trace, link, max(hottest(reached), *(reached.tj_peak_range or ()))),
         "checks": _checks(checks),
         **_for_a_reader(m, run, trace, worst, first, offset),

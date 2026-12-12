@@ -19,7 +19,7 @@ from motionsim.event.parts import Assumed, Detail, build
 from motionsim.event.signature import Signature, signature, signature_out
 from motionsim.text import written
 
-__all__ = ["Detail", "Event", "switching_event"]
+__all__ = ["Counted", "Detail", "Event", "switching_event"]
 
 
 @dataclass(frozen=True)
@@ -66,20 +66,28 @@ def _notes(device: Device, on: Edge, off: Edge, used: dict[str, float]) -> list[
     return notes
 
 
+@dataclass(frozen=True)
+class Counted:
+    """The energy the loss model counts for each edge of one switching event."""
+
+    e_on: float  # J at turn-on
+    e_off: float  # J at turn-off
+
+
 def switching_event(
-    device: Device, *, v_dc: float, current: float, tj: float, e_on: float, e_off: float, given: Detail
+    device: Device, *, v_dc: float, current: float, tj: float, counted: Counted, given: Detail
 ) -> Event:
     """Both edges of one switching event at this voltage, current (of one device) and
     junction temperature, each made to lose the energy the loss model counts there."""
     built = build(device, v_dc=v_dc, current=current, tj=tj, given=given)
-    off = calibrated(built.circuit, "off", built.used["rg_off"], e_off)
+    off = calibrated(built.circuit, "off", built.used["rg_off"], counted.e_off)
     c = built.circuit
     if device.switch.kind is ChipKind.igbt:
         # The tail time the turn-off found is the IGBT's: the turn-on fills the same charge.
         from dataclasses import replace
 
         c = replace(c, switch=replace(c.switch, tau_tail=off.tail or c.switch.tau_tail))
-    on = calibrated(c, "on", built.used["rg_on"], e_on)
+    on = calibrated(c, "on", built.used["rg_on"], counted.e_on)
     sig = signature(device.technology, device.switch.kind is ChipKind.igbt, on, off, c)
     notes = _notes(device, on, off, built.used)
     return Event(device, v_dc, current, tj, on, off, built.assumed, built.used, notes, sig)

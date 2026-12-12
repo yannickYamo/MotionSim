@@ -39,10 +39,16 @@ const event = fixture("event") as SwitchingEvent;
 const eventMock = api.event as unknown as ReturnType<typeof vi.fn>;
 const boardMock = api.board as unknown as ReturnType<typeof vi.fn>;
 const modeMock = api.mode as unknown as ReturnType<typeof vi.fn>;
+// Up to 5 s: what is asked waits on a debounced send, which a loaded machine (the whole suite in
+// parallel) can hold past 2 s. The check is the same; only the wait for it is longer.
 const until = async (ok: () => boolean) => {
-  for (let k = 0; k < 200 && !ok(); k++) await new Promise((r) => setTimeout(r, 10));
+  for (let k = 0; k < 500 && !ok(); k++) await new Promise((r) => setTimeout(r, 10));
   return ok();
 };
+// Each test here draws the whole page, about half a second on a quiet machine and ten times that
+// on a busy one, and `until` alone may wait five: the five seconds a test is given by default
+// would end some of them before what they check, on a busy machine only.
+vi.setConfig({ testTimeout: 20_000 });
 const $ = <T extends Element = HTMLElement>(s: string) => document.querySelector<T>(s);
 const all = <T extends Element = HTMLElement>(s: string) => [...document.querySelectorAll<T>(s)];
 const press = (el: Element) => onClick({ target: el } as unknown as Event);
@@ -165,9 +171,9 @@ beforeEach(() => {
   Object.assign(app.state, {
     devices: ["example-mosfet"],
     added: ["example-mosfet"],
-    reached: 4,
-    step: 4,
-    visited: [0, 1, 2, 3, 4],
+    reached: 7,
+    step: 7,
+    visited: [0, 2, 3, 4, 5, 6, 7],
   });
   Object.assign(res, { stage: answers.stage.stage, advice: null, proposal: answers.proposal, cycle: null });
   res.blocked = res.fault = res.waiting = null;

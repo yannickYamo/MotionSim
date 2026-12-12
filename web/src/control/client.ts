@@ -97,6 +97,12 @@ export const control = {
     ask<Phrased>("/api/control/phrase", "POST", d, s),
   /** The scheme's control law as C, with the replay that shows it steps as the simulation does. */
   exportC: <T>(d: unknown, s?: AbortSignal) => ask<T>("/api/control/export_c", "POST", d, s),
+  own: <T>(d: unknown, s?: AbortSignal) => ask<T>("/api/control/own", "POST", d, s),
+  pil: <T>(d: unknown, s?: AbortSignal) => ask<T>("/api/control/pil", "POST", d, s),
+  liveStart: <T>(d: unknown) => ask<T>("/api/control/live/start", "POST", d),
+  liveSet: <T>(d: unknown) => ask<T>("/api/control/live/set", "POST", d),
+  liveRead: <T>(d: unknown) => ask<T>("/api/control/live/read", "POST", d),
+  liveStop: <T>(d: unknown) => ask<T>("/api/control/live/stop", "POST", d),
   /** The C with its port to a microcontroller, written by the language model set up: the program
    *  that serves the page alone has it (Missing elsewhere). */
   exportPort: <T>(d: unknown, s?: AbortSignal) => ask<T>("/api/control/export_port", "POST", d, s),

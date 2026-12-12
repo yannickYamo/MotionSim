@@ -15,7 +15,7 @@ from conftest import SRC, V_REF, energy, line, zth
 from motionsim import guard
 from motionsim.device import Chip, ConductionModel, Device, FosterNetwork, Package, Ratings, SwitchingEnergy, Topology
 from motionsim.device.io import load_device
-from motionsim.engine import OperatingPoint, Role, solve, solve_roles
+from motionsim.engine import OperatingPoint, Role, Solving, Span, solve, solve_roles
 from motionsim.engine.point import BeyondData, PeakBasis, ThermalRunaway
 from motionsim.engine.solver import shared_time, thermal_network
 from motionsim.package.column import Column, Layer, sized
@@ -257,10 +257,18 @@ def test_a_range_that_crosses_the_rating_is_undecided_not_passed() -> None:
     op = point()
     r = solve(device, op)
     device.ratings.tj_max = 0.5 * (max(r.tj_switch_peak, r.tj_diode_peak) + r.tj_peak_range[1])
-    found = next(c for c in guard.check(device, op, r, 30.0, junction_margin=0.0) if c.topic == "temperature")
+    found = next(
+        c
+        for c in guard.check(device, op, r, 30.0, margins=guard.Margins(junction_margin=0.0))
+        if c.topic == "temperature"
+    )
     assert found.level is guard.Level.undecided and "range crosses" in found.message
     device.ratings.tj_max = r.tj_peak_range[1] + 40.0
-    found = next(c for c in guard.check(device, op, r, 30.0, junction_margin=0.0) if c.topic == "temperature")
+    found = next(
+        c
+        for c in guard.check(device, op, r, 30.0, margins=guard.Margins(junction_margin=0.0))
+        if c.topic == "temperature"
+    )
     assert found.level is guard.Level.ok
 
 
@@ -397,7 +405,7 @@ def test_each_term_is_read_at_the_temperature_of_the_chip_that_loses_it() -> Non
     role = Role(
         "held", 1, amps * flat, on * flat, back * flat, flat, flat, current_on=i_on * flat, current_off=i_off * flat
     )
-    r = solve_roles(device, [role], point(t_sink=t_sink), period=0.02, p_out=0.0, tolerance=1e-7)
+    r = solve_roles(device, [role], point(t_sink=t_sink), Span(period=0.02, p_out=0.0), how=Solving(tolerance=1e-7))
 
     cond, turn_on, turn_off = on * (V0_SW * mean_amps + R_SW * square), F_SW * K_ON * i_on, F_SW * K_OFF * i_off
     s0, s1 = cond + turn_on + turn_off, cond * a_v + turn_on * a_on + turn_off * a_off
@@ -474,9 +482,11 @@ def test_a_temperature_that_settles_far_above_the_data_is_said_to_and_one_that_n
     settles_at = t_sink + (0.9 / a) / (1 - 0.9)
     assert settles_at > device.ratings.tj_max + 500.0
     with pytest.raises(BeyondData, match=f"{settles_at:.0f} °C"):
-        solve_roles(device, [held(amps)], point(t_sink=t_sink), period=0.02, p_out=0.0, max_iterations=2000)
+        solve_roles(
+            device, [held(amps)], point(t_sink=t_sink), Span(period=0.02, p_out=0.0), how=Solving(max_iterations=2000)
+        )
     with pytest.raises(ThermalRunaway, match="without settling") as caught:
-        solve_roles(device, [held(1.2 * amps)], point(t_sink=t_sink), period=0.02, p_out=0.0)
+        solve_roles(device, [held(1.2 * amps)], point(t_sink=t_sink), Span(period=0.02, p_out=0.0))
     assert not isinstance(caught.value, BeyondData)
 
 

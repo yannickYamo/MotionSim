@@ -26,6 +26,7 @@ export const UNITS: readonly (readonly string[])[] = [
     "mission",
   ],
   ["conditions.cooling", "conditions.rth_sink", "conditions.board_area", "conditions.sized", "conditions.sizedFor"],
+  ["unit", "unitOwn"],
 ];
 // units:end
 

@@ -142,14 +142,8 @@ def motor_point(data: dict, workspace: Workspace) -> dict:
     except Unreachable as exc:
         raise _unreachable(exc, op) from None
     _sound(found.result)
-    checks = guard.check(
-        device,
-        op,
-        found.result,
-        found.stage.i_peak,
-        i_limit=guard.current_limit(motor, found.ripple_pp),
-        ripple_pp=found.ripple_pp,
-    )
+    drive = guard.DriveCurrent(i_limit=guard.current_limit(motor, found.ripple_pp), ripple_pp=found.ripple_pp)
+    checks = guard.check(device, op, found.result, found.stage.i_peak, drive=drive)
     checks += guard.ripple_checks(found, op)
     tripped = guard.trip_check(motor, rpm, op, device, [(rpm, found.stage.i_peak)])
     few = guard.pulses_check(op.f_sw, found.stage.period, found.stage.stalled)

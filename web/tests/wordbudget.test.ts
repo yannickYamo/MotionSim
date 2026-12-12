@@ -54,7 +54,7 @@ beforeEach(async () => {
   connect();
   app.setup = structuredClone(setup);
   app.state = initial(setup);
-  Object.assign(app.state, { devices: ["example"], added: ["example"], lead: "example", reached: 4, focus: "example" });
+  Object.assign(app.state, { devices: ["example"], added: ["example"], lead: "example", reached: 7, focus: "example" });
   const proposal = structuredClone(answers.proposal) as { candidates: { id: string }[] };
   proposal.candidates = proposal.candidates.filter((c) => c.id === "example");
   Object.assign(res, { stage: answers.stage.stage, advice: answers.stage.advice, proposal, cycle: answers.cycle });
@@ -72,14 +72,17 @@ beforeEach(async () => {
 });
 
 const SCREENS: [string, () => void, number][] = [
-  ["step 1, no part yet", () => Object.assign(app.state, { step: 0, devices: [], added: [] }), 150],
-  ["step 1, a part chosen", () => (app.state.step = 0), 150],
-  ["step 2, the motor", () => (app.state.step = 1), 250],
-  ["step 3, supply and point", () => (app.state.step = 2), 250],
-  ["step 4, the duty", () => (app.state.step = 3), 150],
+  ["the application", () => (app.state.step = 0), 150],
+  ["what it must do", () => (app.state.step = 1), 150],
+  ["the design", () => (app.state.step = 2), 250],
+  ["the parts, none yet", () => Object.assign(app.state, { step: 3, devices: [], added: [] }), 150],
+  ["the parts, one chosen", () => (app.state.step = 3), 150],
+  ["the duty, its motor", () => (app.state.step = 4), 250],
+  ["the duty, its point and supply", () => (app.state.step = 5), 250],
+  ["the duty, its load", () => (app.state.step = 6), 150],
   ...(["proposal", "losses", "motion", "limits"] as Tab[]).map((tab): [string, () => void, number] => [
     `results, ${tab}`,
-    () => Object.assign(app.state, { step: 4, tab }),
+    () => Object.assign(app.state, { step: 7, tab }),
     tab === "proposal" ? 150 : 250,
   ]),
 ];
@@ -96,7 +99,7 @@ describe("the words a screen asks to be read", () => {
   }
   it("keeps the results with two devices compared within 250 prose words", () => {
     const proposal = structuredClone(answers.proposal) as unknown as typeof res.proposal;
-    Object.assign(app.state, { step: 4, tab: "proposal", compare: "devices" });
+    Object.assign(app.state, { step: 7, tab: "proposal", compare: "devices" });
     Object.assign(app.state, { devices: ["example", "example-mosfet"], added: ["example", "example-mosfet"] });
     res.proposal = proposal;
     renderPanel();
@@ -106,7 +109,7 @@ describe("the words a screen asks to be read", () => {
     expect(words).toBeLessThanOrEqual(250);
   });
   it("keeps the dialog that adds a device within 250 prose words", async () => {
-    Object.assign(app.state, { step: 4, tab: "proposal" });
+    Object.assign(app.state, { step: 7, tab: "proposal" });
     renderPanel();
     const { renderDialogs } = await import("../src/views/adding");
     const dialog = document.querySelector<HTMLDialogElement>("#device-dialog")!;

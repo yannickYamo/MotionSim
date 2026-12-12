@@ -30,7 +30,7 @@
 #define MS_SIN sinf
 #define MS_SQRT sqrtf
 #define MS_FABS fabsf
-#define MS_HYPOT hypotf
+#define MS_HYPOT ms_hypotf
 #define MS_FLOOR floorf
 #define MS_ATAN2 atan2f
 #define MS_EXP expf
@@ -39,7 +39,13 @@
 #define MS_COPYSIGN copysignf
 /* Single precision rounds 0.5·(1 + u + (1 − u)) a few parts in ten million off 1: a duty
  * cycle is past a rail when it is further than that, where the simulation allows 1e-9. */
-#define MS_ROUNDING 1e-6
+#define MS_ROUNDING 1e-6f
+#endif
+
+#ifndef MOTIONSIM_CTRL_DOUBLE
+/* The length of (x, y) in float as the FPU takes it, one square root: the library's hypotf scales
+ * against overflow, which no current, voltage or speed here comes near (1e19). */
+static MS_MAYBE_UNUSED float ms_hypotf(float x, float y) { return sqrtf(x * x + y * y); }
 #endif
 
 static const ms_real MS_PI = MS_C(3.141592653589793); /* [rad] half a turn */
@@ -51,9 +57,13 @@ static MS_MAYBE_UNUSED ms_real ms_max(ms_real a, ms_real b) { return b > a ? b :
 /* min(max(x, low), high), in that order, as the Python writes it. */
 static MS_MAYBE_UNUSED ms_real ms_clip(ms_real x, ms_real low, ms_real high) { return ms_min(ms_max(x, low), high); }
 
-/* observers.wrapped: (angle + pi) % 2pi - pi, with Python's modulo (the sign of the divisor). */
+/* observers.wrapped: (angle + pi) % 2pi - pi, with Python's modulo (the sign of the divisor).
+ * Within a turn either side, the remainder is one exact subtraction (Sterbenz: m - 2pi is exact
+ * for m in [2pi, 4pi)), the same bits as fmod's, without its loop over the exponent. */
 static MS_MAYBE_UNUSED ms_real ms_wrapped(ms_real angle) {
-    ms_real m = MS_FMOD(angle + MS_PI, MS_TWO_PI);
+    ms_real m = angle + MS_PI;
+    if (m >= MS_TWO_PI && m < MS_C(2.0) * MS_TWO_PI) m -= MS_TWO_PI;
+    else if (!(m > -MS_TWO_PI && m < MS_TWO_PI)) m = MS_FMOD(m, MS_TWO_PI);
     if (m != MS_C(0.0) && m < MS_C(0.0)) m += MS_TWO_PI;
     return m - MS_PI;
 }
@@ -64,10 +74,38 @@ static MS_MAYBE_UNUSED double ms_wrapped_d(double angle) {
     return m - 3.141592653589793;
 }
 
+/* cos and sin of (k + 1)·x for k below n. In double each is its own call, as the simulation
+ * takes them; in float the first turned by itself, a complex product for each harmonic in place
+ * of two calls (its rounding grows with k: a few parts in ten million at the twelfth). */
+static MS_MAYBE_UNUSED void ms_harmonics(ms_real x, int n, ms_real *c, ms_real *s) {
+    int k;
+#ifdef MOTIONSIM_CTRL_DOUBLE
+    for (k = 0; k < n; k++) {
+        c[k] = MS_COS((ms_real)(k + 1) * x);
+        s[k] = MS_SIN((ms_real)(k + 1) * x);
+    }
+#else
+    if (n <= 0) return;
+    c[0] = MS_COS(x);
+    s[0] = MS_SIN(x);
+    for (k = 1; k < n; k++) {
+        c[k] = c[k - 1] * c[0] - s[k - 1] * s[0];
+        s[k] = s[k - 1] * c[0] + c[k - 1] * s[0];
+    }
+#endif
+}
+
 /* sensing.on_rail: a duty cycle within 1e-12 of a rail is on it. */
 static MS_MAYBE_UNUSED ms_real ms_on_rail(ms_real duty) {
+#ifdef MOTIONSIM_CTRL_DOUBLE
     if ((double)duty <= 1e-12) return MS_C(0.0);
     if ((double)duty >= 1.0 - 1e-12) return MS_C(1.0);
+#else
+    /* The same comparisons in float, without double's software: 1e-12f is the largest float not
+     * past 1e-12, and no float lies between 1 - 1e-12 and 1. */
+    if (duty <= 1e-12f) return MS_C(0.0);
+    if (duty >= 1.0f) return MS_C(1.0);
+#endif
     return duty;
 }
 
@@ -236,3 +274,157 @@ static MS_MAYBE_UNUSED ms_cxd ms_held_voltage(double rs, double ld, double lq, d
     y = emf[2] * (v_d / ld) + emf[3] * (v_q / lq);
     return ms_cxd_of((gain[3] * x - gain[1] * y) / det, (gain[0] * y - gain[2] * x) / det);
 }
+
+/* ---- The winding through a period in the law's own precision: the discrete regulator's ----
+ * In double, ms_winding_period itself. In single precision (a chip's floating-point unit) the
+ * same three matrices in float, a few hundred instructions where the double above runs to
+ * thousands in software: with one inductance on both axes in closed form, 1 - e^(-x) taken by
+ * expm1 so that it does not cancel; otherwise the same exponential as ms_expm_small (halved,
+ * twelve terms of its series, squared back) on its 2x2 blocks. The matrix is block upper
+ * triangular, [[A, B, C], [0, R, 0], [0, 0, 0]], so each term of its series is
+ * [[P_k, Q_k, S_k], [0, T_k, 0], 0] with P_k = P_(k-1)·A/k, Q_k = (P_(k-1)·B + Q_(k-1)·R)/k,
+ * S_k = P_(k-1)·C/k and T_k = T_(k-1)·R/k. */
+#ifdef MOTIONSIM_CTRL_DOUBLE
+static MS_MAYBE_UNUSED void ms_winding(ms_real rs, ms_real ld, ms_real lq, ms_real ts, ms_real w, ms_real *pole,
+                                       ms_real *gain, ms_real *emf) {
+    ms_winding_period(rs, ld, lq, ts, w, pole, gain, emf);
+}
+
+/* The held voltage that keeps a settled point (ms_held_voltage); `motor` is rs, ld, lq, ts. */
+static MS_MAYBE_UNUSED ms_cx ms_held(const ms_real *inverse, const ms_real *emf, const ms_real *motor, ms_real w,
+                                     double v_d, double v_q) {
+    ms_cxd held = ms_held_voltage(motor[0], motor[1], motor[2], motor[3], w, v_d, v_q);
+    (void)inverse;
+    (void)emf;
+    return ms_cx_of(held.re, held.im);
+}
+#else
+/* The held voltage that keeps a settled point, Γ⁻¹·E·diag(1/Ld, 1/Lq)·v (ms_held_voltage), from
+ * the matrices already worked out at this speed. */
+static MS_MAYBE_UNUSED ms_cx ms_held(const ms_real *inverse, const ms_real *emf, const ms_real *motor, ms_real w,
+                                     double v_d, double v_q) {
+    ms_real d = (ms_real)v_d / motor[1], q = (ms_real)v_q / motor[2];
+    ms_real x = emf[0] * d + emf[1] * q, y = emf[2] * d + emf[3] * q;
+    (void)w;
+    return ms_cx_of(inverse[0] * x + inverse[1] * y, inverse[2] * x + inverse[3] * y);
+}
+/* out = a·b, 2x2 row-major; out may be a or b. */
+static MS_MAYBE_UNUSED void ms_m2(const ms_real *a, const ms_real *b, ms_real *out) {
+    ms_real o0 = a[0] * b[0] + a[1] * b[2], o1 = a[0] * b[1] + a[1] * b[3];
+    ms_real o2 = a[2] * b[0] + a[3] * b[2], o3 = a[2] * b[1] + a[3] * b[3];
+    out[0] = o0;
+    out[1] = o1;
+    out[2] = o2;
+    out[3] = o3;
+}
+
+/* out = a·[[0, r], [-r, 0]]: the held voltage's turn through the period. */
+static MS_MAYBE_UNUSED void ms_m2_turned(const ms_real *a, ms_real r, ms_real *out) {
+    ms_real o0 = -a[1] * r, o1 = a[0] * r, o2 = -a[3] * r, o3 = a[2] * r;
+    out[0] = o0;
+    out[1] = o1;
+    out[2] = o2;
+    out[3] = o3;
+}
+
+/* The series of the scaled exponential's blocks, each summed from the identity's: the top left
+ * (p), top middle (q), top right (s) and the turn's own (t). B = diag(bd, bq), C = c·I. */
+static MS_MAYBE_UNUSED void ms_winding_series(const ms_real *a, const ms_real *bc, ms_real r, ms_real *p, ms_real *q,
+                                              ms_real *s, ms_real *t) {
+    ms_real tp[4] = {1, 0, 0, 1}, tq[4] = {0, 0, 0, 0}, tt[4] = {1, 0, 0, 1}, np[4], nq[4], nt[4];
+    int i, k;
+    for (i = 0; i < 4; i++) {
+        p[i] = t[i] = tp[i];
+        q[i] = s[i] = MS_C(0.0);
+    }
+    for (k = 1; k <= 12; k++) {
+        ms_real over = MS_C(1.0) / (ms_real)k;
+        ms_m2(tp, a, np);
+        ms_m2_turned(tq, r, nq);
+        ms_m2_turned(tt, r, nt);
+        nq[0] += tp[0] * bc[0];
+        nq[1] += tp[1] * bc[1];
+        nq[2] += tp[2] * bc[0];
+        nq[3] += tp[3] * bc[1];
+        for (i = 0; i < 4; i++) {
+            s[i] += bc[2] * tp[i] * over;
+            tp[i] = np[i] * over;
+            tq[i] = nq[i] * over;
+            tt[i] = nt[i] * over;
+            p[i] += tp[i];
+            q[i] += tq[i];
+            t[i] += tt[i];
+        }
+    }
+}
+
+/* Φ, the top middle block and E of a salient winding (ld != lq), in float. */
+static MS_MAYBE_UNUSED void ms_winding_salient(const ms_real *motor, ms_real ts, ms_real w, ms_real *pole,
+                                               ms_real *mid, ms_real *emf) {
+    ms_real rs = motor[0], ld = motor[1], lq = motor[2], a[4], bc[3], t[4], x[4], norm, scale = MS_C(1.0);
+    int halvings = 0, i, k;
+    a[0] = -rs / ld * ts;
+    a[1] = w * lq / ld * ts;
+    a[2] = -w * ld / lq * ts;
+    a[3] = -rs / lq * ts;
+    bc[0] = ts / ld;
+    bc[1] = ts / lq;
+    bc[2] = ts;
+    norm = ms_max(MS_FABS(a[0]) + MS_FABS(a[1]) + bc[0], MS_FABS(a[2]) + MS_FABS(a[3]) + bc[1]) + ts;
+    norm = ms_max(norm, MS_FABS(w * ts));
+    while (norm * scale > MS_C(0.5)) {
+        scale *= MS_C(0.5);
+        halvings++;
+    }
+    for (i = 0; i < 4; i++) a[i] *= scale;
+    for (i = 0; i < 3; i++) bc[i] *= scale;
+    ms_winding_series(a, bc, w * ts * scale, pole, mid, emf, t);
+    for (k = 0; k < halvings; k++) {
+        /* [[P, Q, S], [0, T, 0], [0, 0, I]] squared: P², P·Q + Q·T, P·S + S, T². */
+        ms_m2(pole, mid, x);
+        ms_m2(mid, t, mid);
+        for (i = 0; i < 4; i++) mid[i] += x[i];
+        ms_m2(pole, emf, x);
+        for (i = 0; i < 4; i++) emf[i] += x[i];
+        ms_m2(pole, pole, pole);
+        ms_m2(t, t, t);
+    }
+}
+
+static MS_MAYBE_UNUSED void ms_winding(ms_real rs, ms_real ld, ms_real lq, ms_real ts, ms_real w, ms_real *pole,
+                                       ms_real *gain, ms_real *emf) {
+    ms_real th = w * ts, cs = MS_COS(th), sn = MS_SIN(th);
+    if (ld == lq) {
+        ms_real x = rs * ts / ld, keep = rs > 0 ? MS_EXP(-x) : MS_C(1.0);
+        ms_real gone = rs > 0 ? -expm1f(-x) : MS_C(0.0);
+        ms_real reach = rs > 0 ? gone / rs : ts / ld;
+        ms_cx e = ms_cx_of(ts, MS_C(0.0));
+        if (rs != MS_C(0.0) || w != MS_C(0.0)) {
+            /* 1 - keep·e^(-jθ) = (1 - keep) + keep·(1 - cos θ) + j·keep·sin θ, 1 - cos θ taken as
+             * sin²θ/(1 + cos θ) so that neither part cancels (θ is a sliver of a turn). */
+            ms_cx less = ms_cx_of(gone + keep * (cs > MS_C(0.0) ? sn * sn / (MS_C(1.0) + cs) : MS_C(1.0) - cs), keep * sn);
+            e = ms_cx_div(ms_cx_scale(ld, less), ms_cx_of(rs, w * ld));
+        }
+        pole[0] = pole[3] = keep * cs;
+        pole[1] = keep * sn;
+        pole[2] = -keep * sn;
+        gain[0] = gain[3] = reach;
+        gain[1] = gain[2] = MS_C(0.0);
+        emf[0] = emf[3] = e.re;
+        emf[1] = -e.im;
+        emf[2] = e.im;
+        return;
+    }
+    {
+        ms_real motor[3], mid[4], turn[4];
+        motor[0] = rs;
+        motor[1] = ld;
+        motor[2] = lq;
+        ms_winding_salient(motor, ts, w, pole, mid, emf);
+        turn[0] = turn[3] = cs;
+        turn[1] = -sn;
+        turn[2] = sn;
+        ms_m2(mid, turn, gain);
+    }
+}
+#endif

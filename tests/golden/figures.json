@@ -161,9 +161,11 @@
        "what": "field-oriented, speed loop, field weakening",
        "why": "the drum reverses at a few percent of the spin speed, then spins far above the motor's base speed"
       }
-     ]
+     ],
+     "source": "mains"
     },
     "recovery": true,
+    "stage_part": false,
     "support": "made-up curves",
     "switching": "made-up switching energy",
     "t_sc": null,
@@ -205,9 +207,11 @@
        "what": "field-oriented with an encoder: position, speed and current loops",
        "why": "the joint holds against gravity at standstill and follows a trajectory"
       }
-     ]
+     ],
+     "source": "battery"
     },
     "recovery": false,
+    "stage_part": false,
     "support": "made-up curves and table points, with shapes assumed between the points",
     "switching": "estimated from made-up gate and output charges",
     "t_sc": null,
@@ -533,7 +537,7 @@
    ]
   },
   "marks": {
-   "design": "c24fd26ea2a5",
+   "design": "0b852c550535",
    "devices": {
     "example": "74f76cbf8ed9",
     "example-mosfet": "265bd579ac0c"
@@ -563,11 +567,6 @@
     },
     {
      "level": "ok",
-     "message": "braking returns 99.1 J to the DC link, all of it in one stretch of 1 s, at up to 210 W; a battery takes it back, as up to 4.37 A of charging current, which its own limit must allow",
-     "topic": "braking"
-    },
-    {
-     "level": "ok",
      "message": "the motor current carries 2.63 A of ripple, peak to peak, at the switching frequency: 11% of its 23.6 A peak",
      "topic": "ripple"
     },
@@ -580,8 +579,27 @@
      "level": "ok",
      "message": "if the drive stops switching at 1500 rpm, the motor's back-EMF is 19 V between lines, below the supply: a trip there does no harm to the link",
      "topic": "trip"
+    },
+    {
+     "level": "ok",
+     "message": "at 10% charge the pack gives the peak of 423 W at 43.9 V and 9.62 A, 16% of what its BMS allows, and the motor still follows the motion",
+     "topic": "battery"
+    },
+    {
+     "level": "ok",
+     "message": "braking returns up to 210 W, 3.82 A; a full pack takes 8.33 A before a cell passes 4.25 V, so it takes all of it",
+     "topic": "battery"
+    },
+    {
+     "level": "ok",
+     "message": "one charge, 443 Wh to 10%, runs the motion for 11.2 h; the cells lose 594 mW on average",
+     "topic": "battery"
     }
    ],
+   "drawn": {
+    "i_peak": 8.804167155533543,
+    "i_rms": 2.7569613404160616
+   },
    "life": {
     "chip": "phase leg, switch",
     "extrapolated": true,
@@ -650,11 +668,6 @@
      },
      {
       "level": "ok",
-      "message": "braking returns 82 J to the DC link, all of it in one stretch of 0.95 s, at up to 179 W; a battery takes it back, as up to 3.73 A of charging current, which its own limit must allow",
-      "topic": "braking"
-     },
-     {
-      "level": "ok",
       "message": "the motor current carries 2.63 A of ripple, peak to peak, at the switching frequency: 11% of its 23.6 A peak",
       "topic": "ripple"
      },
@@ -667,8 +680,27 @@
       "level": "ok",
       "message": "if the drive stops switching at 1500 rpm, the motor's back-EMF is 19 V between lines, below the supply: a trip there does no harm to the link",
       "topic": "trip"
+     },
+     {
+      "level": "ok",
+      "message": "at 10% charge the pack gives the peak of 491 W at 43.8 V and 11.2 A, 19% of what its BMS allows, and the motor still follows the motion",
+      "topic": "battery"
+     },
+     {
+      "level": "ok",
+      "message": "braking returns up to 179 W, 3.26 A; a full pack takes 8.33 A before a cell passes 4.25 V, so it takes all of it",
+      "topic": "battery"
+     },
+     {
+      "level": "ok",
+      "message": "one charge, 443 Wh to 10%, runs the motion for 5.5 h; the cells lose 854 mW on average",
+      "topic": "battery"
      }
     ],
+    "drawn": {
+     "i_peak": 10.221520554474894,
+     "i_rms": 3.3011175429169914
+    },
     "life": {
      "chip": "phase leg, diode",
      "extrapolated": false,
@@ -736,11 +768,6 @@
      },
      {
       "level": "ok",
-      "message": "braking returns 99.1 J to the DC link, all of it in one stretch of 1 s, at up to 210 W; a battery takes it back, as up to 4.37 A of charging current, which its own limit must allow",
-      "topic": "braking"
-     },
-     {
-      "level": "ok",
       "message": "the motor current carries 2.63 A of ripple, peak to peak, at the switching frequency: 11% of its 23.6 A peak",
       "topic": "ripple"
      },
@@ -753,8 +780,27 @@
       "level": "ok",
       "message": "if the drive stops switching at 1500 rpm, the motor's back-EMF is 19 V between lines, below the supply: a trip there does no harm to the link",
       "topic": "trip"
+     },
+     {
+      "level": "ok",
+      "message": "at 10% charge the pack gives the peak of 423 W at 43.9 V and 9.62 A, 16% of what its BMS allows, and the motor still follows the motion",
+      "topic": "battery"
+     },
+     {
+      "level": "ok",
+      "message": "braking returns up to 210 W, 3.82 A; a full pack takes 8.33 A before a cell passes 4.25 V, so it takes all of it",
+      "topic": "battery"
+     },
+     {
+      "level": "ok",
+      "message": "one charge, 443 Wh to 10%, runs the motion for 11.2 h; the cells lose 594 mW on average",
+      "topic": "battery"
      }
     ],
+    "drawn": {
+     "i_peak": 8.804167155533543,
+     "i_rms": 2.7569613404160616
+    },
     "life": {
      "chip": "phase leg, switch",
      "extrapolated": true,
@@ -800,10 +846,592 @@
    }
   },
   "outcome": "passes",
+  "path": {
+   "assumed": [
+    "the link's capacitors by kind, with the usual figures of the kind",
+    "the link's capacitors asked to last 20,000 h",
+    "40 \u00b0C around the link's capacitors",
+    "the small supplies' parts by class, with the usual figures of the class",
+    "the control side's draw: microcontroller 150 mA at 3.3 V, current sensing 30 mA at 5 V, position sensor 100 mA at 5 V, communication 60 mA at 5 V",
+    "the precharge's time",
+    "the fuse's rating, the class's next over the drawn current"
+   ],
+   "drawn": {
+    "from": "the motion",
+    "i_peak": 8.804167155533543,
+    "i_rms": 2.7569613404160616
+   },
+   "efficiency": 0.9341258022831892,
+   "level": "ok",
+   "link_usual": {
+    "contactor": false,
+    "fuse": true,
+    "precharge": true,
+    "sensing": true
+   },
+   "losses": {
+    "inverter": 22.98990426378396,
+    "link": 3.902239541591295,
+    "motor": 75.93286154274627,
+    "supplies": 2.1868145572389506
+   },
+   "soc_low": 0.1,
+   "stages": [
+    {
+     "id": "source",
+     "kind": "battery",
+     "name": "Source",
+     "said": "13 cells in series, 10 Ah"
+    },
+    {
+     "bank": {
+      "beside": [
+       {
+        "id": "radial",
+        "level": "ok",
+        "loss": 2.217181557722327,
+        "name": "aluminium electrolytic, radial",
+        "parts": 8,
+        "passes": true,
+        "proposed": false,
+        "said": "8 \u00d7 330 \u00b5F 80 V aluminium electrolytic, radial: 2,640 \u00b5F, 2.22 W, 44 \u00b0C hot spot",
+        "taken": false,
+        "volume": 1.6896000000000002e-05
+       },
+       {
+        "id": "polymer",
+        "level": "ok",
+        "loss": 3.902239541591295,
+        "name": "aluminium hybrid polymer",
+        "parts": 4,
+        "passes": true,
+        "proposed": true,
+        "said": "4 \u00d7 150 \u00b5F 80 V aluminium hybrid polymer: 600 \u00b5F, 3.90 W, 45 \u00b0C hot spot",
+        "taken": true,
+        "volume": 6.4000000000000006e-06
+       }
+      ],
+      "c_each": 0.00015000000000000001,
+      "capacitance": 0.0006000000000000001,
+      "checks": [
+       {
+        "field": "link.capacitor",
+        "level": "ok",
+        "message": "the bus reaches 55 V, against 80 % of the 1 \u00d7 80 V it stands",
+        "topic": "voltage"
+       },
+       {
+        "field": "link.capacitor",
+        "level": "ok",
+        "message": "600 \u00b5F against the 204 \u00b5F the link needs",
+        "topic": "capacitance"
+       },
+       {
+        "field": "link.capacitor",
+        "level": "ok",
+        "message": "3.91 A a can, as heating as at 100000 Hz, against its rated 4 A",
+        "topic": "ripple current"
+       },
+       {
+        "field": "link.capacitor",
+        "level": "ok",
+        "message": "45 \u00b0C, against the kind's 105 \u00b0C",
+        "topic": "hot spot"
+       },
+       {
+        "field": "link.capacitor",
+        "level": "ok",
+        "message": "259,776 h at that hot spot, against the 20,000 h asked",
+        "topic": "life"
+       }
+      ],
+      "i_can": 3.9145956171121328,
+      "kind": "polymer",
+      "kind_name": "aluminium hybrid polymer",
+      "level": "ok",
+      "life": 259775.7877133874,
+      "loss": 3.902239541591295,
+      "parallel": 4,
+      "said": "4 \u00d7 150 \u00b5F 80 V aluminium hybrid polymer: 600 \u00b5F, 3.90 W, 45 \u00b0C hot spot",
+      "series": 1,
+      "t_hot": 44.78876838922297,
+      "v_rated": 80,
+      "volume": 6.4000000000000006e-06
+     },
+     "blocks": [
+      {
+       "assumed": [
+        "the precharge's time"
+       ],
+       "checks": [
+        {
+         "field": "link.precharge_time",
+         "level": "ok",
+         "message": "the pack's own switch closes on 35 A, against the 378 A it makes",
+         "topic": "closing"
+        }
+       ],
+       "figures": {
+        "close_at": 0.95,
+        "closing": 34.55696202531646,
+        "energy": 0.8943480000000001,
+        "ohm": 166.82610034766702,
+        "peak": 0.32713396427209585,
+        "t95": 0.3,
+        "t_close": 0.3
+       },
+       "id": "precharge",
+       "level": "ok",
+       "name": "Precharge",
+       "said": "167 \u03a9 charges 600 \u00b5F to 95 % in 300 ms, 0.327 A at first and 0.894 J lost in the resistor; the pack's own switch closes on the last 2.73 V"
+      },
+      {
+       "assumed": [
+        "the fuse's rating, the class's next over the drawn current"
+       ],
+       "checks": [
+        {
+         "field": "link.fuse_a",
+         "level": "ok",
+         "message": "2.76 A for good against 3.75 A, 75 % of its 5 A",
+         "topic": "current"
+        },
+        {
+         "field": "link.fuse_a",
+         "level": "ok",
+         "message": "8.8 A at the peak against the 10 A it carries for ten seconds",
+         "topic": "peak"
+        },
+        {
+         "field": "link.fuse_a",
+         "level": "ok",
+         "message": "a short draws 691 A from the source, against the 20,000 A a DC fuse of the class breaks",
+         "topic": "fault"
+        }
+       ],
+       "figures": {
+        "fault": 691.1392405063291,
+        "rating": 5.0
+       },
+       "id": "fuse",
+       "level": "ok",
+       "name": "Fuse",
+       "said": "5 A at 55 V DC; a short draws 691 A"
+      },
+      {
+       "assumed": [],
+       "checks": [
+        {
+         "field": "link.sensing",
+         "level": "ok",
+         "message": "one step is 0.23 % of the current drawn for good, against 1 %",
+         "topic": "resolution"
+        }
+       ],
+       "figures": {
+        "full_scale": 13.206250733300315,
+        "step": 0.006448364615869295
+       },
+       "id": "sensing",
+       "level": "ok",
+       "name": "Current sensing",
+       "said": "\u00b113.2 A full scale; one step of a 12-bit converter is 6.45 mA"
+      }
+     ],
+     "capacitance": 0.0006000000000000001,
+     "id": "link",
+     "level": "ok",
+     "name": "DC link",
+     "said": "under 60 V the pack's own switches connect it, with a soft start: 691 A would flow into 600 \u00b5F at once"
+    },
+    {
+     "drawn": 2.1868145572389506,
+     "gate": "bootstrap",
+     "id": "aux",
+     "level": "ok",
+     "loss": 0.6374145572389507,
+     "name": "Control supplies",
+     "rails": [
+      {
+       "beside": [
+        {
+         "id": "three_level",
+         "loss": 0.26219556768727564,
+         "name": "three-level buck",
+         "parts": 7,
+         "passes": true,
+         "proposed": true,
+         "said": "0.26 W lost",
+         "score": 1.2765293977775936,
+         "taken": true,
+         "volume": 6.355000000000001e-08
+        },
+        {
+         "id": "buck",
+         "loss": 0.22744098832526316,
+         "name": "synchronous buck",
+         "parts": 4,
+         "passes": true,
+         "proposed": false,
+         "said": "0.23 W lost, 0.03 W less, 257 mm\u00b3 of passives against 64 mm\u00b3, the common way",
+         "score": 1.5,
+         "taken": false,
+         "volume": 2.56825e-07
+        },
+        {
+         "id": "divided",
+         "loss": 0.3508776557658048,
+         "name": "switched-capacitor divider, then a buck",
+         "parts": 10,
+         "passes": true,
+         "proposed": false,
+         "said": "0.35 W lost, 0.09 W more, 109 mm\u00b3 of passives against 64 mm\u00b3, with a two-to-one divider ahead: four switches and a flying capacitor",
+         "score": 1.755023633194778,
+         "taken": false,
+         "volume": 1.0905e-07
+        }
+       ],
+       "checks": [
+        {
+         "field": "aux.input",
+         "level": "ok",
+         "message": "its input, halved, falls to 22 V, against the 10.6 V it needs to hold 10 V",
+         "topic": "input"
+        },
+        {
+         "field": "aux.input",
+         "level": "ok",
+         "message": "its input, halved, reaches 27.3 V, against 80 % of the 100 V the class stands",
+         "topic": "voltage"
+        },
+        {
+         "field": "aux.input",
+         "level": "ok",
+         "message": "366 ns on at 27.3 V, against the class's 100 ns shortest",
+         "topic": "on-time"
+        },
+        {
+         "field": "aux.cooling",
+         "level": "ok",
+         "message": "48 \u00b0C, against the class's 125 \u00b0C",
+         "topic": "temperature"
+        },
+        {
+         "field": "aux.filter",
+         "level": "ok",
+         "message": "4 mV of ripple on 10 V, against 1 % of it",
+         "topic": "ripple"
+        },
+        {
+         "field": "aux.filter",
+         "level": "ok",
+         "message": "a step of 96 mA moves the rail 116 mV, against 3 % of it",
+         "topic": "load step"
+        },
+        {
+         "field": "aux.filter",
+         "level": "ok",
+         "message": "56\u00b0 of phase margin at 100 kHz, against 45\u00b0",
+         "topic": "loop"
+        }
+       ],
+       "efficiency": 0.8798268318371293,
+       "feeds": [
+        "gate drivers",
+        "5 V rail"
+       ],
+       "figures": {
+        "crossover": 100000.0,
+        "farad": 2.2e-06,
+        "henry": 0.00015000000000000001,
+        "margin": 55.66557072774311,
+        "ramp": 0.6010841554482892,
+        "ripple": 0.004211862211862211,
+        "step": 0.11572607993947669
+       },
+       "i_out": 0.1919618989551675,
+       "id": "gate_rail",
+       "kind": "buck",
+       "level": "ok",
+       "loss": 0.26219556768727564,
+       "name": "Buck to 10 V",
+       "parts": [
+        {
+         "id": "inductor",
+         "loss": 0.0666653628823242,
+         "name": "Inductor",
+         "said": "150 \u00b5H, moulded 5 \u00d7 5 \u00d7 2.5, 66 turns of 0.11 mm wire in 6 layers, alloy powder, permeability 60: 0.01 W in the core, 0.06 W in the copper, 23 K rise",
+         "volume": 6.250000000000001e-08
+        },
+        {
+         "id": "capacitors",
+         "loss": 0.0,
+         "name": "Output capacitors",
+         "said": "2.2 \u00b5F of ceramic rated 25 V: 4 mV of ripple, 116 mV on a step of half the load",
+         "volume": 8.25e-10
+        },
+        {
+         "id": "flying",
+         "loss": 0.0,
+         "name": "Flying capacitor",
+         "said": "150 nF of ceramic rated 50 V, holding 27.3 V",
+         "volume": 2.25e-10
+        }
+       ],
+       "said": "43.9 to 54.6 V in, 10 V at 192 mA, 0.26 W lost at the worst",
+       "tj": 47.82120819219806,
+       "v_out": 10.0,
+       "volume": 6.355000000000001e-08,
+       "way": "three_level",
+       "why": "proposed over the common synchronous buck: 0.03 W more, 64 mm\u00b3 of passives against 257 mm\u00b3"
+      },
+      {
+       "beside": [
+        {
+         "id": "buck",
+         "loss": 0.11521898955167506,
+         "name": "synchronous buck",
+         "parts": 4,
+         "passes": true,
+         "proposed": true,
+         "said": "0.12 W lost",
+         "score": 1.5,
+         "taken": true,
+         "volume": 1.08408e-07
+        },
+        {
+         "id": "three_level",
+         "loss": 0.06578060151091317,
+         "name": "three-level buck",
+         "parts": 7,
+         "passes": false,
+         "proposed": false,
+         "said": "does not pass here: its input, halved, falls to 5 V, against the 5.31 V it needs to hold 5 V",
+         "score": 0.0,
+         "taken": false,
+         "volume": 1.3733721e-08
+        },
+        {
+         "id": "divided",
+         "loss": 0.12036362591791291,
+         "name": "switched-capacitor divider, then a buck",
+         "parts": 10,
+         "passes": false,
+         "proposed": false,
+         "said": "does not pass here: its input, halved, falls to 5 V, against the 5.31 V it needs to hold 5 V",
+         "score": 0.0,
+         "taken": false,
+         "volume": 1.3943721e-08
+        }
+       ],
+       "checks": [
+        {
+         "field": "aux.input",
+         "level": "ok",
+         "message": "its input falls to 10 V, against the 5.31 V it needs to hold 5 V",
+         "topic": "input"
+        },
+        {
+         "field": "aux.input",
+         "level": "ok",
+         "message": "its input reaches 10 V, against 80 % of the 100 V the class stands",
+         "topic": "voltage"
+        },
+        {
+         "field": "aux.input",
+         "level": "ok",
+         "message": "1000 ns on at 10 V, against the class's 100 ns shortest",
+         "topic": "on-time"
+        },
+        {
+         "field": "aux.cooling",
+         "level": "ok",
+         "message": "42 \u00b0C, against the class's 125 \u00b0C",
+         "topic": "temperature"
+        },
+        {
+         "field": "aux.filter",
+         "level": "ok",
+         "message": "5 mV of ripple on 5 V, against 1 % of it",
+         "topic": "ripple"
+        },
+        {
+         "field": "aux.filter",
+         "level": "ok",
+         "message": "a step of 170 mA moves the rail 133 mV, against 3 % of it",
+         "topic": "load step"
+        },
+        {
+         "field": "aux.filter",
+         "level": "ok",
+         "message": "59\u00b0 of phase margin at 50 kHz, against 45\u00b0",
+         "topic": "loop"
+        }
+       ],
+       "efficiency": 0.9365261215231491,
+       "feeds": [
+        "current sensing",
+        "position sensor",
+        "communication",
+        "3.3 V rail"
+       ],
+       "figures": {
+        "crossover": 50000.0,
+        "farad": 6.799999999999999e-06,
+        "henry": 6.8e-05,
+        "margin": 58.64863477337421,
+        "ramp": 0.6366197723675814,
+        "ripple": 0.004873125720876587,
+        "step": 0.13262911924324616
+       },
+       "i_out": 0.33999999999999997,
+       "id": "rail_5",
+       "kind": "buck",
+       "level": "ok",
+       "loss": 0.11521898955167506,
+       "name": "Buck to 5 V",
+       "parts": [
+        {
+         "id": "inductor",
+         "loss": 0.060878989551675054,
+         "name": "Inductor",
+         "said": "68 \u00b5H, moulded 6 \u00d7 6 \u00d7 3, 40 turns of 0.17 mm wire in 5 layers, alloy powder, permeability 60: 0.00 W in the core, 0.06 W in the copper, 15 K rise",
+         "volume": 1.08e-07
+        },
+        {
+         "id": "capacitors",
+         "loss": 0.0,
+         "name": "Output capacitors",
+         "said": "6.8 \u00b5F of ceramic rated 10 V: 5 mV of ripple, 133 mV on a step of half the load",
+         "volume": 4.0799999999999994e-10
+        }
+       ],
+       "said": "10 V in, 5 V at 340 mA, 0.12 W lost at the worst",
+       "tj": 42.1736,
+       "v_out": 5.0,
+       "volume": 1.08408e-07,
+       "way": "buck",
+       "why": "proposed: the common way, and no other scores better here"
+      },
+      {
+       "beside": [],
+       "checks": [
+        {
+         "field": "aux.input",
+         "level": "ok",
+         "message": "1.70 V across it, against its 0.5 V dropout",
+         "topic": "dropout"
+        },
+        {
+         "field": "aux.cooling",
+         "level": "ok",
+         "message": "56 \u00b0C, against the class's 125 \u00b0C",
+         "topic": "temperature"
+        }
+       ],
+       "efficiency": 0.6556291390728477,
+       "feeds": [
+        "microcontroller"
+       ],
+       "figures": {},
+       "i_out": 0.15,
+       "id": "rail_33",
+       "kind": "ldo",
+       "level": "ok",
+       "loss": 0.26,
+       "name": "Linear regulator to 3.3 V",
+       "parts": [],
+       "said": "5 V to 3.3 V at 150 mA, 0.26 W in it",
+       "tj": 55.6,
+       "v_out": 3.3,
+       "volume": 0.0,
+       "way": "",
+       "why": ""
+      },
+      {
+       "beside": [],
+       "checks": [
+        {
+         "field": "aux.boot",
+         "level": "ok",
+         "message": "refreshed in 3061 ns a period through 2 \u03a9, it settles at 9.23 V against the driver's 7 V lockout",
+         "topic": "refresh"
+        }
+       ],
+       "efficiency": 1.0,
+       "feeds": [
+        "high-side gate drivers"
+       ],
+       "figures": {},
+       "i_out": 0.001721636877954642,
+       "id": "bootstrap",
+       "kind": "bootstrap",
+       "level": "ok",
+       "loss": 0.0,
+       "name": "Bootstrap, each high side",
+       "parts": [],
+       "said": "3.3 \u00b5F from the 10 V rail through a diode: it loses 26 mV a period",
+       "tj": null,
+       "v_out": 9.3,
+       "volume": 0.0,
+       "way": "",
+       "why": ""
+      }
+     ],
+     "said": "a bus under 60 V feeds a buck to the gate-drive rail, then 5 V and 3.3 V from it; the high sides are bootstrapped from the low side's rail",
+     "sequence": [
+      "Buck to 10 V starts once the bus passes 21.1 V",
+      "5 V follows, then 3.3 V once 5 V passes 3.8 V",
+      "the gate drivers are let go at 7 V on their rail, after the logic is up (with 5.26 V on it)"
+     ]
+    },
+    {
+     "at": [
+      {
+       "f_sw": 10000.0,
+       "loss": 95.40898063376136,
+       "name": "at 10 kHz",
+       "parts": 10,
+       "taken": false,
+       "volume": 6.4000000000000006e-06
+      },
+      {
+       "f_sw": 20000.0,
+       "loss": 98.92276580653022,
+       "name": "at 20 kHz",
+       "parts": 10,
+       "taken": true,
+       "volume": 6.4000000000000006e-06
+      },
+      {
+       "f_sw": 40000.0,
+       "loss": 106.00753701160373,
+       "name": "at 40 kHz",
+       "parts": 10,
+       "taken": false,
+       "volume": 6.4000000000000006e-06
+      }
+     ],
+     "id": "inverter",
+     "name": "Inverter",
+     "part": "example-mosfet"
+    },
+    {
+     "id": "motor",
+     "kind": "pmsm",
+     "name": "Motor"
+    }
+   ]
+  },
   "setup": {
    "conditions": {
     "cooling": "held",
     "f_sw": 20000,
+    "pack": {
+     "capacity": 10,
+     "i_charge": 10,
+     "i_discharge": 60
+    },
     "parallel": 1,
     "rpm": 3000,
     "t_sink": 60,

@@ -265,17 +265,17 @@ function Lab({ name, onClose }: { name: string; onClose: () => void }) {
   return (
     <div className={`lab${open ? " has-inspector" : ""}`}>
       <header className="lab-top" ref={head}>
-        {/* Back to the results first, where a way back is looked for; the run's press is last. */}
+        {/* Back to the answer first, where a way back is looked for; the run's press is last. */}
         <button
           type="button"
           className="ghost lab-close"
           onClick={onClose}
-          aria-label="Back to the results"
-          data-tip="Back to the results"
+          aria-label="Back to the answer"
+          data-tip="Back to the answer"
           data-keys="Esc"
         >
           <Icon name="arrow-left" />
-          <span className="lab-close-words">Results</span>
+          <span className="lab-close-words">The answer</span>
         </button>
         <div className="lab-title" title={name ? `Your drive, with ${name}` : "Your drive"}>
           <h2>Control lab</h2>

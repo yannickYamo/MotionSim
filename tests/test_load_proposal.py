@@ -28,7 +28,8 @@ ROOT = Path(__file__).parent.parent
 LIMITS = {
     "example": "motor voltage",
     "example-mosfet": "voltage",
-    "example-mosfet-40v": "motor current",
+    # Its 5 Ah pack nearly empty sags under its BMS cut-off before the motor reaches its limit.
+    "example-mosfet-40v": "battery",
     "example-mosfet-80v": "motor current",
     "example-gan": "motor current",
     "example-sic": "start",
@@ -219,3 +220,250 @@ def test_a_request_without_a_device_is_refused_before_anything_is_worked_out(ws)
     data = design("example-mosfet", ws)
     status, body = dispatch("/api/load-proposal", {k: v for k, v in data.items() if k != "device"}, ws)
     assert status == 422 and body["field"] == "device"
+
+
+# The applications the motor itself stops, and quick to follow: a heavier load is past its reach.
+REACHED = ("example-gan", "example-mosfet-80v", "example-sic-module")
+
+
+def searched(data: dict, ws, monkeypatch, reach_first: bool) -> tuple[dict, list[dict], list[tuple[bool, int]]]:
+    """A proposal searched afresh: its answer, its probes, and for each motion asked whether it
+    was followed (True) or stopped at an instant past the motor's reach before any was (False),
+    with how many probes had been said by then."""
+    remembered.forget()
+    monkeypatch.setattr(proposed, "REACH_FIRST", reach_first)
+    asked: list[tuple[bool, int]] = []
+    probes: list[dict] = []
+
+    def counted(request, workspace, **how):
+        try:
+            out = cycle(request, workspace, **how)
+        except proposed.NotReached:
+            asked.append((False, len(probes)))
+            raise
+        asked.append((True, len(probes)))
+        return out
+
+    monkeypatch.setattr(proposed, "cycle", counted)
+    search = proposed.search(data, ws)
+    while True:
+        try:
+            probes.append(next(search))
+        except StopIteration as done:
+            return done.value, probes, asked
+
+
+@pytest.mark.parametrize("device", REACHED)
+def test_a_load_past_the_motors_reach_is_not_followed_and_the_proposal_is_the_same(ws, device, monkeypatch) -> None:
+    data = design(device, ws)
+    plain, plain_probes, plain_asked = searched(data, ws, monkeypatch, reach_first=False)
+    quick, quick_probes, quick_asked = searched(data, ws, monkeypatch, reach_first=True)
+    assert all(followed for followed, _ in plain_asked)
+    assert quick == plain  # the load, what stops it, its check's words, its figures: to the letter
+
+    def path(probes: list[dict]) -> list[tuple]:
+        return [(p["scale"], p["passes"], p["full"], p["low"], p["high"]) for p in probes]
+
+    assert path(quick_probes) == path(plain_probes)  # the same loads tried, in the same order
+    # Fewer motions followed to the end, and the loads stopped short are said as not reached.
+    assert sum(f for f, _ in quick_asked) < len(plain_asked) and not all(f for f, _ in quick_asked)
+    short = [q for q, p in zip(quick_probes, plain_probes, strict=True) if q != p]
+    assert short and all(q["peak"] is None and q["why"].startswith("the motor cannot follow") for q in short)
+    assert all(q["limit"].startswith("motor") for q in short)
+    # The load the answer names as the one that fails is followed after all, once the search
+    # is over, where the search itself had stopped it short.
+    named = [q for q in quick_probes if not q["passes"] and q["scale"] == quick["binding"]["scale"]][-1]
+    after = [followed for followed, said in quick_asked if said == len(quick_probes)]
+    assert after == ([True] if named in short else [])
+
+
+def test_a_load_stopped_short_is_followed_before_the_answer_names_its_check(ws, monkeypatch) -> None:
+    s = proposed._Bounds({}, {}, ws, None)
+    short = proposed._Tried(
+        1.3, False, {"level": "fail", "topic": "motion", "message": "the motor's word"}, None, "motor"
+    )
+    short.short = False  # stopped short on the motion in full
+    other = {"level": "undecided", "topic": "voltage", "message": "a check earlier in the motion's"}
+    asked: list[tuple] = []
+
+    def followed(drive, k, light, coarse=True, quick=False):
+        asked.append((k, coarse, quick))
+        return proposed._Tried(k, False, other, {"checks": [other]}, "voltage")
+
+    monkeypatch.setattr(proposed, "_try", followed)
+    whole = s.whole(short)
+    assert asked == [(1.3, False, False)]  # the same load, as it was tried, followed this time
+    assert (whole.stop, whole.limit, whole.short) == (other, "voltage", None)
+    # One that was followed is itself; none is none; and nothing is followed for either.
+    plain = proposed._Tried(1.2, False, other, {"checks": [other]}, "voltage")
+    assert s.whole(plain) is plain and s.whole(None) is None and len(asked) == 1
+    # A refusal says "undecided" in its own words: it reads the followed load's check.
+    assert "undecided" in proposed._refused(whole).reason
+
+
+def heavy(device: str, ws, more: dict | None = None) -> dict:
+    """A made-up part's application at three times its usual load, past its motor's reach."""
+    data = design(device, ws)
+    preset = proposed.scaled_preset(proposed._preset(data), 3.0)
+    return {**data, "load": preset["load"], "profile": preset["profile"], **(more or {})}
+
+
+def test_the_motor_asked_first_says_what_the_motion_followed_says(ws) -> None:
+    from motionsim.service.motion.follow import cannot_follow
+    from motionsim.transient import NotReached
+
+    request = heavy("example-mosfet-80v", ws)
+    followed_out = cycle(request, ws)
+    said = next(c["message"] for c in followed_out["checks"] if c["topic"] == "motion")
+    with pytest.raises(NotReached) as stopped:
+        cycle(request, ws, reach_first=True)
+    assert cannot_follow(stopped.value.problem) == said
+
+
+def test_a_motion_within_reach_is_followed_the_same_with_the_motor_asked_first(ws) -> None:
+    data = design("example-mosfet-80v", ws)
+    preset = proposed._preset(data)
+    request = {**data, "load": preset["load"], "profile": preset["profile"]}
+    assert cycle(request, ws, reach_first=True) == cycle(request, ws)
+
+
+def test_where_the_heatsink_warms_through_the_motion_it_is_followed_whatever_the_motor_says_first(ws) -> None:
+    # What the motor reaches depends on the devices' drop, and so on the heatsink's temperature:
+    # where that moves, asking the motor first at one temperature would not be the motion's word.
+    warming = {"heatsink": {"rth": 0.5, "capacity": 200.0, "t_ambient": 40.0}}
+    request = heavy("example-mosfet-80v", ws, warming)
+    followed_out = cycle(request, ws)
+    assert any(c["topic"] == "motion" and c["level"] == "fail" for c in followed_out["checks"])
+    assert cycle(request, ws, reach_first=True) == followed_out
+
+
+def closed(data: dict, ws, only: bool, monkeypatch) -> tuple[dict, list[dict]]:
+    """The search's answer and its probes, with coarse trials within the motor's reach taken to
+    hold (`only`) or every trial followed. Past what is remembered: each is worked out."""
+    monkeypatch.setattr(proposed, "REACH_ONLY", only)
+    found, probes = proposed._search(proposed.design_of(data), ws), []
+    while True:
+        try:
+            probes.append(next(found))
+        except StopIteration as done:
+            return done.value, probes
+
+
+def hot(data: dict) -> dict:
+    """The design on a heatsink held at 110 °C: the junction is what stops its load."""
+    return {**data, "conditions": {**data["conditions"], "cooling": "held", "t_sink": 110}}
+
+
+def in_air(data: dict) -> dict:
+    """The design on a small heatsink in air, which warms through the motion."""
+    return {**data, "conditions": {**data["conditions"], "cooling": "heatsink", "rth_sink": 3.0, "t_sink": 40}}
+
+
+QUICK = [d for d in LIMITS if d not in LONG]
+# Designs whose coarse motion passes at a load heavier than one it fails (see the test below).
+UNEVEN = {("hot heatsink", "example-mosfet-80v")}
+
+
+@pytest.mark.parametrize("device", QUICK)
+@pytest.mark.parametrize("variant", [lambda d: d, hot, in_air], ids=["as started", "hot heatsink", "heatsink in air"])
+def test_taking_reachable_trials_to_hold_gives_the_answer_of_following_every_trial(
+    ws, device, variant, monkeypatch, request
+) -> None:
+    data = variant(design(device, ws))
+    try:
+        whole, every = closed(data, ws, False, monkeypatch)
+    except (Refusal, proposed.ThermalRunaway):
+        pytest.skip("nothing to propose on this design")
+    quick, some = closed(data, ws, True, monkeypatch)
+    # The load proposed, its figures and its checks are the same on every design.
+    for key in ("scale", "open", "preset", "figures", "checks", "margin"):
+        assert quick[key] == whole[key], key
+    if (request.node.callspec.id.split("-")[0], device) in UNEVEN:
+        # What stops a heavier load is the same check, met one step of the search apart.
+        assert quick["binding"]["limit"] == whole["binding"]["limit"]
+        assert quick["binding"]["scale"] == pytest.approx(whole["binding"]["scale"], rel=0.02)
+        return
+    assert quick == whole
+    # The edges are the same ones: the last probe closes on the same loads.
+    assert (some[-1]["low"], some[-1]["high"]) == (every[-1]["low"], every[-1]["high"])
+
+
+def test_the_one_design_that_differs_passes_at_a_load_heavier_than_one_it_fails(ws) -> None:
+    """Why UNEVEN is not empty: on the drone's drive held hot, the coarse motion fails a turn-off
+    overshoot check at 1.4466 times the usual load and passes at 1.4646. A search that halves
+    between two loads takes passing to end once and for all, so which trials it happens to
+    follow moves the edge it closes on; the load proposed is the same."""
+    d = proposed.design_of(hot(design("example-mosfet-80v", ws)))
+    preset = proposed._preset(d)
+    drive = proposed._Drive(d, preset, ws, proposed._start_of(d, preset, ws))
+    assert not proposed._try(drive, 1.4466, Counter(), True, True).holds
+    assert proposed._try(drive, 1.4646, Counter(), True, True).holds
+
+
+def test_a_junction_limited_search_is_done_again_with_every_trial_followed(ws, monkeypatch) -> None:
+    data = hot(design("example-mosfet", ws))
+    whole, every = closed(data, ws, False, monkeypatch)
+    quick, some = closed(data, ws, True, monkeypatch)
+    assert whole["binding"]["limit"] == "junction" and quick == whole
+    # It first took trials to hold (no junction read), met the junction in full, and started over.
+    assert [p["scale"] for p in some[-len(every) :]] == [p["scale"] for p in every]
+    assert any(p["passes"] and p["tj_max"] is None for p in some[: -len(every)])
+
+
+def test_a_search_the_motor_ends_follows_fewer_trials_and_never_starts_over(ws, monkeypatch) -> None:
+    data = design("example-mosfet-80v", ws)
+    whole, every = closed(data, ws, False, monkeypatch)
+    quick, some = closed(data, ws, True, monkeypatch)
+    assert whole["binding"]["limit"] == "motor current" and quick == whole
+    assert [p["scale"] for p in some] == [p["scale"] for p in every]
+    assert sum(p["tj_max"] is None for p in some if p["passes"]) > sum(
+        p["tj_max"] is None for p in every if p["passes"]
+    )
+
+
+def test_an_open_ended_search_is_the_same_and_starts_over_where_its_edge_does_not_hold(ws, monkeypatch) -> None:
+    data = design("example-mosfet-80v", ws)
+    # Nothing looked for past 1.2 times the usual load: the search ends open, its edge followed in full.
+    monkeypatch.setattr(proposed, "MOST", 1.2)
+    whole, _ = closed(data, ws, False, monkeypatch)
+    quick, _ = closed(data, ws, True, monkeypatch)
+    assert whole["open"] and quick == whole
+    # The same with a junction that gives way just over the usual load, which no reach check
+    # sees: the edge taken to hold fails in full, and the search is the one that follows all.
+    real = proposed._followed
+
+    def capped(request, k, light, ws_, coarse, quick_):
+        t = real(request, k, light, ws_, coarse, quick_)
+        if t.assumed or not t.holds or k <= 1.05:
+            return t
+        return proposed._Tried(
+            k, False, {"level": "fail", "topic": "temperature", "message": "capped"}, t.out, "junction"
+        )
+
+    monkeypatch.setattr(proposed, "_followed", capped)
+    whole, every = closed(data, ws, False, monkeypatch)
+    quick, some = closed(data, ws, True, monkeypatch)
+    assert not whole["open"] and 1.0 <= whole["scale"] <= 1.05 and whole["binding"]["limit"] == "junction"
+    assert quick == whole and len(some) > len(every)
+
+
+def test_a_usual_load_only_the_coarse_motion_fails_is_followed_in_full_and_its_margin_is_at_least_one(
+    ws, monkeypatch
+) -> None:
+    # The coarse motion can be harder on a check than the full one (the washer's braking, on a
+    # small link capacitor): made so here from the usual load up, and the full motion as it is.
+    data = design("example-mosfet-80v", ws)
+    real = proposed._followed
+    braking = {"level": "fail", "topic": "braking", "message": "the coarse motion's braking"}
+
+    def harsher(request, k, light, ws_, coarse, quick_):
+        t = real(request, k, light, ws_, coarse, quick_)
+        return proposed._Tried(k, False, braking, t.out, "braking") if coarse and k >= 0.8 else t
+
+    monkeypatch.setattr(proposed, "_followed", harsher)
+    answer, probes = closed(data, ws, False, monkeypatch)
+    # The usual load holds in full: the margin is not under one, and what stops a heavier load
+    # is what the full motion reaches, as the search that follows every trial in full names it.
+    assert answer["scale"] >= 1.0
+    assert answer["binding"]["limit"] == LIMITS["example-mosfet-80v"] and "coarse" not in answer["binding"]["check"]
+    assert all(p["full"] for p in probes)

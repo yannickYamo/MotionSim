@@ -37,7 +37,7 @@
   <text x="46" y="377" fill="#b9b2a3" font-size="13">How the stage is cooled</text>
   <text x="46" y="396" fill="#b9b2a3" font-size="13">A load and its motion, or</text>
   <text x="46" y="415" fill="#b9b2a3" font-size="13">a mission profile</text>
-  <rect data-box="1" x="284" y="282" width="480" height="153" rx="4" fill="#1c1a16" stroke="#ff4d00" stroke-width="1.6"/>
+  <rect data-box="1" x="284" y="282" width="480" height="153" rx="4" fill="#1c1a16" stroke="#ff4d1f" stroke-width="1.6"/>
   <text x="302" y="313" fill="#ece6d8" font-size="15" font-weight="600">Engine</text>
   <text x="302" y="339" fill="#b9b2a3" font-size="13">Motor equations give each switch its current and duty cycle</text>
   <text x="302" y="358" fill="#b9b2a3" font-size="13">Conduction and switching loss, solved with junction temperature</text>

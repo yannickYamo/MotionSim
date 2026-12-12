@@ -4,6 +4,8 @@ file written by hand all come through here, so the same figures give the same lo
 
 from __future__ import annotations
 
+from typing import Any
+
 from motionsim.device.schema import ConductionModel, Curve
 from motionsim.package.materials import resistance_rise, risen
 
@@ -18,7 +20,7 @@ RISE_ASSUMPTION = (
 DRAWN_AT = (25.0, 50.0, 75.0, 100.0, 125.0, 150.0, 175.0)
 
 
-def with_usual_rise(curve: Curve, technology: str, v_rated: float, **model) -> ConductionModel:
+def with_usual_rise(curve: Curve, technology: str, v_rated: float, **model: Any) -> ConductionModel:
     """A channel's drop drawn at one temperature, as a model with the usual rise of its
     technology drawn through it, marked assumed with how far the rise may be off
     (rise_doubt), so that every result read from it says so. model: the other fields of

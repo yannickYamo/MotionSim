@@ -21,14 +21,17 @@ from __future__ import annotations
 import math
 from collections import Counter
 from collections.abc import Generator
+from dataclasses import dataclass
+from typing import Literal
 
 from motionsim.engine import ThermalRunaway
 from motionsim.engine.point import NO_STABLE
 from motionsim.errors import Refusal
-from motionsim.service.motion.follow import cycle
+from motionsim.service.motion.follow import cannot_follow, cycle
 from motionsim.service.motion.heavier import _scaled
 from motionsim.service.workspace import Workspace
 from motionsim.text import rounded, written
+from motionsim.transient import NotReached, Reached
 
 ROUTE = "/api/load-proposal"
 # The figures of the request that are the load and its motion: the proposal puts its own.
@@ -42,6 +45,20 @@ FULL_CLOSE = 1.02  # and in full alike
 # The checks that tighten as the load grows: a caution among them that a light load does not
 # have is a limit reached. A fail or an undecided of any check is a limit whatever it is.
 GROWING = ("temperature", "current", "voltage", "ripple")
+# A load the motor cannot reach is found before its motion is followed (transient.follow,
+# reach_first): the search reads only that it does not hold, and the one the answer names is
+# followed after all (_Bounds.whole).
+REACH_FIRST = True
+# A coarse trial the motor can reach is taken to hold without being followed. Once the search
+# has closed, the heaviest load taken to hold is followed as the others would have been: it
+# holds, and so do the lighter ones, and the edges are those of a search that follows every
+# trial; it does not, and the search is done again following every trial (_Unheld). Either
+# way the answer is that search's, worked out in full. On a design whose coarse motion passes
+# at a load heavier than one it fails, the two searches can close one step apart: off until
+# that is ruled on.
+REACH_ONLY = False
+# Which of the motor's limits an instant past its reach ran into, by the motor's own code.
+REACH = {"reach-current": "motor current", "reach-voltage": "motor voltage"}
 
 WORDS = {
     "junction": "the junction temperature",
@@ -52,6 +69,7 @@ WORDS = {
     "voltage": "the voltage at turn-off, against the part's rating",
     "ripple": "the current ripple",
     "start": "the open-loop start",
+    "battery": "the battery nearly empty, against its BMS",
     "none": "nothing within sixteen times the usual load",
 }
 
@@ -72,7 +90,8 @@ def _preset(data: dict) -> dict:
     rpm, torque = point(conditions)
     v_dc = conditions.get("v_dc")
     given = {k: v for k, v in motor.items() if k not in ("type", "t_motor") and v not in ("", None)}
-    offered = load_presets(kind, rpm, torque, None if v_dc in ("", None) else float(v_dc), given)
+    asked = data.get("requirements") or None
+    offered = load_presets(kind, rpm, torque, None if v_dc in ("", None) else float(v_dc), given, asked)
     asked = data.get("application")
     found = next((p for p in offered if p["id"] == asked), None) if asked else offered[0]
     if found is None:
@@ -106,7 +125,7 @@ def _motor_limit(request: dict, ws: Workspace) -> str:
     """Which of the motor's limits the motion ran into: its current, or the voltage it can
     reach. Asked of the motor itself at each instant of the motion, in time, as the motion
     asks it: with the voltage the stage really gives and the current a sensorless start holds."""
-    from motionsim.drivers import _motor_stage
+    from motionsim.drivers import Asking, _motor_stage
     from motionsim.load import sample
     from motionsim.motor import Unreachable
     from motionsim.service.motion.inputs import motion_inputs
@@ -124,10 +143,9 @@ def _motor_limit(request: dict, ws: Workspace) -> str:
     for x in instants:
         least = None if m.start is None else m.start.floor(x.motor_rpm, x.resting)
         try:
-            _motor_stage(m.device, m.motor, x.motor_rpm, x.motor_torque, m.op, least, True)
+            _motor_stage(m.device, m.motor, x.motor_rpm, x.motor_torque, m.op, Asking(least))
         except Unreachable as exc:
-            code = getattr(exc.code, "value", "")
-            return {"reach-current": "motor current", "reach-voltage": "motor voltage"}.get(code, "motor")
+            return REACH.get(getattr(exc.code, "value", ""), "motor")
         except ValueError:
             return "motor"
     return "motor"
@@ -206,6 +224,11 @@ class _Tried:
 
     def __init__(self, k: float, holds: bool, stop: dict | None, out: dict | None, limit: str) -> None:
         self.k, self.holds, self.stop, self.out, self.limit = k, holds, stop, out, limit
+        # Found past the motor's reach before its motion was followed (coarse or in full): it
+        # does not hold, and its check and figures are the motor's word alone until followed.
+        self.short: bool | None = None
+        # Within the motor's reach and taken to hold, its motion not followed.
+        self.assumed = False
 
 
 def _judged(k: float, out: dict, light: Counter | None, request: dict, ws: Workspace) -> _Tried:
@@ -226,33 +249,50 @@ def _judged(k: float, out: dict, light: Counter | None, request: dict, ws: Works
     return _Tried(k, False, stop, out, _limit_of(stop, request, ws))
 
 
-def _try(
-    design: dict,
-    preset: dict,
-    k: float,
-    light: Counter | None,
-    ws: Workspace,
-    coarse: bool = True,
-    start: _Start | None = None,
-) -> _Tried:
+@dataclass(frozen=True)
+class _Drive:
+    """The drive a load is tried on: its design, the application's usual load, where its parts
+    are read from, and its open-loop start (None where the scheme does not start open loop)."""
+
+    design: dict
+    preset: dict
+    ws: Workspace
+    start: _Start | None = None
+
+
+_Quick = bool | Literal["only"]
+
+
+def _try(drive: _Drive, k: float, light: Counter | None, coarse: bool = True, quick: _Quick = False) -> _Tried:
     """The application's load k times as heavy, its motion followed and judged, and lifted
     from rest by the open-loop start where the scheme starts open loop. A load the start
-    cannot lift is not followed, but for the usual one, whose figures are shown."""
-    scaled = scaled_preset(preset, k)
-    request = _request(design, scaled)
-    unlifted = None if start is None else start.stop(scaled)
+    cannot lift is not followed, but for the usual one, whose figures are shown. quick: a
+    load the motor cannot reach is not followed either (REACH_FIRST); "only": nor is one it
+    can reach, which is taken to hold (REACH_ONLY)."""
+    scaled = scaled_preset(drive.preset, k)
+    request = _request(drive.design, scaled)
+    unlifted = None if drive.start is None else drive.start.stop(scaled)
     if unlifted is not None and k != 1.0:
         return _Tried(k, False, unlifted, None, "start")
-    tried = _followed(request, k, light, ws, coarse)
+    tried = _followed(request, k, light, drive.ws, coarse, quick if REACH_FIRST else False)
     if unlifted is not None and tried.holds:
         return _Tried(k, False, unlifted, tried.out, "start")
     return tried
 
 
-def _followed(request: dict, k: float, light: Counter | None, ws: Workspace, coarse: bool) -> _Tried:
+def _followed(request: dict, k: float, light: Counter | None, ws: Workspace, coarse: bool, quick: _Quick) -> _Tried:
     """A load's motion followed and judged."""
     try:
-        out = cycle({**request, "coarse": coarse}, ws)
+        out = cycle({**request, "coarse": coarse}, ws, reach_first=quick)
+    except Reached:
+        taken = _Tried(k, True, None, None, "")
+        taken.assumed = True
+        return taken
+    except NotReached as exc:
+        stop = {"level": "fail", "topic": "motion", "message": cannot_follow(exc.problem)}
+        short = _Tried(k, False, stop, None, REACH.get(getattr(exc.code, "value", ""), "motor"))
+        short.short = coarse
+        return short
     except Refusal as exc:
         if exc.field not in ("motion", ""):
             raise
@@ -382,7 +422,10 @@ class _Bounds:
     not to, with the probe that says so as each finishes."""
 
     def __init__(self, design: dict, preset: dict, ws: Workspace, start: _Start | None) -> None:
-        self.design, self.preset, self.ws, self.start = design, preset, ws, start
+        self.drive = _Drive(design, preset, ws, start)
+        self.preset, self.start = preset, start
+        self.assume = REACH_ONLY  # coarse trials within the motor's reach are taken to hold
+        self.coarse = True  # trials step through the motion in half as many instants
         self.light: Counter = Counter()
         self.best: _Tried | None = None
         self.above: _Tried | None = None
@@ -395,30 +438,74 @@ class _Bounds:
     def high(self) -> float:
         return math.inf if self.above is None else self.above.k
 
-    def tried(self, k: float, coarse: bool = True) -> _Tried:
-        return _try(self.design, self.preset, k, self.light, self.ws, coarse, self.start)
+    def tried(self, k: float, coarse: bool = True, quick: bool = True) -> _Tried:
+        coarse = coarse and self.coarse
+        only = quick and coarse and self.assume
+        return _try(self.drive, k, self.light, coarse, "only" if only else quick)
+
+    def settle(self) -> None:
+        """The lower edge, where it was only taken to hold, followed as a coarse trial is."""
+        if self.best is None or not self.best.assumed:
+            return
+        followed = _try(self.drive, self.best.k, self.light, True, True)
+        if not followed.holds:
+            raise _Unheld
+        self.best = followed
+
+    def whole(self, t: _Tried | None) -> _Tried | None:
+        """A load found past the motor's reach without its motion followed, followed after
+        all: the answer and a refusal name the check that stops it, which may be another one
+        earlier in the motion's checks."""
+        if t is None or t.short is None:
+            return t
+        followed = _try(self.drive, t.k, self.light, t.short)
+        return t if followed.holds else followed
 
     def count(self, t: _Tried, full: bool = False) -> dict:
         if t.holds and t.k >= self.low:
             self.best = t
         elif not t.holds and t.k <= self.high:
             self.above = t
-        return _probe(t, self.low, self.high if math.isfinite(self.high) else 0.0, full)
+        return _probe(t, self.low, self.high if math.isfinite(self.high) else 0.0, full or not self.coarse)
+
+
+class _Unheld(Exception):
+    """An edge taken to hold does not, followed in full: the search is done with every trial followed."""
 
 
 def _search(design: dict, workspace: Workspace) -> Generator[dict, None, dict]:
+    """The search, its coarse trials within the motor's reach taken to hold; and again with
+    each of them followed where the edge it ends on does not hold in full."""
+    preset = _preset(design)
+    start = _start_of(design, preset, workspace)
+    for assume in (REACH_ONLY, False):
+        s = _Bounds(design, preset, workspace, start)
+        s.assume = assume
+        try:
+            return (yield from _closing(s, design))
+        except _Unheld:
+            continue
+    raise AssertionError("a search that follows every trial takes none to hold")
+
+
+def _closing(s: _Bounds, design: dict) -> Generator[dict, None, dict]:
     """The search itself: the usual load, the envelope's guess, out until a load fails and
     in until a load holds, then halving between the two, and the answer worked out in full."""
-    preset = _preset(design)
-    s = _Bounds(design, preset, workspace, _start_of(design, preset, workspace))
-    usual = s.tried(1.0)
+    preset, workspace = s.preset, s.drive.ws
+    usual = s.tried(1.0, quick=False)  # its figures are shown, and its cautions read
+    if not usual.holds:
+        # The coarse motion can be harder on a check than the full one (braking, whose energy
+        # comes back in a longer stretch). The margin is on the usual load: it is not said to
+        # fail, nor any load named lighter, but in full, and the search goes on in full.
+        s.coarse = False
+        usual = s.tried(1.0, quick=False)
     if _cautions(usual) or not usual.holds:
         # What the design says of itself with almost nothing to drive: a caution it has then
         # is the design's, not a limit the load reached.
-        light = s.tried(LIGHT)
+        light = s.tried(LIGHT, quick=False)
         s.light = _cautions(light) if light.out else Counter()
         yield s.count(light)
-        usual = s.tried(1.0)
+        usual = s.tried(1.0, quick=False)
     yield s.count(usual)
     guess = _guess(design, preset, usual, workspace)
     if guess is not None:
@@ -428,14 +515,15 @@ def _search(design: dict, workspace: Workspace) -> Generator[dict, None, dict]:
     while s.best is None:
         k = (s.high if math.isfinite(s.high) else 1.0) * 0.6
         if k < LEAST:
-            raise _refused(s.above or usual)
+            raise _refused(s.whole(s.above) or usual)
         yield s.count(s.tried(k))
     grow = 1.1
     while not math.isfinite(s.high):
         k = s.low * grow
         grow = 1.5
         if k > MOST:
-            full = _try(design, preset, s.low, None, workspace, coarse=False, start=s.start)
+            s.settle()
+            full = _try(s.drive, s.low, None, coarse=False)
             return _answer(preset, full if full.holds else s.best, None, usual, open_=True, start=s.start)
         yield s.count(s.tried(k))
     while s.high / s.low > CLOSE:
@@ -447,17 +535,18 @@ def _in_full(s: _Bounds, usual: _Tried) -> Generator[dict, None, dict]:
     """The answer worked out in full, as the results will be. The coarse search steps through
     fewer instants and can miss the hardest: where the full motion does not pass at its
     answer, the search goes on in full, down from there."""
+    s.settle()
     first = s.tried(_down(s.low), coarse=False)
     yield _probe(first, s.low, s.high, full=True)
     if first.holds:
-        return _answer(s.preset, first, s.above, usual, start=s.start)
+        return _answer(s.preset, first, s.whole(s.above), usual, start=s.start)
     fails, holds = first, None
     step = 0.97  # the full motion is seldom far from the coarse: close below first, then further
     while holds is None:
         k = _down(fails.k * step)
         step = 0.85
         if k < LEAST:
-            raise _refused(fails)
+            raise _refused(s.whole(fails) or fails)
         t = s.tried(k, coarse=False)
         yield _probe(t, k if t.holds else 0.0, fails.k, full=True)
         holds, fails = (t, fails) if t.holds else (None, t)
@@ -468,7 +557,7 @@ def _in_full(s: _Bounds, usual: _Tried) -> Generator[dict, None, dict]:
         t = s.tried(middle, coarse=False)
         yield _probe(t, holds.k, fails.k, full=True)
         holds, fails = (t, fails) if t.holds else (holds, t)
-    return _answer(s.preset, holds, fails, usual, start=s.start)
+    return _answer(s.preset, holds, s.whole(fails), usual, start=s.start)
 
 
 def _answer(
@@ -505,7 +594,7 @@ def _answer(
         "binding": binding,
         "margin": {"wanted": MARGIN, "junction": margin},
         "figures": figures,
-        "usual": _figures(usual.out) if usual.out else None,  # as the coarse search followed it
+        "usual": _figures(usual.out) if usual.out else None,  # as the search followed it
         "checks": out.get("checks", []),
         "why": said,
     }

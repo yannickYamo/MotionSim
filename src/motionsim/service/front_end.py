@@ -3,20 +3,27 @@ stage suits the design, what each of them loses there, and the checks on the one
 
 from __future__ import annotations
 
+import math
 from dataclasses import replace
+
+import numpy as np
 
 from motionsim import front_end as fe
 from motionsim import guard
+from motionsim.control import front_end as fe_control
+from motionsim.control import three_level_loops as levels
 from motionsim.drivers import at_speed_and_torque
 from motionsim.engine.limits import hottest
 from motionsim.engine.point import ThermalRunaway
 from motionsim.errors import Refusal
 from motionsim.motor import Unreachable
 from motionsim.package.materials import family
+from motionsim.recommend import choose_gate_drive
+from motionsim.service import stageclass
 from motionsim.service.shapes import _checks, level_of
 from motionsim.service.validate import _conditions, _motor, _number, point
 from motionsim.service.verdict.common import _gate, _sound, _switched, _unreachable
-from motionsim.service.workspace import Workspace
+from motionsim.service.workspace import MADE_UP, Workspace
 from motionsim.text import written
 
 # Under this power drawn from the mains, the limits on its harmonics ask nothing of most
@@ -26,7 +33,19 @@ NO_SHAPING_UNDER = 75.0
 AS_GOOD = 0.10
 # The link is held this far over what the motor needs, so the current loop keeps its room.
 ROOM = 1.05
-ORDER = ("rectifier", "boost", "interleaved", "totem_pole", "six_pulse", "vienna", "active")
+ORDER = ("rectifier", "boost", "interleaved", "totem_pole", "six_pulse", "vienna", "active", "t_type")
+# Stages shown among the choices and worked out in full where they are asked for, never the one
+# recommended: three levels' twelve switches and a link in two halves are the builder's choice,
+# not one the loss alone makes.
+ON_REQUEST = frozenset({"t_type"})
+# A T-type front end asked for is taken through a step from STEP_FROM of its link's power to all
+# of it, then braking at BRAKING of it, its control on the link's two halves (`held_through`).
+STEP_FROM, BRAKING = 0.2, 0.5
+# The link where none is given: what holds its ripple to this share at the mains' frequency
+# (as the drive's control sizes it, service/control/linking.py).
+LINK_RIPPLE = 0.05
+# Its controller runs once a switching period, up to this rate.
+MOST_RATE = 100e3
 
 
 def mains(data: dict) -> fe.Mains:
@@ -126,15 +145,50 @@ class _Design:
 ONE_PHASE_MOST = 32.0
 
 
+# What each stage is built with, counted: its switches and diodes and its inductors (the link's
+# capacitors are every stage's, and are not counted). A Vienna rectifier's three two-way
+# switches are two transistors each, and so are a T-type leg's inner ones.
+PARTS = {
+    "rectifier": 4, "boost": 7, "interleaved": 10, "totem_pole": 5, "six_pulse": 7, "vienna": 15, "active": 9,
+    "t_type": 15,
+}  # fmt: skip
+# Beside the frequency a stage switches at, these multiples of it are worked out too.
+BESIDE_F = (0.5, 2.0)
+
+
+def _frequencies(design: _Design, line: fe.Mains, chosen: dict, device, settings: dict) -> list[dict]:
+    """The chosen stage at half and at twice its switching frequency, beside what it is at: what
+    each loses, the room its inductors take, and whether it passes. Nothing for diodes alone."""
+    solved: fe.FrontEnd = chosen["_solved"]
+    if not solved.f_sw:
+        return []
+    kind = fe.TOPOLOGIES[chosen["id"]]
+    found = [{"f_sw": solved.f_sw, "loss": chosen["loss"], "volume": chosen["volume"], "level": chosen["level"],
+              "taken": True}]  # fmt: skip
+    for times in BESIDE_F:
+        other = _one(design, line, kind, device, settings | {"f_sw": times * solved.f_sw})
+        if "refused" not in other:
+            found.append({"f_sw": times * solved.f_sw, "loss": other["loss"], "volume": other["volume"],
+                          "level": other["level"], "taken": False})  # fmt: skip
+    return sorted(found, key=lambda x: x["f_sw"])
+
+
 def _one(design: _Design, line: fe.Mains, kind: fe.Topology, device, settings: dict) -> dict:
     """One stage on this design, solved, with its checks: or the reason it cannot be."""
     out = {"id": kind.id, "name": kind.name, "about": kind.about, "shapes": kind.shapes, "returns": kind.returns}
     try:
         v_dc = fe.link_voltage(line, kind.id) if not kind.shapes or settings["v_dc"] is None else settings["v_dc"]
         op, drawn, found = design.at(v_dc)
+        op = replace(op, t_sink=found.result.t_sink or op.t_sink)
+        if kind.shapes and (op.v_drive is None or op.rg_on is None or op.rg_off is None):
+            # The inverter's part set no gate drive (its switching energies are measured): a
+            # front-end switch that switches from its charges is given one chosen for it, at the
+            # mains' peak current, as any stage's part is.
+            i_peak = math.sqrt(2) * drawn / (line.v_rms * (math.sqrt(3) if line.phases == 3 else 1.0))
+            op = choose_gate_drive(device, op, max(i_peak, 1e-3)).op
         solved = fe.solve(
-            device if kind.shapes else None, line, kind.id, drawn, replace(op, t_sink=found.result.t_sink or op.t_sink),
-            v_dc=v_dc if kind.shapes else None, f_sw=settings["f_sw"], capacitance=settings["capacitance"],
+            device if kind.shapes else None, line, kind.id, drawn, op,
+            fe.Chosen(v_dc if kind.shapes else None, settings["f_sw"], settings["capacitance"]),
         )  # fmt: skip
     except (Refusal, ThermalRunaway) as exc:
         return out | {"refused": str(exc), "level": "fail"}
@@ -146,6 +200,8 @@ def _one(design: _Design, line: fe.Mains, kind: fe.Topology, device, settings: d
         "power_factor": solved.power_factor,
         "within_limit": solved.within_limit,
         "level": level_of(checks),
+        "volume": sum(w.volume for w in solved.wound),
+        "parts": PARTS.get(kind.id, 0),
         "_solved": solved,
         "_checks": checks,
         "_inverter": found,
@@ -182,12 +238,17 @@ def _checked(solved: fe.FrontEnd, device, line: fe.Mains) -> list[dict]:
         for check in guard.voltage_checks(device, solved.op, solved.stage, 0.8):
             # The engine's words are an inverter's: here the voltage is the link's, or half of it.
             said = str(check.message).replace("supply", "half the link" if half else "the link", 1)
+            if solved.topology == "t_type":
+                # Its switches commutate half the link and its outer ones stand the whole of it.
+                said = str(check.message).replace(f"supply at full charge, {solved.op.v_top:g} V,", "the link", 1)
             checks.append(replace(check, message=said))
         checks.append(guard.temperature_check(device, solved.op, solved.stage, 25.0))
         checks.append(guard.data_check(solved.stage))
     harmonics = _harmonics_check(solved)
     if harmonics is not None:
         checks.append(harmonics)
+    for w in solved.wound:
+        checks += [replace(c, message=f"the {w.name}: {c.message}") for c in w.checks if c.level != guard.Level.ok]
     if line.phases == 1 and solved.i_line > ONE_PHASE_MOST:
         checks.append(
             guard.Check(
@@ -226,6 +287,7 @@ def _recommend(choices: list[dict], drawn: float, braking: bool, device) -> tupl
     """The stage for this design and the reason, in a sentence. Among the stages that shape
     the current and pass their checks: the one that gives braking energy back where the
     motion brakes, else the least loss, the simpler one where two are as good."""
+    choices = [c for c in choices if c["id"] not in ON_REQUEST]
     by_id = {c["id"]: c for c in choices}
     plain = next(c for c in choices if not c["shapes"])
     if "refused" not in plain and not braking:
@@ -273,6 +335,17 @@ def _lower(name: str) -> str:
     return ("an " if words[0] in "aeiou" else "a ") + words
 
 
+def _wound(solved: fe.FrontEnd) -> dict:
+    """The inductor as it is built: its design, what it loses and reaches, its checks."""
+    if not solved.wound:
+        return {}
+    w = solved.wound[0]
+    return {
+        "said": w.said, "loss": w.loss, "volume": w.volume, "level": w.level.name, **w.figures,
+        "checks": [{"level": c.level.name, "topic": c.topic, "message": c.message, "field": c.field} for c in w.checks],
+    }  # fmt: skip
+
+
 def _detail(choice: dict, device, tj_max: float) -> dict:
     solved: fe.FrontEnd = choice["_solved"]
     stage = solved.stage
@@ -287,6 +360,7 @@ def _detail(choice: dict, device, tj_max: float) -> dict:
         "loss": solved.p_loss,
         "loss_switches": solved.p_switches,
         "loss_diodes": solved.p_diodes,
+        "loss_wound": solved.p_wound,
         "efficiency": solved.efficiency,
         "i_line": solved.i_line,
         "power_factor": solved.power_factor,
@@ -316,7 +390,8 @@ def _detail(choice: dict, device, tj_max: float) -> dict:
             "i_peak": inductor.i_peak,
             "i_rms": inductor.i_rms,
             "ripple": inductor.ripple,
-        },
+        }
+        | _wound(solved),
         "capacitor": {
             "rms": solved.cap_rms,
             "slow": solved.cap_slow,
@@ -378,9 +453,10 @@ def front_end(data: dict, workspace: Workspace) -> dict:
             "front_end.topology",
         )
     choices = [_one(design, line, kind, device, settings) for kind in kinds]
-    solved = [c for c in choices if "refused" not in c]
+    usual = [c for c in choices if c["id"] not in ON_REQUEST]
+    solved = [c for c in usual if "refused" not in c]
     if not solved:
-        raise Refusal(choices[-1]["refused"], field="mains.v")
+        raise Refusal(usual[-1]["refused"], field="mains.v")
     _stands_the_link(design.device, min(c["v_dc"] for c in solved), line)
     drawn = max(c["_solved"].p_link for c in solved)
     recommended, why = _recommend(choices, drawn, bool(data.get("brakes")), device)
@@ -388,7 +464,8 @@ def front_end(data: dict, workspace: Workspace) -> dict:
     if "refused" in chosen:
         raise Refusal(chosen["refused"], "another front end, or another part for it", "front_end.topology")
     lever = _lever(design, line, chosen, device, settings)
-    return {
+    held = {"control": held_through(chosen["_solved"], line)} if chosen["id"] == "t_type" else {}
+    return held | {
         "mains": {"v": line.v_rms, "f": line.f, "phases": line.phases},
         "recommended": recommended,
         "why": why,
@@ -398,4 +475,90 @@ def front_end(data: dict, workspace: Workspace) -> dict:
         "choices": [{k: v for k, v in c.items() if not k.startswith("_")} for c in choices],
         "result": _detail(chosen, device, device.ratings.tj_max),
         "lever": lever,
+        "frequencies": _frequencies(design, line, chosen, device, settings),
     }
+
+
+MOST_PARTS = 5  # parts compared on one stage at once, as on the inverter's
+
+
+def parts(data: dict, workspace: Workspace) -> dict:
+    """The front end's switch, chosen as the inverter's is: the parts given (`front_end.devices`,
+    or every made-up part the workspace holds where none are), each solved on the chosen stage at
+    this design's point, ranked by what they lose among those that pass. The one proposed is the
+    first that passes with nothing to put right. A rectifier switches nothing and has no part."""
+    line = mains(data)
+    settings = _settings(data)
+    design = _Design(data, workspace)
+    given = (data.get("front_end") or {}).get("devices") or []
+    keys = list(dict.fromkeys(given))[:MOST_PARTS] if given else [k for k in MADE_UP if k in workspace.paths()]
+    topology = settings["topology"] or front_end(data, workspace)["chosen"]
+    kind = fe.TOPOLOGIES[topology]
+    if not kind.shapes:
+        return {"topology": topology, "switches": False, "parts": [], "proposed": None}
+    rows = []
+    solved_once: list = []
+    devices = {key: workspace.device(key) for key in keys}
+    # The part in use: the one chosen, else the inverter's own, which the front end runs on
+    # until another is chosen (the proposal is then offered, not put in).
+    in_use = settings["device"] or data.get("device")
+    # What each switch blocks: the link, or half of it on three levels (the Vienna rectifier).
+    v_link = (settings["v_dc"] or fe.link_voltage(line, topology)) / (2 if topology == "vienna" else 1)
+    for key, device in devices.items():
+        row = {"id": key, "name": f"{device.vendor} {device.part_number}", "technology": device.technology,
+               "v_max": device.ratings.v_max, "current": key == in_use}  # fmt: skip
+        if float(device.ratings.v_max) < v_link:
+            # A part rated under the link cannot be put there: said, not worked out.
+            said = f"Rated {float(device.ratings.v_max):g} V, under the {v_link:.0f} V this stage switches"
+            rows.append(row | {"level": "fail", "refused": said})
+            continue
+        one = _one(design, line, kind, device, settings)
+        row["level"] = one["level"]
+        if "refused" in one:
+            rows.append(row | {"refused": one["refused"]})
+            continue
+        solved_once.append(one)
+        detail = _detail(one, device, device.ratings.tj_max)
+        rows.append(row | {"loss": one["loss"], "efficiency": one["efficiency"], "tj_peak": detail.get("tj_peak"),
+                           "tj_max": device.ratings.tj_max, "checks": one["_checks"]})  # fmt: skip
+    # The class such a stage is built with: its link, and the mains' peak current at what it draws.
+    p_in = solved_once[0]["_solved"].p_in if solved_once else 0.0
+    i_peak = math.sqrt(2) * p_in / (line.v_rms * (math.sqrt(3) if line.phases == 3 else 1.0))
+    kind_of = stageclass.of(v_link, i_peak)
+    for row in rows:
+        row["note"] = kind_of.note(devices[row["id"]])
+    # By level, then the stage's own class first, then by loss. The one proposed is the best that
+    # passes, which the order puts in the class first; another class only where none of it passes.
+    order = {"ok": 0, "caution": 1, "undecided": 2, "fail": 3}
+    rows.sort(
+        key=lambda r: (order.get(str(r["level"]), 3), "refused" in r, r["note"] is not None, r.get("loss") or 0.0)
+    )
+    passing = [r for r in rows if r["level"] == "ok" and "refused" not in r]
+    proposed = passing[0]["id"] if passing else None
+    return {"topology": topology, "switches": True, "class": kind_of.said(), "parts": rows, "proposed": proposed}
+
+
+def held_through(solved: fe.FrontEnd, line: fe.Mains) -> dict:
+    """A T-type front end's control through time: its current and link loops tuned for the
+    power it feeds and the link it has (sized for LINK_RIPPLE where none is given), the bus's
+    two halves held by its neutral-point balance, through a step from STEP_FROM of that power
+    to all of it and then braking at BRAKING of it."""
+    p, v_dc = max(solved.p_link, 1.0), solved.v_dc
+    c = solved.capacitance or p / (2.0 * math.pi * line.f * v_dc * v_dc * LINK_RIPPLE) / 4.0
+    assert solved.inductor is not None and solved.f_sw is not None
+    stage = fe_control.Stage(p, solved.inductor.henry, c, True)
+    g = levels.t_type_tuned(fe_control.tuned(line, stage, v_dc, min(solved.f_sw, MOST_RATE)), 2 * c)
+    draw = fe_control.Draw(
+        np.array([0.0, 0.02, 0.1, 0.12, 0.2]), p * np.array([STEP_FROM, 1.0, 1.0, -BRAKING, -BRAKING])
+    )
+    ran = levels.t_type_through(line, g, levels.Halves(v_dc, 2 * c), draw)
+    link, n = ran.link, ran.neutral
+    return {
+        "capacitance": c, "c_sized": not solved.capacitance, "v_ref": link.v_ref, "v_min": link.v_min,
+        "v_max": link.v_max, "ripple": link.ripple, "thd": link.thd, "i_peak": link.i_peak,
+        "p_back": float(link.p_in[-1]), "collapsed": link.collapsed,
+        "neutral": {
+            "swing": n.swing, "peak": n.peak, "most": n.most, "band": n.band, "back": n.back,
+            "balanced": ran.balanced, "limit": g.np_limit,
+        },
+    }  # fmt: skip

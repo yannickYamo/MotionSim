@@ -248,7 +248,7 @@ def extract(args: argparse.Namespace) -> int:
     with _reading():
         _there(args.pdf, "datasheet")
         reading = run.read_datasheet(
-            args.pdf, args.output, max_calls=args.max_calls, max_pages=args.max_pages, curves=not args.no_curves
+            args.pdf, args.output, budget=run.Budget(args.max_calls, args.max_pages), curves=not args.no_curves
         )
     obs = reading.observations
     print(f"{obs.vendor} {obs.part_number} ({obs.technology}, {obs.topology.value})")

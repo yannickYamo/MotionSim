@@ -40,3 +40,37 @@ dialog.control-lab > .waiting,
 dialog.control-lab > .fault {
   margin: var(--s7) var(--s5);
 }
+/* The room of the scheme's Why and its press, held unseen while the scheme is chosen. */
+.place-hold {
+  display: contents;
+  visibility: hidden;
+}
+.place-hold .summary-hold {
+  display: block;
+  min-height: 32px;
+  line-height: 32px;
+  font-size: var(--t-small);
+}
+@media (max-width: 600px) {
+  .place-hold .summary-hold {
+    min-height: 44px;
+    line-height: 44px;
+  }
+}
+/* The lab's place holds the room of its fullest state: what it says now and, unseen under it,
+   its words while the scheme is chosen, in one cell; the taller sets the room. */
+.place-room {
+  display: grid;
+  gap: inherit;
+}
+.place-room > .place-now,
+.place-room > .place-ghost {
+  grid-area: 1 / 1;
+  display: grid;
+  align-content: start;
+  gap: inherit;
+}
+.place-room > .place-ghost {
+  visibility: hidden;
+  pointer-events: none;
+}

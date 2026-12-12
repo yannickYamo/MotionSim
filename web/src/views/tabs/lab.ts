@@ -25,7 +25,7 @@ function testRow(test: LabTest, n: number): string {
   return recRow(`lab-${test.id}`, `${n}. ${escape(test.title)}`, escape(sentence(test.rank)), lines);
 }
 
-/** The plan in one line on the verdict: how many tests, and the one the verdict leans on most.
+/** The plan in one line at the bench's place: how many tests, and the one the verdict leans on most.
  *  With several parts on the page it names the one the plan is for. */
 export function labLead(): string {
   const plan = res.lab;
@@ -39,9 +39,9 @@ export function labLead(): string {
   const which = most
     ? `the verdict leans most on ${escape(lower(most.title))}`
     : `the first is ${escape(lower(plan.tests[0].title))}`;
-  const count = `${plan.tests.length} bench test${plan.tests.length === 1 ? "" : "s"}`;
+  const count = `${plan.tests.length} measurement${plan.tests.length === 1 ? "" : "s"}`;
   const whose = (res.proposal?.candidates.length ?? 1) > 1 ? ` for ${escape(plan.device)}` : "";
-  return `<p class="quiet small lab-lead"><b>Next, on the bench.</b> ${count}${whose}; ${which}. ${see}</p>`;
+  return `<p class="quiet small lab-lead"><b>The lab plan.</b> ${count}${whose}; ${which}. ${see}</p>`;
 }
 
 export function labTab(): string {

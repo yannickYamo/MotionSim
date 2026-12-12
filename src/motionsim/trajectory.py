@@ -35,6 +35,8 @@ from motionsim.engine.notes import Code, Note
 from motionsim.engine.solver import (
     OperatingPoint,
     Result,
+    Said,
+    Span,
     package_waves,
     shared_time,
     solve_roles,
@@ -244,15 +246,16 @@ def run(device: Device, trajectory: Trajectory, op: OperatingPoint) -> Outcome:
         device,
         stage,
         op,
-        period=trajectory.duration,
-        p_out=power,
-        extra_notes=[
-            Note(
-                Code.trajectory_repeats,
-                "trajectory",
-                "trajectory: taken to repeat without end for the losses and settled temperatures",
-            )
-        ],
+        Span(period=trajectory.duration, p_out=power),
+        said=Said(
+            notes=[
+                Note(
+                    Code.trajectory_repeats,
+                    "trajectory",
+                    "trajectory: taken to repeat without end for the losses and settled temperatures",
+                )
+            ]
+        ),
     )
     chips = {"switch": device.switch}
     if device.diode is not None:

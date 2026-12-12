@@ -76,8 +76,9 @@ chooses, at most 2000.
 | Tool | What it gives |
 | --- | --- |
 | `get_session` | The design (parts, motor, supply and point, cooling, load), the lab, and the latest changes with their ids |
-| `get_results` | Per part: its level, its losses (W), its junction temperatures (°C), its checks and cautions; then the motion through the duty |
-| `list_parts`, `list_applications` | The parts this install holds; the loads offered for the current motor |
+| `get_results` | Per part: its level, its losses (W), its junction temperatures (°C), its checks and cautions; then the motion through the duty, and the power path from the source to the shaft with its DC link's parts judged |
+| `list_parts`, `list_applications` | The parts this install holds; the catalogue (every drive and unit a Design Pack is made for, even before a part is chosen) and the loads offered for the current motor |
+| `get_unit_answer` | A battery power unit worked out (`{}` for the usual unit, `{"application": id}` for one of the catalogue): its outcome, key figures, each stage's part, level, loss and hottest junction, and where the stages meet. Nothing changes |
 | `list_schemes` | The control schemes for this design, which one is recommended and why, and the tests each one takes |
 | `get_lab` | The scheme's blocks and parameters, its edits against the scheme as tuned, the test and its figures, the loop margins, and the last run's verdict with its findings |
 | `get_run_series` | Traces of the last run, by wire, between two times, thinned to `max_points` |
@@ -91,7 +92,15 @@ chooses, at most 2000.
 | `set_design` | Sets figures by name, e.g. `{"v_dc": 60, "rpm": 3000, "f_khz": 20}`, plus `motor.<figure>`, `load.<figure>`, `application`, `segments`, … |
 | `set_scheme`, `set_param`, `revert_to_tuned`, `set_test` | Changes the control lab. `set_param` answers with the loops' new margins |
 | `run_test`, `run_exploration` | Runs the lab's test, reporting progress as it goes, or one of its sweeps. Your page shows the run |
+| `run_own_c` | Runs your own control law in C (`{name: text}`, keeping the interface `export_c` gives) closed loop on the lab's test beside the lab's own control. Both are judged alike; it returns both verdicts and the first place they part: the wire, the time, both values and the share of full scale. Nothing in the session changes |
+| `run_unit_own_c` | Runs your own C for one stage of a battery power unit (`bus`, `inverter`, `aux` or `charger`; `{name: text}` keeping the interface the unit's export gives) closed loop beside ours, in the stage's own run or with every stage at once. Returns both runs' figures and the first difference: the figure, the time, both values and the share of full scale |
 | `keep_run` | Keeps the last run beside the runs you kept |
+| `run_pil` | Processor in the loop: the scheme's exported C (or yours, `{name: text}`) on the emulated target, stepped across the link through the lab's test beside the lab's own control. Returns both verdicts, the first place they part (or null), and what a step took on the target: median and worst in µs and as a share of the sampling period. Nothing in the session changes |
+| `run_firmware_faults` | The scheme's firmware (a fixed template for a G4-class Cortex-M4F MCU, its application layer compiled here with a shim for the chip) against the twin: with no fault beside the lab's run, then each fault of its table injected. Returns each fault's safe state, its limit, whether it was reached and when, and the trip levels with their sources. Nothing in the session changes |
+| `plan_bench` | The bench day twinned on a bench: the equipment proposed from the session's design (or a unit's, with `unit`), each figure editable by `item.figure` in SI through `equipment`; the tests in the order a bench runs them, each with its set-up, the firmware's mode, its stops and its predicted trace's peaks (as the scope shows it, the ideal, the band's edges); and every test the twin fails there, with the figure and the setting that clears it. Nothing in the session changes |
+| `get_bench_script` | The same plan as one runnable Python script (standard SCPI over raw sockets to port 5025, a `--dry-run` that connects to nothing, the stops read between steps and every output turned off past one). Nothing in the session changes |
+| `build_pack` | The Design Pack, one zip for the whole product: the datasheet with min/typ/max over its corners, the parts with their reasons, the magnetics, the C with its replay, the board's requirements and KiCad sheets, the bench plan with `bench_run.py`, provenance and a SHA-256 manifest. For an application of the catalogue, a unit, or (both left out) the session's drive. Written to `exports/`; returns its name, path, link and files |
+| `verify_pack` | A pack held to itself, by its name from `build_pack` or its bytes in base64: the manifest's hashes, the design solved again (levels equal, key figures within the stated tolerances), the C replayed, the bench plan made again (each test's pass or fail the same), KiCad's ERC. Each check is pass, fail or not run, with why and its seconds |
 | `export_report`, `export_scheme` | Writes the report (PDF or Markdown), or the scheme drawn (SVG or PDF), to `exports/` in MotionSim's folder, and returns its path and a link the page serves |
 | `undo` | Takes back one change, by its id |
 
@@ -100,7 +109,9 @@ If a write is refused, the tool returns an error with `refused` (why), `fix` (wh
 since; it says which figure.
 
 The agent can also read two guides: `motionsim://guide/user` (this repository's user guide) and
-`motionsim://guide/agent` (how to drive MotionSim from a terminal).
+`motionsim://guide/agent` (how to drive MotionSim from a terminal), and the JSON schemas a pack is read
+by: `motionsim://schema/pack-manifest`, `pack-figures`, `pack-provenance`, `pack-verified` and
+`board-requirements`.
 
 **C code.** Exporting a scheme as C code (`export_c`) appears among the tools only in a build that has
 the C export. So does `export_port`, which takes a `chip` (from the list in docs/EXPORT_C.md, or any part

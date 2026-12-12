@@ -341,13 +341,12 @@ def retuned_estimate(scheme: Scheme, design: Design, ts: float, delay: bool) -> 
     }
 
 
-def injected(design: Design) -> Scheme:
-    """The back-EMF scheme with its open-loop start replaced by high-frequency injection: the
-    angle read at standstill, the magnet's polarity told, the observer handed over to at speed."""
-    base = sensorless(design, "emf")
+def _injection(design: Design) -> BlockSpec:
+    """The block that reads the rotor's angle from an injected voltage, set for the design, in
+    the place the open-loop start had."""
     timed = injection_timed(design, 0.5 / design.f_sw)
     handover = handover_speed(design)
-    hfi = BlockSpec(
+    return BlockSpec(
         "position",
         "hf_injection",
         {
@@ -380,8 +379,27 @@ def injected(design: Design) -> Scheme:
             "cross": "none: the controller is told nothing of the iron's coupling",
         },
     )
-    blocks = []
-    for b in base.blocks:
+
+
+def _injection_sum() -> BlockSpec:
+    """The block that adds the injected voltage to the voltage the regulator asks for."""
+    return BlockSpec(
+        "inject",
+        "injection_sum",
+        {
+            "alpha": "inverse_park.alpha",
+            "beta": "inverse_park.beta",
+            "h_alpha": "position.h_alpha",
+            "h_beta": "position.h_beta",
+        },
+    )
+
+
+def _wired_for_injection(blocks: list[BlockSpec], hfi: BlockSpec) -> list[BlockSpec]:
+    """The back-EMF scheme's blocks with the injection in the start's place: the currents read
+    past it, the reference held by it, and the voltage asked for summed with what it injects."""
+    wired = []
+    for b in blocks:
         if b.name == "position":
             b = hfi
         elif b.name == "park":
@@ -397,20 +415,17 @@ def injected(design: Design) -> Scheme:
                     for k, w in b.inputs.items()
                 },
             )
-        blocks.append(b)
+        wired.append(b)
         if b.name == "inverse_park":
-            blocks.append(
-                BlockSpec(
-                    "inject",
-                    "injection_sum",
-                    {
-                        "alpha": "inverse_park.alpha",
-                        "beta": "inverse_park.beta",
-                        "h_alpha": "position.h_alpha",
-                        "h_beta": "position.h_beta",
-                    },
-                )
-            )
+            wired.append(_injection_sum())
+    return wired
+
+
+def injected(design: Design) -> Scheme:
+    """The back-EMF scheme with its open-loop start replaced by high-frequency injection: the
+    angle read at standstill, the magnet's polarity told, the observer handed over to at speed."""
+    base = sensorless(design, "emf")
+    blocks = _wired_for_injection(base.blocks, _injection(design))
     return replace(
         base,
         id="sensorless_hfi",

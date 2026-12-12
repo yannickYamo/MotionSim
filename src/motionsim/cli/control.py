@@ -225,11 +225,93 @@ def _export_c(args: argparse.Namespace) -> int:
     return 1 if made["replay"].get("passed") is False else 0
 
 
+def _c_files(args: argparse.Namespace) -> dict[str, str]:
+    """The .c and .h files given with --c, by name."""
+    from pathlib import Path
+
+    files = {}
+    for given in args.c or []:
+        try:
+            files[Path(given).name] = Path(given).read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError):
+            raise Refusal(f"{given} cannot be read as text", "give the path of a .c or .h file", "c") from None
+    return files
+
+
+def _pil(args: argparse.Namespace) -> int:
+    """`motionsim control pil`: the law on a target through the lab's test beside the lab's own
+    run, with what each step took there; 1 where they part or the target's run was refused."""
+    from motionsim.cli import asking
+
+    files = _c_files(args)
+    with asking.workspace() as ws:
+        request = _request(args, ws) | {"target": args.target} | ({"files": files} if files else {})
+        answer = ask("/api/control/pil", request, ws)
+    if args.json:
+        show.as_json(answer)
+    else:
+        print(f"{answer['label']} ({answer['scheme']}), the {answer['test']} test, on the {args.target} target")
+        print(f"  the lab's control: {answer['ours']['level']}")
+        print(f"  on the target: {answer['theirs'].get('level', 'refused')}")
+        print(f"  {answer['said']}")
+    return 0 if answer["first_difference"] is None and "refused" not in answer["theirs"] else 1
+
+
+def _own_c(args: argparse.Namespace) -> int:
+    """`motionsim control own-c`: the user's C run closed loop beside the lab's own control, and
+    where the two first part; 1 where they part or the C's run was refused."""
+    from motionsim.cli import asking
+
+    files = _c_files(args)
+    with asking.workspace() as ws:
+        answer = ask("/api/control/own", _request(args, ws) | {"files": files}, ws)
+    if args.json:
+        show.as_json(answer)
+    else:
+        print(f"{answer['label']} ({answer['scheme']}), the {answer['test']} test")
+        print(f"  the lab's control: {answer['ours']['level']}")
+        print(f"  your C: {answer['theirs'].get('level', 'refused')}")
+        print(f"  {answer['said']}")
+    return 0 if answer["first_difference"] is None and "refused" not in answer["theirs"] else 1
+
+
+def _firmware_faults(args: argparse.Namespace) -> int:
+    """`motionsim control firmware-faults`: the firmware run against the twin with each fault of its
+    table injected; 1 where a fault misses its safe state or the firmware parts from the lab."""
+    from motionsim.cli import asking
+
+    with asking.workspace() as ws:
+        request = _request(args, ws) | ({"seeded": args.seeded} if args.seeded else {})
+        answer = ask("/api/control/firmware/faults", request, ws)
+    if args.json:
+        show.as_json(answer)
+    else:
+        print(f"{answer['label']} ({answer['scheme']}): the firmware for {answer['chip']['kind']}")
+        print(f"  {answer['matched']['said']}")
+        for row in answer["faults"]:
+            if not row["applies"]:
+                print(f"  {row['title']}: left out, {row['why']}")
+                continue
+            took = "" if row.get("after") is None else f" {row['after'] * 1e3:.3g} ms after"
+            limit = "" if row.get("limit") is None else f" (limit {row['limit'] * 1e3:.3g} ms)"
+            print(f"  {row['title']}: {'reached' if row['reached'] else 'NOT reached'}{took}{limit}")
+            if not row["reached"]:
+                print(f"    {row['why']}")
+    missed = any(r["applies"] and not r["reached"] for r in answer["faults"])
+    return 1 if missed or answer["matched"]["first_difference"] is not None else 0
+
+
 def control(args: argparse.Namespace) -> int:
     from motionsim.cli import asking
 
     if args.what == "export-c":
         return _export_c(args)
+    if args.what == "own-c":
+        return _own_c(args)
+    if args.what == "pil":
+        return _pil(args)
+    if args.what == "firmware-faults":
+        return _firmware_faults(args)
     route, printed = PRINTS[args.what]
     with asking.workspace() as ws:
         request = _request(args, ws)

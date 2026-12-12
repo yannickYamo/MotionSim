@@ -29,7 +29,7 @@ beforeEach(() => {
   app.setup = structuredClone(setup);
   app.state = initial(setup);
   Object.assign(app.state, { devices: ["example-mosfet", "example"], added: ["example-mosfet", "example"] });
-  Object.assign(app.state, { reached: 4, lead: "example-mosfet", focus: "example-mosfet" });
+  Object.assign(app.state, { reached: 7, lead: "example-mosfet", focus: "example-mosfet" });
   const proposal = structuredClone(answers.proposal) as { candidates: Candidate[] };
   // The 600 V part on the 48 V design: a check it fails, as a supply above its rating would be.
   const igbt = proposal.candidates.find((c) => c.id === "example")!;
@@ -43,7 +43,7 @@ beforeEach(() => {
 
 describe("a part compared on a design started from another", () => {
   it("says in its row that the design rules it out, and offers nothing to start from it", () => {
-    app.state.step = 0;
+    app.state.step = 3;
     renderPanel();
     const rows = [...document.querySelectorAll("li.device")];
     const igbt = rows.find((r) => r.querySelector('[data-device="example"]'))!;
@@ -54,7 +54,7 @@ describe("a part compared on a design started from another", () => {
     expect(mosfet.querySelector("[data-lead]")).toBeNull();
   });
   it("offers nothing to start from it in its row of the results, nor in its column's menu", () => {
-    Object.assign(app.state, { step: 4, tab: "proposal", compare: "devices" });
+    Object.assign(app.state, { step: 7, tab: "proposal", compare: "devices" });
     renderPanel();
     expect(document.querySelectorAll("#tab-body [data-lead]")).toHaveLength(0);
     expect(document.querySelector('#compare-area [data-lead="example"]')).toBeNull();
@@ -62,7 +62,7 @@ describe("a part compared on a design started from another", () => {
   it("says nothing of a part that passes on the design", () => {
     const igbt = res.proposal!.candidates.find((c) => c.id === "example")!;
     igbt.level = "caution";
-    app.state.step = 0;
+    app.state.step = 3;
     renderPanel();
     expect(document.querySelector("[data-lead]")).toBeNull();
   });
@@ -76,7 +76,7 @@ describe("another part made the design from the keyboard", () => {
     const igbt = res.proposal!.candidates.find((c) => c.id === "example")!;
     igbt.level = "caution";
     igbt.checks = [{ level: "caution", topic: "standstill", message: "holding this torque at standstill is close" }];
-    Object.assign(app.state, { step: 4, tab: "proposal", compare: "devices" });
+    Object.assign(app.state, { step: 7, tab: "proposal", compare: "devices" });
     renderPanel();
   });
 

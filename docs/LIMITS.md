@@ -111,10 +111,36 @@ Where the loop's own behaviour decides the answer (a fault, a hard reversal, an 
 
 - A stage that shapes the current is taken to draw a sine in phase with the voltage; what its control adds is the control lab's.
 - The part under test is the front end's switch too, in every position; a diode that is not that part drops a usual figure (1.0 V in a mains bridge, 1.5 V for a fast diode).
-- The inductor is sized for a stated ripple and its copper is not sized: its core and copper loss are not counted, and the result says so.
+- The inductor is sized for a stated ripple and proposed on a core, a material and a winding of the usual classes, built for a tenth over the power asked in still air. Its core and copper loss are in the stage's loss. The materials' figures are their class's, not one maker's grade: a real core of the same class can lose a third more or less.
+- A core's loss under a steady field is raised by a factor on the square of that field over saturation, an assumed figure for the class; a material's own measured curve is not read.
+- An inductor's or a transformer's temperature is one figure for the whole part, from its surface and the air; a hot spot inside the winding is not worked out.
 - The harmonic limit is IEC 61000-3-2 class A, up to 16 A a phase, stated and not enforced: a product of another class has other limits.
 - From a design file the recommendation is made before the motion is run, so it does not know whether the motion brakes: name a stage that returns energy (`totem_pole`, `active`) where it does. The page knows, and weighs it.
 - The recommendation weighs loss, the limit and braking. It does not weigh cost, size or the number of parts.
+- A three-level (T-type) front end is offered beside the others and never proposed. Every position is the part under test, so its inner switches stand the whole link as its outer ones do; its inductors' ripple is taken as half a two-level leg's at the same link and frequency; what its link capacitors carry is not worked out for three levels.
+
+### Other ways of making a stage
+
+- A stage's chart sets the way it is built beside other ways at the same load: other switching frequencies, and for a unit's stages three-level legs (T-type, NPC), a dual active bridge and a CLLC. Each other way is on the made-up part, mounted as the stage's own, that passes with the least loss. Every way drawn is taken from the chart in one press: the unit then runs, follows a day and exports its control on that way. A unit's bus stage made of bridges is drawn at the stage's own switching frequency, as it is taken. A charger's other ways are drawn at the charging power as built; taken, the charge is worked out again and their loss can move by a few percent. A drive's T-type front end is worked out with its control when it is asked for, never proposed. Each way is judged as the whole unit it makes before it can be taken, with the answer's own levels; a way that fails the unit is drawn hollow with why and is not taken. Judging takes a whole unit's answer a way, without the searches that set no level, so the points become pressable some seconds after the chart is drawn.
+- Three-level legs are worked out with their two halves of the bus balanced on average, held there through time by a zero-sequence offset the control adds from the halves' difference. The current into the bus's middle and the ripple it leaves on the halves are given; once three-level legs are taken, the bus is sized to hold that ripple within a tenth of a half at the rated power and a power factor of 0.7. A load with a power factor under 1 is run through time on a lossless inductive branch that can carry a small DC offset, which overstates the neutral point's swing.
+- A CLLC is worked out on its first harmonic: its currents are sines. Its tank is resonant at the frequency the stage switches at for the middle of the pack's voltages, and the frequencies it moves between over the pack are said.
+- A dual active bridge on a unit's bus stage runs with the modulation (one, extended, dual or triple phase shift) that turns the most legs on soft and then carries the least current. A charger's runs with one phase shift. A bridge stage's two bridges are of one part. Through time each bridge stage is an averaged model: a dual active bridge's power from its phase shift, a CLLC's from its first-harmonic gain with its loss as a series resistance and power flowing forward only.
+
+### Inductors, transformers and capacitors
+
+- Materials and cans are their class's usual figures, with no maker's grade behind them. A real part of the same class can lose a third more or less, and its saturation moves with temperature more than the model says.
+- A wound part is one temperature, from its surface and the air around it. The inside of a thick winding runs hotter, and that is not worked out.
+- Winding loss counts the layers of one winding in its own field. Two windings interleaved, a gap's fringing field in the copper next to it, and the terminations are not counted.
+- A transformer's leakage is taken as the series inductor beside it; what the winding's own geometry gives is not worked out.
+- The power unit's capacitor banks are built for the currents of its rated output, and the inverter's share is a closed form for a sine reference. Capacitance lost with age and voltage is not counted.
+- A link a stage holds (a charger's, a boosted bus) is taken to nine tenths of its cans' rating, one that rises with its source to eight. From 250 V to 500 V an electrolytic bank and a film one are each judged on the link's ripple current, hot spot and life, and the one that passes in less room is proposed; electrolytic cans in series above 500 V are not weighed.
+- **The control supplies are built on parts of a class, not on parts you chose.** A buck rail has a moulded inductor (sized for a ripple of three tenths of the load, kept from saturating to one and a half times it), ceramic output capacitors counted at six tenths of their marking, and a peak-current loop closed at a tenth of its 500 kHz. A flyback from a high bus runs discontinuous at 65 kHz, switched on in a valley, with a clamp that burns its leakage (2 % of the primary's inductance) and Schottky rectifiers. The moulded inductor errs careful: about a third more resistance and a higher rise than parts of its size are rated for. Not modelled: how one output of a flyback moves when another is loaded, the valley a light load skips to, the loop's gain margin, and start-up.
+- **The other ways a rail can be made are class figures.** A three-level buck and a switched-capacitor divider ahead of a buck are worked out as a buck whose inductor sees half the input (at twice the frequency for the first), with switches of half the voltage taken to turn over in half the time on the same resistance, and the divider at 98 %. An active-clamp flyback gives back nine tenths of the leakage's energy and turns on with its node empty, for 20 mW of drive. The flying capacitor's balance, the divider's own output resistance and the clamp switch's conduction are not modelled. The way proposed is the one with the best score of those that pass: its loss and half its passives' room, each against the common way's. Cost and part count are not in the score. Another way is taken when chosen. A coupled multiphase rail is not offered: no rail here carries the current that calls for it. An inductor and output capacitors can be entered for a buck rail, and are then judged; a flyback's cannot yet.
+- **The rails' order is said, not simulated.** Where each rail starts as the bus rises comes from the converters' thresholds; no soft start, inrush or fall on the way down is worked out.
+- **The other ways of making a rail are simpler than the circuits.** A three-level buck is worked out as a buck from half its input at twice the frequency, so it is not offered where the output is over half the input, where the real circuit still runs. Its flying capacitor is rated a quarter over its voltage with no loss of capacitance to bias. An active clamp counts no conduction in its clamp switch and no circulating current at light load. Ways are scored on loss and the room of their passives; parts are counted and shown; cost is not scored.
+- **One gate-drive rail is drawn where stages are driven at unlike voltages**, and a linear regulator's own few milliwatts are added at the bus.
+- **The power unit's control supplies leave its chargers out**: their gates rest while the unit runs from its pack, and what they take while charging is not counted.
+- A rail's ripple, load step and phase margin are of the capacitors and the loop proposed for it, so they pass by construction until a part is entered or locked.
 
 ## 6. Life under thermal cycling is generic
 
@@ -175,7 +201,16 @@ The life estimate counts each chip's own temperature swings, those of every turn
 
 The applications' duties, loads and motors are those of typical products of each kind, worked out from public figures of such products, not measured on one. A real product's programme, wash load or fan blades will differ. A start at the current limit is the drive's limit held while the load is brought to speed; a real drive's speed loop and a sensorless start's own current profile are not followed. A heatsink in air given no heat capacity is taken as a typical one, said as assumed. The rule for steady state is on the junction's rate of change, so a duty with very little loss is called steady while its heatsink still has up to about 2.5 °C to rise.
 
-## 12. Not yet
+## 12. Solar and the grid
+
+- A day is a clear day at the site's latitude and tilt; a year is four such days. Cloud, shade and soiling are not modelled, so a year's sun and cycles are upper figures.
+- The pack is charged from the sun only, never from the grid, and there is one tracking stage for the whole array.
+- The grid is stiff: its impedance is not modelled. The limits beside the current's distortion are those commonly cited from grid codes, not a certification. The loss of the grid is found from voltage and frequency alone.
+- A portable power station's outlet is worked out as three phases at its voltage. A single phase's legs carry more current, and its bus a ripple at twice the line frequency.
+- The battery's years count cycles only, not ageing with time and temperature.
+- Whether the shared bus holds still is judged on averaged, small-signal models at full load with the pack nearly empty: the boost's two loops with their delay against the inverter and the 12 V supply drawing a constant power up to their own loops' reach. A solar stage feeding the bus is left out, as it only adds room. A bus held by the pack itself, or by a dual active bridge or a CLLC, is not judged this way.
+
+## 13. Not yet
 
 - Export of a device model to other simulators.
 - Reading a datasheet on the hosted page. That needs your own key and a local install.

@@ -255,8 +255,9 @@ class _Bars:
     def __init__(self) -> None:
         self.rows: list[tuple[np.ndarray, ...]] = []
 
-    def add(self, kind: int, where, n1, n2, g, emf=0.0, copper: bool = True) -> None:
-        where, n1, n2 = (np.atleast_1d(np.asarray(v, dtype=np.int64)) for v in (where, n1, n2))
+    def add(self, kind: int, where, ends: tuple, g, emf=0.0, copper: bool = True) -> None:
+        """Bars of one kind: ends is the node each starts at and the node each ends at."""
+        where, n1, n2 = (np.atleast_1d(np.asarray(v, dtype=np.int64)) for v in (where, *ends))
         n = where.size
 
         def full(v, dtype):
@@ -277,7 +278,7 @@ def _sheet(grid: Grid, active: np.ndarray, node: np.ndarray, bars: _Bars) -> Non
         for kind, a, b in ((0, np.s_[:, :-1], np.s_[:, 1:]), (1, np.s_[:-1, :], np.s_[1:, :])):
             joined = (own[a] == own[b]) & active[own[a]] & (ids[a] != ids[b])
             j, i = np.nonzero(joined)
-            bars.add(kind, k * size + j * grid.nx + i, ids[a][j, i], ids[b][j, i], g)
+            bars.add(kind, k * size + j * grid.nx + i, (ids[a][j, i], ids[b][j, i]), g)
 
 
 def _upright(grid: Grid, active: np.ndarray, node: np.ndarray, bars: _Bars) -> None:
@@ -287,7 +288,7 @@ def _upright(grid: Grid, active: np.ndarray, node: np.ndarray, bars: _Bars) -> N
             continue
         height = (grid.layers[l2].z - grid.layers[l1].z) * 1e-3
         wall = math.pi * max(2 * grid.zr[n] - PLATING, PLATING) * PLATING * 1e-6
-        bars.add(2, n, node[l1, j, i], node[l2, j, i], SIGMA * wall / height * grid.zn[n])
+        bars.add(2, n, (node[l1, j, i], node[l2, j, i]), SIGMA * wall / height * grid.zn[n])
 
 
 def _body(grid: Grid, link: Link, nodes: list[int], pad_node, bars: _Bars, merged: list[tuple[int, int]]) -> None:
@@ -324,8 +325,8 @@ def _body(grid: Grid, link: Link, nodes: list[int], pad_node, bars: _Bars, merge
         for n in range(count):
             cell = first + n * step - (0 if step > 0 else 1)  # the bar from this cell to the next
             where = layer * size + (row * grid.nx + cell if along_x else cell * grid.nx + row)
-            lower, upper = (chain[n], chain[n + 1]) if step > 0 else (chain[n + 1], chain[n])
-            bars.add(0 if along_x else 1, where, lower, upper, g, step if link.emf and n == 0 else 0.0, False)
+            ends = (chain[n], chain[n + 1]) if step > 0 else (chain[n + 1], chain[n])
+            bars.add(0 if along_x else 1, where, ends, g, step if link.emf and n == 0 else 0.0, False)
 
 
 def network(grid: Grid, nets: list[str], links: list[Link]) -> Network:

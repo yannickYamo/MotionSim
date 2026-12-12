@@ -155,10 +155,10 @@ def test_a_target_come_to_late_in_a_run_is_reached_by_what_follows_it() -> None:
     quarter holds some of the ramp, and the run's end is what follows the arrival."""
     t = np.linspace(0.0, 10.0, 10001)
     y = np.minimum(t / 9.0, 1.0)
-    got = metrics.step_response(t, y, 0.0, 0.0, 1.0)
+    got = metrics.step_response(t, y, metrics.Step(0.0, 0.0, 1.0))
     assert got["reached"] and got["reach_time"] == pytest.approx(0.98 * 9.0, rel=1e-3)
     # One that only touches the band as the run ends is not there yet.
-    assert not metrics.step_response(t, np.minimum(t / 10.15, 1.0), 0.0, 0.0, 1.0)["reached"]
+    assert not metrics.step_response(t, np.minimum(t / 10.15, 1.0), metrics.Step(0.0, 0.0, 1.0))["reached"]
 
 
 def test_a_ceiling_fan_opens_in_the_lab_and_its_start_is_given_its_open_loop_run_up() -> None:
@@ -190,11 +190,13 @@ def test_a_ceiling_fan_opens_in_the_lab_and_its_start_is_given_its_open_loop_run
     with pytest.raises(Refusal, match=f"{scenario.most_start(ready.design, ready.scheme):.3g} s is the most"):
         prepared(asked | {"scheme": "sensorless_emf", "scenario": start | {"duration": 29.0}}, ws)
     # Switched faster, the same start is held by its sampling instants to under the 5 s of a run:
-    # it is still the long start, and its reckoned time is not refused (running.execute).
+    # it is still the long start, and its reckoned time is not refused (running.execute). As proposed,
+    # its step is given the whole period there (control/paced.py, D364): sampled once a period at
+    # 100 kHz, more often than twice at 48 kHz.
     fast = prepared(
         asked
         | {
-            "conditions": asked["conditions"] | {"f_sw": 60000},
+            "conditions": asked["conditions"] | {"f_sw": 100000},
             "scheme": "sensorless_emf",
             "scenario": {"kind": "start"},
         },

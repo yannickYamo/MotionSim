@@ -3,7 +3,7 @@ its working temperature, and the stage for sinusoidal currents that most of them
 
 from __future__ import annotations
 
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from typing import ClassVar
 
 import numpy as np
@@ -110,25 +110,53 @@ def _rad_s(rpm: float) -> float:
     return 2 * np.pi * rpm / 60
 
 
+@dataclass(frozen=True)
+class Sine:
+    """The sinusoidal current and voltage of one phase."""
+
+    i_rms: float  # A rms
+    v_peak: float  # V, the phase voltage's peak
+    power_factor: float
+    f_out: float  # Hz
+
+
+@dataclass(frozen=True)
+class Bridge:
+    """The legs the phases are driven from."""
+
+    v_dc: float  # V
+    pwm: Pwm
+    legs: int
+    leg_voltage: (
+        float  # V of DC one leg's swing spans: half the link for a three-phase inverter, all of it for an H-bridge
+    )
+
+
+@dataclass(frozen=True)
+class Power:
+    """What the motor gives at its shaft and loses in itself."""
+
+    p_shaft: float  # W
+    p_loss: float  # W
+
+
+@dataclass(frozen=True)
+class Winding:
+    """What the switching sees of the winding, where it is known."""
+
+    l_phase: float | None = None  # H
+    axes: tuple[float, float, float] | None = None
+
+
+NOT_KNOWN = Winding()
+
+
 def _sinusoidal_stage(
-    *,
-    i_rms: float,
-    v_peak: float,
-    power_factor: float,
-    f_out: float,
-    v_dc: float,
-    pwm: Pwm,
-    legs: int,
-    p_shaft: float,
-    p_loss: float,
-    summary: list,
-    notes: list[str],
-    leg_voltage: float,
-    l_phase: float | None = None,
-    axes: tuple[float, float, float] | None = None,
+    sine: Sine, bridge: Bridge, power: Power, *, summary: list, notes: list[str], winding: Winding = NOT_KNOWN
 ) -> Stage:
-    """Stage for sinusoidal currents. leg_voltage is the DC voltage one leg's swing spans:
-    half the link for a three-phase inverter, the full link for an H-bridge."""
+    """Stage for sinusoidal currents."""
+    i_rms, v_peak, power_factor, f_out = sine.i_rms, sine.v_peak, sine.power_factor, sine.f_out
+    v_dc, pwm, legs, leg_voltage = bridge.v_dc, bridge.pwm, bridge.legs, bridge.leg_voltage
     m = v_peak / leg_voltage
     wave = waveform(i_rms, m, power_factor, N, pwm)
     phases = legs // 2 if leg_voltage > v_dc / 2 else legs
@@ -143,11 +171,11 @@ def _sinusoidal_stage(
         roles=phase_leg_roles(wave, 2 * legs, pwm),
         period=1.0 / abs(f_out) if f_out else float("inf"),
         stalled=f_out == 0,
-        l_phase=l_phase,
-        axes=axes,
+        l_phase=winding.l_phase,
+        axes=winding.axes,
         p_electrical=phases * (v_peak / np.sqrt(2)) * i_rms * power_factor,
-        p_shaft=p_shaft,
-        p_motor_loss=p_loss,
+        p_shaft=power.p_shaft,
+        p_motor_loss=power.p_loss,
         summary=summary,
         notes=notes,
     )

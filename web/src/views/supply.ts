@@ -11,7 +11,8 @@ import { SUPPLY } from "../steps";
 import { app, driversBuiltIn, focused, needsGate, res, ui, underTest } from "../store";
 import { offerNow } from "../actions/cooling";
 import { Refused } from "../api";
-import { field, fold, select, spinner, waiting } from "./html";
+import { field, fold, segmented, select, spinner, waiting } from "./html";
+import { batteryFold } from "./battery";
 import { chargedField, clampTick, tripTick } from "./protect";
 import { nextButton } from "./rail";
 
@@ -51,7 +52,8 @@ const supplyFace = (): string => {
 const SUPPLY_HELP: Record<string, string> = {
   "one-way": "It does not take braking energy back.",
   battery: "It takes braking energy back.",
-  mains: "A wall socket or a three-phase line. A PFC stage turns it into the DC link: recommended below.",
+  mains:
+    "A wall socket or a three-phase line. The front end that turns it into the DC link is its own block of the design.",
 };
 
 /** The kinds of supply, each one press: the mains is not hidden in a list. */
@@ -68,12 +70,12 @@ export function noMains(): string {
   const mains = Number(app.state.conditions.mains_v) || 230;
   const crest = Math.SQRT2 * mains;
   if (!part?.v_max || part.v_max >= crest) return "";
-  return (
-    `AC mains is not offered with this part: a ${num(mains)} V mains makes a link of ${num(Math.round(crest))} V ` +
-    `or more, and the part is rated ${num(part.v_max)} V. A drive of this voltage takes its DC from an ` +
-    `isolated supply or a battery.`
-  );
+  const link = num(Math.round(crest));
+  return `AC mains not offered: ${num(mains)} V mains makes a ${link} V link, over this part's ${num(part.v_max)} V.`;
 }
+
+/** Where a drive of a part refused the mains takes its DC from: said on the mains' title. */
+const NO_MAINS_WAY = "A drive of this voltage takes its DC from an isolated supply or a battery.";
 
 /** What such an application runs from, said beside the kinds of supply. */
 function usualSupply(): string {
@@ -84,8 +86,8 @@ function usualSupply(): string {
   // A product that plugs into the wall opens on its rectified link: said, with the way to its front end.
   if (application.mains && app.state.supply !== "mains")
     return (
-      ` This application (${application.label.toLowerCase()}) plugs into the mains: the voltage here is its ` +
-      `rectified link. Choose AC mains to work out its front end as well.`
+      ` This application (${application.label.toLowerCase()}) plugs into the mains: a power supply here stands ` +
+      `for its rectified link. Choose AC mains to work out its front end as well.`
     );
   if (application.mains) return " Usual for this application.";
   if (usual === app.state.supply) return " Usual for this application.";
@@ -95,23 +97,24 @@ function usualSupply(): string {
 
 /** What the stage runs from, as three choices side by side. The mains is not offered to a part
  *  that cannot stand its link, and the reason is said under the choices. */
-function supplyKind(): string {
+export function supplyKind(): string {
   const { supply } = app.state;
   const refused = supply === "mains" ? "" : noMains();
   const option = ([value, label]: [string, string]) =>
-    `<label><input type="radio" name="supply-kind" value="${value}" data-bind="supply"` +
+    `<label${value === "mains" && refused ? ` title="${escape(`${refused} ${NO_MAINS_WAY}`)}"` : ""}>` +
+    `<input type="radio" name="supply-kind" value="${value}" data-bind="supply"` +
     `${value === supply ? " checked" : ""}${value === "mains" && refused ? " disabled" : ""}/>` +
     `<span>${escape(label)}</span></label>`;
   const help = `${SUPPLY_HELP[supply] ?? ""}${usualSupply()}${refused ? ` ${refused}` : ""}`;
   return (
-    `<fieldset class="supply-kind" aria-describedby="supply-kind-h"><legend>Supply</legend>` +
+    `<fieldset class="supply-kind" aria-describedby="supply-kind-h"><legend>What does it run from?</legend>` +
     `<div class="segmented radios">${SUPPLY_KINDS.map(option).join("")}</div>` +
     `<p class="help" id="supply-kind-h">${escape(help)}</p></fieldset>`
   );
 }
 
 /** A supply above the part's rating: one press puts it where this part starts. */
-function suitPress(c: Conditions): string {
+export function suitPress(c: Conditions): string {
   const part = app.setup.devices.find((d) => d.id === underTest());
   const found = res.suggestion;
   const suits = found && found.id === underTest() ? found.data.v_supply : null;
@@ -125,7 +128,7 @@ function suitPress(c: Conditions): string {
 
 /** What the stage runs from, and its voltage: a DC supply's own, or the mains' with the
  *  link's voltage following from the stage in front of it. */
-function supplyFields(c: Conditions): string {
+export function supplyFields(c: Conditions): string {
   const { state } = app;
   const kind = supplyKind();
   if (state.supply !== "mains")
@@ -136,9 +139,9 @@ function supplyFields(c: Conditions): string {
     c.mains_phases === "1" && power > ONE_PHASE_MOST
       ? `This point is ${watts(power)} at the shaft: one phase gives about ${watts(ONE_PHASE_MOST)}.`
       : "";
-  const phases = select(
+  const phases = segmented(
     "conditions.mains_phases",
-    "Phases",
+    "How many phases?",
     c.mains_phases,
     [
       ["1", "One phase"],
@@ -201,7 +204,8 @@ function edgeLimitField(c: Conditions): string {
     "Fast edges cut switching loss but stress the motor's insulation and bearings, and radiate; " +
     "5 V/ns is the usual limit for a motor on a cable.";
   return (
-    `<fieldset class="edge-limit" id="edge-limit" aria-describedby="edge-limit-h"><legend>Edge speed limit</legend>` +
+    `<fieldset class="edge-limit" id="edge-limit" aria-describedby="edge-limit-h">` +
+    `<legend>How fast may the edges be?</legend>` +
     `<div class="segmented radios">${EDGE_CHOICES.map(option).join("")}</div>` +
     `<p class="help" id="edge-limit-h">${escape(help)}</p></fieldset>`
   );
@@ -244,7 +248,7 @@ function coolingKind(c: Conditions): string {
 
 /** The air's temperature, with where it is taken said for the cooling in use. */
 const airField = (c: Conditions, where: string) =>
-  field("conditions.t_ambient", "Air temperature", c.t_ambient, "°C", where);
+  field("conditions.t_ambient", "Hottest air", c.t_ambient, "°C", where);
 
 /** The junction-to-air figure of one package, for parts with no heatsink. */
 const junctionField = (c: Conditions, help: string) =>
@@ -492,6 +496,7 @@ export function supplyPanel(): string {
     `${coolingFields(c)}\n` +
     `</div>\n` +
     `${mountingFold(c)}\n` +
+    `${app.state.supply === "battery" ? `${batteryFold(c)}\n` : ""}` +
     `${settingsFold(c)}\n` +
     `${driversBuiltIn() ? deadTimeFold(c) : gateDriveFold(c)}\n` +
     `${nextButton(SUPPLY)}`

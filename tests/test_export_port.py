@@ -121,7 +121,7 @@ def unzipped(raw: bytes) -> dict[str, str]:
 # -- the chips -------------------------------------------------------------------------------
 
 
-def test_the_curated_list_is_the_owner_s_twelve_each_with_a_whole_profile() -> None:
+def test_the_curated_list_is_the_twelve_chosen_each_with_a_whole_profile() -> None:
     names = [p.name for p in chips.PROFILES]
     assert names == [
         "STM32G4", "STM32F4", "C2000 F28004x", "C2000 F2837x", "MCX A", "MCX N", "i.MX RT1170", "dsPIC33CK",
@@ -235,7 +235,9 @@ def test_the_model_is_asked_with_the_profile_the_timing_and_the_law_s_header(bas
 
 
 @needs_compiler
-def test_the_port_is_handed_over_with_what_was_checked_and_what_was_not(base, ws) -> None:
+def test_the_port_is_handed_over_with_what_was_checked_and_what_was_not(base, ws, monkeypatch) -> None:
+    # No chip toolchain here, whatever this machine has: the case where nothing compiles the port.
+    monkeypatch.setitem(firmware.TOOLCHAINS, "arm-none-eabi", {"cc": "no-such-cc", "size": "no-such-size"})
     body = export_port.route(base | {"chip": "STM32G474RE"}, ws, Fake())
     assert body["status"] == "not compiled / not run on hardware"
     assert (

@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 from conftest import V_REF, line, linear_device
 
-from motionsim.capability import against, envelope, torque_limit
+from motionsim.capability import Varied, against, envelope, torque_limit
 from motionsim.drivers import at_speed_and_torque
 from motionsim.engine import OperatingPoint
 from motionsim.engine.limits import hottest
@@ -33,9 +33,9 @@ def test_at_the_limit_the_hottest_junction_is_at_its_rating() -> None:
 
 def test_the_limit_falls_with_switching_frequency_and_with_a_hotter_heatsink() -> None:
     d = device()
-    by_frequency = [x.torque for x in against(d, MOTOR, 1000.0, OP, "f_sw", [4000.0, 8000.0, 16000.0, 32000.0])]
+    by_frequency = [x.torque for x in against(d, MOTOR, 1000.0, OP, Varied("f_sw", [4000.0, 8000.0, 16000.0, 32000.0]))]
     assert by_frequency == sorted(by_frequency, reverse=True) and by_frequency[0] > 1.2 * by_frequency[-1]
-    by_sink = [x.torque for x in against(d, MOTOR, 1000.0, OP, "t_sink", [40.0, 60.0, 80.0, 100.0])]
+    by_sink = [x.torque for x in against(d, MOTOR, 1000.0, OP, Varied("t_sink", [40.0, 60.0, 80.0, 100.0]))]
     assert by_sink == sorted(by_sink, reverse=True)
 
 

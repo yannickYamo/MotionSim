@@ -79,7 +79,7 @@ beforeEach(() => {
   connect();
   app.setup = structuredClone(setup);
   app.state = initial(setup);
-  Object.assign(app.state, { devices: ["example"], added: ["example"], lead: "example", reached: 4 });
+  Object.assign(app.state, { devices: ["example"], added: ["example"], lead: "example", reached: 7 });
   ui.notes.clear();
   Object.assign(res, { stage: answers.stage.stage, advice: answers.stage.advice, proposal: answers.proposal });
   res.presets = { key: "k", list: presets };

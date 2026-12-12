@@ -4,9 +4,10 @@ event, and what the tie between the front end's control and the motor's did for 
 
 from __future__ import annotations
 
+from motionsim.control.verdict_finding import GOOD, IMPROVE, NOTE, Advice, Grade
+from motionsim.control.verdict_finding import _finding as finding
 from motionsim.text import said as _n
 
-GOOD, IMPROVE, NOTE = "good", "improve", "note"
 # The link "holds" within this share of its set point through a test.
 HOLDS = 0.05
 # A distortion of the mains current worth saying.
@@ -19,18 +20,9 @@ SET_TIE = {"kind": "design", "param": "fe_link"}
 SET_CAPACITOR = {"kind": "design", "param": "c_link"}
 
 
-def _finding(ident: str, tag: str, severity: int, said: str, lever=None, expect=None, head=None) -> dict:
-    return {
-        "id": ident,
-        "topic": "link",
-        "tag": tag,
-        "severity": severity,
-        "said": said,
-        "head": head,
-        "lever": lever,
-        "expect": expect,
-        "change": None,
-    }
+def _finding(ident: str, grade: Grade, said: str, advice: Advice | None = None, head: str | None = None) -> dict:
+    """A finding on the link, in the shape of every other (verdict_finding.py)."""
+    return finding(ident, "link", grade, said, advice, head)
 
 
 def _capacitor(link: dict) -> str:
@@ -43,12 +35,12 @@ def _collapsed(link: dict) -> list[dict]:
     return [
         _finding(
             "link_lost",
-            IMPROVE,
-            5,
+            Grade(IMPROVE, 5),
             f"the DC link was not held: with a link capacitor of {_capacitor(link)} it left the range the front "
             "end can hold it in, and the rest of the link's run says nothing",
-            SET_CAPACITOR,
-            "a capacitor that carries the drive through a period of the mains and a step of its load",
+            Advice(
+                SET_CAPACITOR, "a capacitor that carries the drive through a period of the mains and a step of its load"
+            ),
             head="the DC link is not held",
         )
     ]
@@ -73,11 +65,9 @@ def _over(link: dict) -> list[dict]:
     return [
         _finding(
             "link_over",
-            IMPROVE,
-            5 if past else 3,
+            Grade(IMPROVE, 5 if past else 3),
             f"the motor's braking charged the DC link to {_n(top)} V, {how}, {why} (link capacitor {_capacitor(link)})",
-            lever,
-            expect,
+            Advice(lever, expect),
             head=f"braking charges the DC link to {_n(top)} V",
         )
     ]
@@ -107,24 +97,26 @@ def _under(link: dict) -> list[dict]:
         return [
             _finding(
                 "link_sag",
-                IMPROVE,
-                4 if short else 2,
+                Grade(IMPROVE, 4 if short else 2),
                 said,
-                SET_TIE,
-                "told what the motor's control is about to draw, the front end raises its power as the load comes on",
+                Advice(
+                    SET_TIE,
+                    "told what the motor's control is about to draw, the front end raises its power as the load comes on",
+                ),
                 head=head,
             )
         ]
     return [
         _finding(
             "link_sag",
-            IMPROVE,
-            4 if short else 2,
+            Grade(IMPROVE, 4 if short else 2),
             said + f" (link capacitor {_capacitor(link)})",
-            SET_CAPACITOR if link["shapes"] else SET_FRONT_END,
-            "a larger capacitor falls less for the same step"
-            if link["shapes"]
-            else "a stage that holds the link does not let it follow the load",
+            Advice(
+                SET_CAPACITOR if link["shapes"] else SET_FRONT_END,
+                "a larger capacitor falls less for the same step"
+                if link["shapes"]
+                else "a stage that holds the link does not let it follow the load",
+            ),
             head=head,
         )
     ]
@@ -143,8 +135,7 @@ def _held(link: dict) -> list[dict]:
     return [
         _finding(
             "link_held",
-            GOOD,
-            1,
+            Grade(GOOD, 1),
             f"the DC link stayed within {_n(span)} V of its {_n(ref)} V through the test{tie} "
             f"({link['name']}, link capacitor {_capacitor(link)})",
             head=f"the DC link holds within {_n(span)} V",
@@ -163,19 +154,19 @@ def _distorted(link: dict, thd: float) -> dict | None:
         # passed to the mains, where the capacitor would otherwise have taken it.
         return _finding(
             "link_distortion",
-            IMPROVE,
-            2,
+            Grade(IMPROVE, 2),
             f"the motor's power swings {_n(swing)} W through a period of the mains and, the two controls tied, "
             f"the front end draws it as it comes: the mains current is {_n(100 * thd, 2)} % off a sine",
-            SET_TIE,
-            "each on its own, the link's capacitor takes the swing: the mains current keeps its shape and the "
-            "link moves more",
+            Advice(
+                SET_TIE,
+                "each on its own, the link's capacitor takes the swing: the mains current keeps its shape and the "
+                "link moves more",
+            ),
             head=f"the mains current follows the load's swing, {_n(100 * thd, 2)} % off a sine",
         )
     return _finding(
         "link_distortion",
-        NOTE,
-        1,
+        Grade(NOTE, 1),
         f"the mains current is {_n(100 * thd, 2)} % off a sine with this control: what moves the power asked "
         "for within a period of the mains (the link's loop, the link's ripple, the mains voltage's own "
         "measure) reaches the current's shape",
@@ -189,12 +180,10 @@ def _ripple(link: dict) -> list[dict]:
         out.append(
             _finding(
                 "link_ripple",
-                NOTE,
-                1,
+                Grade(NOTE, 1),
                 f"the DC link moves {_n(ripple)} V peak to peak at {_n(2 * link['f'])} Hz, twice the mains, "
                 f"as one phase gives its power in pulses (link capacitor {_capacitor(link)})",
-                SET_CAPACITOR,
-                "twice the capacitance halves it",
+                Advice(SET_CAPACITOR, "twice the capacitance halves it"),
             )
         )
     thd = link.get("thd")

@@ -33,7 +33,7 @@ beforeEach(() => {
   connect();
   app.setup = structuredClone(setup);
   app.state = initial(setup);
-  Object.assign(app.state, { devices: ["example-mosfet"], added: ["example-mosfet"], reached: 4, step: 4 });
+  Object.assign(app.state, { devices: ["example-mosfet"], added: ["example-mosfet"], reached: 7, step: 7 });
   Object.assign(app.state, { focus: "example-mosfet" });
   const proposal = structuredClone(answers.proposal) as { candidates: { id: string }[] };
   proposal.candidates = proposal.candidates.filter((c) => c.id === "example-mosfet");
@@ -71,7 +71,7 @@ describe("a motion followed in part", () => {
   it("off the results, gives the readout as a reload does: the motion is followed only on the results", () => {
     // A motion kept from a visit to the results is not asked for again after a reload until
     // the results are opened, so off them the readout does not lean on it.
-    app.state.step = 1;
+    app.state.step = 4;
     renderStage();
     const text = document.querySelector("#readouts")!.textContent;
     expect(text).not.toContain("design point");

@@ -11,7 +11,7 @@ import { app, focused, res } from "../store";
 import { addMenu, columnHead, columnsOf } from "./columns";
 import { isAction, splitFinding, tip, verdict } from "./html";
 import { verdictShort } from "../verdictwords";
-import { wordsOf } from "./verdictline";
+import { verdictFinal, wordsOf } from "./verdictline";
 
 /** A reason cut to one line of a table cell, at a word: at most 60 characters. */
 export function clipped(text: string, most = 60): string {
@@ -245,7 +245,10 @@ function totalRows(list: Series[], got: Got[], level: number[]): string[] {
   const basis = (c: Candidate) => `<span class="basis">${escape(sentence(c.switching?.text ?? "not given"))}</span>`;
   return [
     // In the colour of its state, with its icon, as the verdict is everywhere on the page.
-    about("Verdict", (c) => `${verdict("", verdictShort(wordsOf(c)))}${because(c)}`),
+    // The drive's verdict of each, once it is final; the power path is the link's, said on the Verdict tab.
+    about("Verdict", (c) =>
+      verdictFinal(c, false) ? `${verdict("", verdictShort(wordsOf(c, false)))}${because(c)}` : "…",
+    ),
     line("Power-stage loss", lost, level, "loss"),
     total("Conduction", (r) => share(r.conduction, r.loss)),
     total("Switching", (r) => share(r.switching, r.loss)),

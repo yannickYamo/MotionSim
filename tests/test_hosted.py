@@ -22,11 +22,11 @@ class Absent(importlib.abc.MetaPathFinder):
 
 sys.meta_path.insert(0, Absent())
 from motionsim import design, page
-from motionsim.service.workspace import EXAMPLES
+from motionsim.service.workspace import MADE_UP
 
 ws = page.Workspace(Path(tempfile.mkdtemp()))
 setup = page.setup(ws)
-assert setup["typed"]["fields"] and len([d for d in setup["devices"] if d["example"]]) == len(EXAMPLES)
+assert setup["typed"]["fields"] and len([d for d in setup["devices"] if d["example"]]) == len(MADE_UP)
 start = design.starting_setup("example-mosfet", ws)
 for route, body in (
     ("/api/suggest", {"device": "example-mosfet"}),

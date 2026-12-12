@@ -54,9 +54,11 @@ export function onKeydown(e: KeyboardEvent): void {
   if (!typedEnter(e, target)) moveAlongTabs(e, target);
 }
 
-/** A spike of the loss chart is a button drawn in the chart: Enter and Space press it. */
+/** A spike of the loss chart, or a way on a trade-off chart, is a button drawn in the chart:
+ *  Enter and Space press it. */
 function pressDrawn(e: KeyboardEvent, target: HTMLElement): boolean {
-  if ((e.key !== "Enter" && e.key !== " ") || !target.matches?.("svg [data-event-show]")) return false;
+  const drawn = "svg [data-event-show], svg .trade-point[role='button']";
+  if ((e.key !== "Enter" && e.key !== " ") || !target.matches?.(drawn)) return false;
   e.preventDefault();
   target.dispatchEvent(new MouseEvent("click", { bubbles: true }));
   return true;

@@ -70,75 +70,80 @@ def returned(
 NEGLIGIBLE_F = 1e-6
 
 
+def _came_back(r: Returned) -> str:
+    """What braking returns to the link, in words: how much, in how long a stretch, how fast."""
+    whole = written(r.burst_energy, 3) == written(r.energy, 3)
+    burst = "all of it" if whole else f"{scaled(r.burst_energy, 'J')} of it"
+    return (
+        f"braking returns {scaled(r.energy, 'J')} to the DC link, {burst} in one "
+        f"stretch of {written(r.burst_time, 2)} s, at up to {scaled(r.peak_power, 'W')}"
+    )
+
+
+def _taken_back(came_back: str, r: Returned, v_dc: float, supply: str) -> guard.Check:
+    """The verdict where the supply takes the energy back: a front end or a battery."""
+    if supply == "front-end":
+        return guard.Check(
+            guard.Level.ok,
+            "braking",
+            f"{came_back}; the front end gives it back to the mains, at up to {scaled(r.peak_power, 'W')}, "
+            "which it has to be sized for",
+        )
+    return guard.Check(
+        guard.Level.ok,
+        "braking",
+        f"{came_back}; a battery takes it back, as up to {written(r.peak_power / v_dc, 3)} A of "
+        "charging current, which its own limit must allow",
+    )
+
+
+def _unheld(came_back: str, r: Returned) -> guard.Check:
+    """The verdict where no link capacitance was given: what the link would need to hold it."""
+    if r.capacitance_needed is None:
+        advice = (
+            f"the supply is already at or above {r.v_limit:.0f} V, the most the device "
+            "rating leaves room for, so the energy needs a braking resistor or a battery"
+        )
+    elif r.capacitance_needed < NEGLIGIBLE_F:
+        return guard.Check(guard.Level.ok, "braking", f"{came_back}; any link capacitor holds that much")
+    else:
+        advice = (
+            f"a supply that cannot take it back needs at least "
+            f"{scaled(r.capacitance_needed, 'F')} on the link to stay under {r.v_limit:.0f} V, "
+            f"or a braking resistor able to take {scaled(r.peak_power, 'W')}"
+        )
+    return guard.Check(guard.Level.caution, "braking", f"{came_back}; {advice}")
+
+
+def _lifted(came_back: str, v_peak: float, v_limit: float, v_dc: float, v_rated: float) -> guard.Check:
+    """The verdict where the link's capacitor takes it: how far the link is lifted, against the
+    device rating."""
+    reach = f"{came_back}; with nowhere else to go it lifts the link from {v_dc:g} V to {v_peak:.0f} V"
+    if v_peak > v_rated:
+        return guard.Check(guard.Level.fail, "braking", f"{reach}, above the {v_rated:g} V device rating")
+    if v_peak > v_limit:
+        return guard.Check(
+            guard.Level.caution, "braking", f"{reach}, {v_peak / v_rated:.0%} of the {v_rated:g} V device rating"
+        )
+    return guard.Check(
+        guard.Level.ok,
+        "braking",
+        f"{reach}, within the device rating; the link capacitor has to be rated for it too: "
+        f"{capacitor_class(v_peak):g} V or more",
+    )
+
+
 def check(r: Returned, v_dc: float, v_rated: float, *, supply: str) -> list[guard.Check]:
     """Plain-language verdict. supply: "battery" takes energy back, as "front-end" does (a mains
     stage that returns it); "one-way" does not."""
     if r.energy <= 0:
         return []
-    whole = written(r.burst_energy, 3) == written(r.energy, 3)
-    burst = "all of it" if whole else f"{scaled(r.burst_energy, 'J')} of it"
-    came_back = (
-        f"braking returns {scaled(r.energy, 'J')} to the DC link, {burst} in one "
-        f"stretch of {written(r.burst_time, 2)} s, at up to {scaled(r.peak_power, 'W')}"
-    )
-    if supply == "front-end":
-        return [
-            guard.Check(
-                guard.Level.ok,
-                "braking",
-                f"{came_back}; the front end gives it back to the mains, at up to {scaled(r.peak_power, 'W')}, "
-                "which it has to be sized for",
-            )
-        ]
-    if supply == "battery":
-        return [
-            guard.Check(
-                guard.Level.ok,
-                "braking",
-                f"{came_back}; a battery takes it back, as up to {written(r.peak_power / v_dc, 3)} A of "
-                "charging current, which its own limit must allow",
-            )
-        ]
+    came_back = _came_back(r)
+    if supply in ("front-end", "battery"):
+        return [_taken_back(came_back, r, v_dc, supply)]
     if r.v_peak is None:
-        if r.capacitance_needed is None:
-            advice = (
-                f"the supply is already at or above {r.v_limit:.0f} V, the most the device "
-                "rating leaves room for, so the energy needs a braking resistor or a battery"
-            )
-        elif r.capacitance_needed < NEGLIGIBLE_F:
-            return [guard.Check(guard.Level.ok, "braking", f"{came_back}; any link capacitor holds that much")]
-        else:
-            advice = (
-                f"a supply that cannot take it back needs at least "
-                f"{scaled(r.capacitance_needed, 'F')} on the link to stay under {r.v_limit:.0f} V, "
-                f"or a braking resistor able to take {scaled(r.peak_power, 'W')}"
-            )
-        return [guard.Check(guard.Level.caution, "braking", f"{came_back}; {advice}")]
-    reach = f"{came_back}; with nowhere else to go it lifts the link from {v_dc:g} V to {r.v_peak:.0f} V"
-    if r.v_peak > v_rated:
-        return [
-            guard.Check(
-                guard.Level.fail,
-                "braking",
-                f"{reach}, above the {v_rated:g} V device rating",
-            )
-        ]
-    if r.v_peak > r.v_limit:
-        return [
-            guard.Check(
-                guard.Level.caution,
-                "braking",
-                f"{reach}, {r.v_peak / v_rated:.0%} of the {v_rated:g} V device rating",
-            )
-        ]
-    return [
-        guard.Check(
-            guard.Level.ok,
-            "braking",
-            f"{reach}, within the device rating; the link capacitor has to be rated for it too: "
-            f"{capacitor_class(r.v_peak):g} V or more",
-        )
-    ]
+        return [_unheld(came_back, r)]
+    return [_lifted(came_back, r.v_peak, r.v_limit, v_dc, v_rated)]
 
 
 # V: the voltage ratings link capacitors are sold in, film and electrolytic.

@@ -3,7 +3,7 @@
 This is the step before any datasheet: it turns a motor, a design point and
 a supply voltage into a voltage class, a current to design for, and the
 device technologies worth collecting datasheets for. Every figure here is a
-rule of thumb, not a result, and each threshold is a parameter. The
+rule of thumb, not a result, and each threshold is named below. The
 simulation of real datasheets decides.
 """
 
@@ -22,6 +22,10 @@ from motionsim.text import written
 VOLTAGE_CLASSES = (30, 40, 60, 80, 100, 150, 200, 250, 400, 600, 650, 900, 1200, 1700)
 IGBT_DROP = 1.5  # V; a typical on-state voltage of an IGBT near its rated current
 HOT_RESISTANCE = 1.8  # how much a silicon transistor's resistance rises from 25 °C to 125-150 °C
+VOLTAGE_SHARE = 0.8  # most of the rating the supply should use
+COMFORTABLE_SHARE = 0.6  # the same, leaving room for braking and switching overshoot
+LOSS_SHARE = 0.01  # conduction loss the on-resistance target allows, as a share of motor power
+CURRENT_MARGIN = 2.0  # rated current to start looking at, as a multiple of the peak current
 
 
 @dataclass(frozen=True)
@@ -154,18 +158,8 @@ def advise(
     f_sw: float,
     *,
     supply: str = "one-way",
-    voltage_share: float = 0.8,
-    comfortable_share: float = 0.6,
-    loss_share: float = 0.01,
-    current_margin: float = 2.0,
 ) -> Advice:
-    """Guidance for one motor at one design point.
-
-    voltage_share: most of the rating the supply should use.
-    comfortable_share: the same, leaving room for braking and switching overshoot.
-    loss_share: conduction loss the on-resistance target allows, as a share of motor power.
-    current_margin: rated current to start looking at, as a multiple of the peak current.
-    """
+    """Guidance for one motor at one design point, judged against the thresholds named above."""
     stage = motor.stage(rpm, torque, v_dc, motor.default_pwm)
     positions = sum(r.count for r in stage.roles)
     i_peak = stage.i_peak
@@ -174,22 +168,22 @@ def advise(
         i_stall = motor.stage(0.0, torque, v_dc, motor.default_pwm).i_peak
     except Unreachable:  # the torque cannot be held at standstill: no such current to design for
         i_stall = None
-    v_minimum = _class_at_least(v_dc / voltage_share)
-    v_comfortable = _class_at_least(v_dc / comfortable_share)
+    v_minimum = _class_at_least(v_dc / VOLTAGE_SHARE)
+    v_comfortable = _class_at_least(v_dc / COMFORTABLE_SHARE)
     power = abs(stage.p_electrical)
     carrying = sum(r.count * float(np.mean(r.current**2 * (r.d_switch + r.d_reverse))) for r in stage.roles)
-    r_target = loss_share * power / carrying if carrying else float("inf")
+    r_target = LOSS_SHARE * power / carrying if carrying else float("inf")
     r_crossover = IGBT_DROP / i_peak if i_peak else float("inf")
 
     kind = {6: "a three-phase inverter", 4: "an H-bridge", 8: "two H-bridges"}.get(
         positions, f"a power stage of {positions} switches"
     )
-    lines = [f"Power stage: {kind}, {positions} switches.", _current_line(i_peak, i_stall, current_margin)]
-    lines += _voltage_lines(v_dc, v_minimum, v_comfortable, voltage_share, comfortable_share)
+    lines = [f"Power stage: {kind}, {positions} switches.", _current_line(i_peak, i_stall, CURRENT_MARGIN)]
+    lines += _voltage_lines(v_dc, v_minimum, v_comfortable, VOLTAGE_SHARE, COMFORTABLE_SHARE)
     if supply == "battery":
         lines.append("Size the voltage for the battery's highest charging voltage, not its nominal one.")
     if v_comfortable <= 250:
-        lines += _low_voltage_technology(r_target, loss_share)
+        lines += _low_voltage_technology(r_target, LOSS_SHARE)
     else:
         lines += _high_voltage_technology(v_comfortable, f_sw, r_crossover)
     lines.append(_packaging_line(v_comfortable, power, positions))

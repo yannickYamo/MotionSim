@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from motionsim.device.schema import Chip
+from motionsim.device.schema import ChargeModel, Chip
 from motionsim.engine import lookup
 from motionsim.engine.losses import conducted, energy, voltage
 from motionsim.engine.modulation import Role
@@ -23,9 +23,10 @@ class MissingGateDrive(ValueError):
     """Switching loss from charge needs the gate drive voltage and resistances."""
 
 
-def output_charge(c, v_dc: float) -> float:
+def output_charge(c: ChargeModel, v_dc: float) -> float:
     """Output charge of one device at the DC voltage, C."""
     if c.q_oss_scaling == "table":
+        assert c.oss_voltage is not None and c.oss_charge is not None  # the model holds both for a table
         top = c.oss_voltage[-1]
         if v_dc <= top:
             return float(np.interp(v_dc, c.oss_voltage, c.oss_charge))
@@ -35,7 +36,7 @@ def output_charge(c, v_dc: float) -> float:
     return c.q_oss * (v_dc / c.v_ref) ** (0.5 if c.q_oss_scaling == "sqrt" else 1.0)
 
 
-def miller_charge(c, v_dc: float) -> float:
+def miller_charge(c: ChargeModel, v_dc: float) -> float:
     """Gate-drain charge at the DC voltage, C.
 
     It is tabulated at v_ref. The gate-drain capacitance falls with the voltage across it
@@ -67,7 +68,9 @@ def recovery_rises(technology: str) -> bool:
     return bool(technology) and family(technology) == "si"
 
 
-def recovery_charge(c, current: np.ndarray, tj=None, technology: str = "") -> np.ndarray:
+def recovery_charge(
+    c: ChargeModel, current: np.ndarray, tj: float | np.ndarray | None = None, technology: str = ""
+) -> np.ndarray:
     """Recovery charge of the reverse path at each current, C.
 
     It follows the square root of the current, from the current it was measured at, and is
@@ -108,7 +111,7 @@ def recovery_note(chip: Chip, technology: str, i_peak: float, tj: float) -> Note
 
 
 def charge_energies(
-    chip: Chip, current: np.ndarray, op: OperatingPoint, tj=None, technology: str = ""
+    chip: Chip, current: np.ndarray, op: OperatingPoint, tj: float | np.ndarray | None = None, technology: str = ""
 ) -> tuple[np.ndarray, np.ndarray]:
     """Hard-switching turn-on and turn-off energy from gate and output charge.
 
@@ -140,6 +143,29 @@ def charge_energies(
     return e_on, e_off
 
 
+def eased_off(chip: Chip, current: np.ndarray, op: OperatingPoint) -> np.ndarray:
+    """Turn-off energy where the leg's output capacitance takes the current while the channel
+    closes. The channel's current falls evenly over the turn-off time t; the rest charges the
+    capacitance C of the leg's two switches (2·Qoss/V), so the voltage across the channel is
+    I·τ²/(2·C·t) at τ, until it meets the bus at τ₁ = √(2·C·V·t/I) and stays there:
+
+        E = I²/(2·C·t) · (τ₁³/3 − τ₁⁴/(4·t)) + V·I·(t − τ₁)²/(2·t),   τ₁ ≤ t
+
+    With a capacitance large enough that the bus is not met (τ₁ ≥ t) it is (I·t)²/(24·C); with
+    none it is the hard figure, V·I·t/2."""
+    c = chip.charge
+    assert c is not None and op.v_drive is not None and op.rg_off is not None
+    hard = charge_energies(chip, current, op)[1]
+    t = (c.q_gs - c.q_g_th + miller_charge(c, op.v_dc)) * op.rg_off / (c.v_plateau - (op.v_drive_off or 0.0))
+    capacitance = 2 * output_charge(c, op.v_dc) / op.v_dc
+    amps = np.maximum(np.asarray(current, dtype=float), 1e-12)
+    if capacitance <= 0 or t <= 0:
+        return hard
+    met = np.minimum(np.sqrt(2 * capacitance * op.v_dc * t / amps), t)
+    rising = amps**2 / (2 * capacitance * t) * (met**3 / 3 - met**4 / (4 * t))
+    return np.where(np.asarray(current) > 0, rising + op.v_dc * amps * (t - met) ** 2 / (2 * t), 0.0)
+
+
 def mosfet_losses(
     chip: Chip, role: Role, op: OperatingPoint, tj: float | np.ndarray, technology: str = ""
 ) -> tuple[SwitchLoss, DiodeLoss, np.ndarray, np.ndarray]:
@@ -167,13 +193,17 @@ def mosfet_losses(
 
     mag_on = mag if role.current_on is None else role.current_on
     mag_off = mag if role.current_off is None else role.current_off
+    mag_on = mag_on if role.i_turn_on is None else role.i_turn_on
+    mag_off = mag_off if role.i_turn_off is None else role.i_turn_off
     if chip.e_on is not None and chip.e_off is not None:
         e_on = energy(chip.e_on, mag_on, tj, op.v_dc, op.rg_on)
         e_off = energy(chip.e_off, mag_off, tj, op.v_dc, op.rg_off)
     else:
         e_on = charge_energies(chip, mag_on, op, tj, technology)[0]
         e_off = charge_energies(chip, mag_off, op)[1]
-    p_on = role.switch_events * e_on * op.f_sw
+        if role.eased_off is not None:
+            e_off = (1 - role.eased_off) * e_off + role.eased_off * eased_off(chip, mag_off, op)
+    p_on = role.switch_events * (1.0 if role.soft_on is None else 1.0 - role.soft_on) * e_on * op.f_sw
     p_off = role.switch_events * e_off * op.f_sw
     # A tabulated recovery energy is lost in the body diode of the device that was conducting
     # in reverse. With charge-based switching the recovery charge is already in turn-on.

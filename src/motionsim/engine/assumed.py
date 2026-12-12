@@ -17,9 +17,10 @@ a single number it has no right to.
 
 from __future__ import annotations
 
+from motionsim.device.schema import Chip, ChipKind, Device
 from motionsim.package import templates
 from motionsim.package.materials import current_density, die_of
-from motionsim.package.templates import response_shape, summary
+from motionsim.package.templates import Chips, response_shape, summary
 
 VARIANTS = ("low", "typical", "high")
 
@@ -80,28 +81,22 @@ def tab_capacity(outline: str | None) -> float:
     return templates.Stack.c_plate * width * height * thickness
 
 
-def response(
-    template: str,
-    i_rated: float,
-    variant: str,
-    interface: str,
-    chip: str,
-    diode: bool = True,
-    *,
-    rth: float | None = None,
-    technology: str = "",
-    v_rated: float = 0.0,
-) -> tuple[tuple[float, float], ...]:
-    """Stages (share of the resistance, time constant in s) of a chip's thermal response,
-    junction to case. diode says whether a diode chip shares the package with the switch.
-    rth is the chip's own resistance from the datasheet: where heat goes straight down
-    under the die, the die is sized from it."""
-    density = current_density(technology, v_rated) if technology else None
+def response(device: Device, chip: Chip, template: str, variant: str) -> tuple[tuple[float, float], ...]:
+    """Stages (share of the resistance, time constant in s) of the thermal response of one
+    chip of a device, junction to case, in the generic package the template names. Where heat
+    goes straight down under the die, the die is sized from the chip's own resistance, the
+    datasheet's."""
+    i_rated, technology = device.ratings.i_nominal, device.technology
+    kind = "diode" if chip.kind is ChipKind.diode else "switch"
+    rth = chip.thermal.rth
+    density = current_density(technology, device.ratings.v_max) if technology else None
     if rth is not None and templates.has_column(template):
-        area = templates.chip_area(i_rated, "low", chip, density)
+        area = templates.chip_area(i_rated, "low", kind, density)
         shape = "low" if variant == "low" else "typical"
         return templates.column_response(template, rth, shape, die_of(technology), area)
-    return response_shape(template, i_rated, variant, interface, chip, diode, density)
+    # A diode chip shares the package with the switch where the device has one.
+    shares = Chips(kind, device.diode is not None, density)
+    return response_shape(template, i_rated, variant, device.package.interface, shares)
 
 
 def response_template(construction: str, outline: str | None, positions: int, variant: str) -> tuple[str, bool]:

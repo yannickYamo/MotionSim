@@ -203,6 +203,64 @@ def _planned(data: dict, design: Design) -> dict:
     return plan
 
 
+def _sensed_by(scheme: Scheme, value: Any) -> Scheme:
+    """The scheme with its currents sensed another way: by a sensor, or by shunts."""
+    from motionsim.control.applications import SENSINGS, shunted
+
+    if value not in SENSINGS:
+        raise _refused(f"the currents are sensed by one of {', '.join(SENSINGS)}", "vary one of those", "vary.path")
+    if not any(b.kind == "current_sampling" for b in scheme.blocks):
+        raise _refused(
+            f"the scheme {scheme.named} has no current sensor for shunts to take the place of",
+            "vary a scheme that samples its currents",
+            "vary.path",
+        )
+    return shunted(scheme, value)
+
+
+def _gains_scaled(scheme: Scheme, loop: str, value: Any, path: str) -> Scheme:
+    """The scheme with the gains of one loop's regulator (a key of GAINS) times a factor."""
+    name, gains = GAINS[loop]
+    factor = _number(value, "the factor on the gains", low=0.0, high=1e6, field=path)
+    blocks = [
+        replace(
+            b,
+            params={k: (v * factor if k in gains else v) for k, v in b.params.items()},
+            sources={
+                **b.sources,
+                **{k: f"the rule's value times {factor:g}, by the sweep" for k in gains if k in b.params},
+            },
+        )
+        if b.name == name
+        else b
+        for b in scheme.blocks
+    ]
+    if not any(b.name == name for b in scheme.blocks):
+        raise _refused(
+            f"the scheme {scheme.named} has no block called {name}", "vary a scheme that has one", "vary.path"
+        )
+    return replace(scheme, blocks=blocks)
+
+
+def _parameter_set(scheme: Scheme, name: str, param: str, value: Any) -> Scheme:
+    """The scheme with one parameter of the block called `name` set."""
+    if not any(b.name == name for b in scheme.blocks):
+        raise _refused(
+            f"the scheme {scheme.named} has no block called {name}",
+            f"one of {', '.join(b.name for b in scheme.blocks)}",
+            "vary.path",
+        )
+    return replace(
+        scheme,
+        blocks=[
+            replace(b, params={**b.params, param: value}, sources={**b.sources, param: "set by the sweep"})
+            if b.name == name
+            else b
+            for b in scheme.blocks
+        ],
+    )
+
+
 def _set_scheme(scheme: Scheme, path: str, value: Any, design: Design) -> Scheme:
     """The scheme with what one path names set."""
     parts = path.split(".")
@@ -212,57 +270,13 @@ def _set_scheme(scheme: Scheme, path: str, value: Any, design: Design) -> Scheme
         rate = _number(value, "updates a carrier period", low=0.0, high=8.0, field="vary.values")
         return retimed(scheme, design, rate)
     if path == "scheme.sensing":
-        from motionsim.control.applications import SENSINGS, shunted
-
-        if value not in SENSINGS:
-            raise _refused(f"the currents are sensed by one of {', '.join(SENSINGS)}", "vary one of those", "vary.path")
-        if not any(b.kind == "current_sampling" for b in scheme.blocks):
-            raise _refused(
-                f"the scheme {scheme.named} has no current sensor for shunts to take the place of",
-                "vary a scheme that samples its currents",
-                "vary.path",
-            )
-        return shunted(scheme, value)
+        return _sensed_by(scheme, value)
     if parts[1] == "timing" and len(parts) == 3:
         return replace(scheme, timing={**scheme.timing, parts[2]: value})
     if parts[1] == "gains" and len(parts) == 3 and parts[2] in GAINS:
-        name, gains = GAINS[parts[2]]
-        factor = _number(value, "the factor on the gains", low=0.0, high=1e6, field=path)
-        blocks = [
-            replace(
-                b,
-                params={k: (v * factor if k in gains else v) for k, v in b.params.items()},
-                sources={
-                    **b.sources,
-                    **{k: f"the rule's value times {factor:g}, by the sweep" for k in gains if k in b.params},
-                },
-            )
-            if b.name == name
-            else b
-            for b in scheme.blocks
-        ]
-        if not any(b.name == name for b in scheme.blocks):
-            raise _refused(
-                f"the scheme {scheme.named} has no block called {name}", "vary a scheme that has one", "vary.path"
-            )
-        return replace(scheme, blocks=blocks)
+        return _gains_scaled(scheme, parts[2], value, path)
     if parts[1] == "blocks" and len(parts) == 4:
-        name, param = parts[2], parts[3]
-        if not any(b.name == name for b in scheme.blocks):
-            raise _refused(
-                f"the scheme {scheme.named} has no block called {name}",
-                f"one of {', '.join(b.name for b in scheme.blocks)}",
-                "vary.path",
-            )
-        return replace(
-            scheme,
-            blocks=[
-                replace(b, params={**b.params, param: value}, sources={**b.sources, param: "set by the sweep"})
-                if b.name == name
-                else b
-                for b in scheme.blocks
-            ],
-        )
+        return _parameter_set(scheme, parts[2], parts[3], value)
     raise _refused(
         f"nothing is called {path}",
         "a scheme path is scheme.blocks.<block>.<parameter>, scheme.timing.<name> or scheme.gains.current",

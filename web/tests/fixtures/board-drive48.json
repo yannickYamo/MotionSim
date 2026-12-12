@@ -1,0 +1,823 @@
+{
+  "format": "kicad",
+  "name": "drive_48v.kicad_pcb",
+  "stackup": {
+    "assumed": false,
+    "said": "",
+    "layers": [
+      { "name": "F.Cu", "copper_um": 70.0, "depth_mm": 0.0 },
+      { "name": "In1.Cu", "copper_um": 35.0, "depth_mm": 0.2525 },
+      { "name": "In2.Cu", "copper_um": 35.0, "depth_mm": 1.3275 },
+      { "name": "B.Cu", "copper_um": 70.0, "depth_mm": 1.58 }
+    ]
+  },
+  "nets": {
+    "count": 72,
+    "dc_plus": "VBUS",
+    "dc_minus": "GND",
+    "largest": [
+      { "name": "GND", "pads": 22 },
+      { "name": "VBUS", "pads": 13 },
+      { "name": "VCC", "pads": 7 },
+      { "name": "3V3", "pads": 6 },
+      { "name": "SW_U", "pads": 4 },
+      { "name": "SW_V", "pads": 4 },
+      { "name": "SW_W", "pads": 4 },
+      { "name": "SH_U", "pads": 3 },
+      { "name": "SH_V", "pads": 3 },
+      { "name": "SH_W", "pads": 3 },
+      { "name": "GH_U", "pads": 2 },
+      { "name": "GL_U", "pads": 2 }
+    ]
+  },
+  "parts": 38,
+  "bridges": [
+    {
+      "leg": "SW_U",
+      "switch_node": "SW_U",
+      "high_side": ["Q1"],
+      "low_side": ["Q2"],
+      "capacitors": ["C1", "C2"],
+      "series": ["R10"],
+      "gate_drive": {
+        "high_side": {
+          "figures": {
+            "l_gate_nh": {
+              "value": 17.72,
+              "low": 11.07,
+              "high": 24.37,
+              "unit": "nH",
+              "assumed": true,
+              "rests_on": [
+                "the board's copper gives 14.7 nH: U1 and R1 and Q1, out on GH_U and back on SW_U, on F.Cu",
+                "3 nH assumed for Q1, a surface-mount D2PAK",
+                "the board's share is believed to 35% under and 35% over: it runs through tracks down to 0.3 mm, drawn as wide as the mesh's 0.42 mm cells"
+              ]
+            },
+            "l_cs_nh": {
+              "value": 2.261,
+              "low": 1.13,
+              "high": 3.591,
+              "unit": "nH",
+              "assumed": true,
+              "rests_on": [
+                "the board's copper shared by the power loop and the gate return of Q1 on SW_U, with the coupling of the two loops through the board: 0.26 nH",
+                "2 nH assumed for Q1, a surface-mount D2PAK",
+                "believed to half either way"
+              ]
+            }
+          },
+          "found": true,
+          "switch": "Q1",
+          "driver": "U1",
+          "resistors": ["R1"],
+          "gate_net": "GH_U",
+          "return_net": "SW_U",
+          "kelvin": false
+        },
+        "low_side": {
+          "found": false,
+          "why": "no gate driver was found for Q2: looked on GL_U for a part of three nets or more that also has a pad on SH_U, the gate current's way back. The gate driver can be chosen by its reference designator"
+        }
+      },
+      "figures": {
+        "l_loop_nh": {
+          "value": 13.53,
+          "low": 8.147,
+          "high": 18.91,
+          "unit": "nH",
+          "assumed": true,
+          "rests_on": [
+            "the board's copper gives 5.53 nH: from C1, C2 through Q1, SW_U and Q2 and back, on F.Cu and In1.Cu and In2.Cu through 11 via positions, as 46242 bars of 0.42 mm",
+            "the current is shared out as a fast edge shares it, for the least magnetic energy; shared out as a steady current it would give 13.7 nH, and a fast edge's own sharing can only give less",
+            "each part's body is drawn as flat bars between its pads, 0.1 mm off the copper; copper of other nets and copper outside the window round the loop's parts is left out",
+            "4 nH assumed for Q1, a surface-mount D2PAK",
+            "4 nH assumed for Q2, a surface-mount D2PAK",
+            "the board's share is believed to 25% under and 25% over: the stack-up and the fills are the file's own; a package's to half either way"
+          ],
+          "parts": { "board_nh": 5.529, "package_nh": 8.0 }
+        },
+        "l_cs_nh": {
+          "value": 2.261,
+          "low": 1.13,
+          "high": 3.591,
+          "unit": "nH",
+          "assumed": true,
+          "rests_on": [
+            "the board's copper shared by the power loop and the gate return of Q1 on SW_U, with the coupling of the two loops through the board: 0.26 nH",
+            "2 nH assumed for Q1, a surface-mount D2PAK",
+            "believed to half either way"
+          ]
+        },
+        "l_gate_nh": {
+          "value": 17.72,
+          "low": 11.07,
+          "high": 24.37,
+          "unit": "nH",
+          "assumed": true,
+          "rests_on": [
+            "the board's copper gives 14.7 nH: U1 and R1 and Q1, out on GH_U and back on SW_U, on F.Cu",
+            "3 nH assumed for Q1, a surface-mount D2PAK",
+            "the board's share is believed to 35% under and 35% over: it runs through tracks down to 0.3 mm, drawn as wide as the mesh's 0.42 mm cells"
+          ]
+        },
+        "r_loop_mohm": {
+          "value": 1.185,
+          "low": 0.9482,
+          "high": 3.556,
+          "unit": "m\u03a9",
+          "assumed": false,
+          "rests_on": [
+            "the copper's own resistance round the loop at 20 \u00b0C with a steady current (1.724e-8 \u03a9\u00b7m), the vias plated 25 \u00b5m; the switches and the capacitors are not in it",
+            "at the ringing's frequency the current keeps to the copper's skin and the resistance is severalfold this: the band reaches to three times"
+          ]
+        },
+        "c_dc_uf": {
+          "value": 2.0,
+          "low": 0.8,
+          "high": 2.2,
+          "unit": "\u00b5F",
+          "assumed": false,
+          "rests_on": [
+            "the sum of the values written by C1, C2",
+            "a ceramic capacitor holds less under its voltage: the band reaches down to 0.4 of the values written"
+          ]
+        },
+        "esl_nh": {
+          "value": 0.5,
+          "low": 0.25,
+          "high": 0.75,
+          "unit": "nH",
+          "assumed": true,
+          "rests_on": [
+            "2 ceramic chip capacitors side by side, each its case's usual (1206): assumed, to half either way; give the maker's figure",
+            "the board's loop already spans each capacitor's length with a flat bar, so the two overlap by a fraction of a nanohenry: on the high side"
+          ]
+        }
+      },
+      "mesh": { "pitch_mm": 0.423, "cells": [93, 109], "bars": 46242, "settled": true }
+    },
+    {
+      "leg": "SW_V",
+      "switch_node": "SW_V",
+      "high_side": ["Q3"],
+      "low_side": ["Q4"],
+      "capacitors": ["C3", "C4"],
+      "series": ["R11"],
+      "gate_drive": {
+        "high_side": {
+          "figures": {
+            "l_gate_nh": {
+              "value": 17.72,
+              "low": 11.07,
+              "high": 24.37,
+              "unit": "nH",
+              "assumed": true,
+              "rests_on": [
+                "the board's copper gives 14.7 nH: U2 and R3 and Q3, out on GH_V and back on SW_V, on F.Cu",
+                "3 nH assumed for Q3, a surface-mount D2PAK",
+                "the board's share is believed to 35% under and 35% over: it runs through tracks down to 0.3 mm, drawn as wide as the mesh's 0.42 mm cells"
+              ]
+            },
+            "l_cs_nh": {
+              "value": 2.261,
+              "low": 1.131,
+              "high": 3.592,
+              "unit": "nH",
+              "assumed": true,
+              "rests_on": [
+                "the board's copper shared by the power loop and the gate return of Q3 on SW_V, with the coupling of the two loops through the board: 0.26 nH",
+                "2 nH assumed for Q3, a surface-mount D2PAK",
+                "believed to half either way"
+              ]
+            }
+          },
+          "found": true,
+          "switch": "Q3",
+          "driver": "U2",
+          "resistors": ["R3"],
+          "gate_net": "GH_V",
+          "return_net": "SW_V",
+          "kelvin": false
+        },
+        "low_side": {
+          "found": false,
+          "why": "no gate driver was found for Q4: looked on GL_V for a part of three nets or more that also has a pad on SH_V, the gate current's way back. The gate driver can be chosen by its reference designator"
+        }
+      },
+      "figures": {
+        "l_loop_nh": {
+          "value": 13.53,
+          "low": 8.147,
+          "high": 18.91,
+          "unit": "nH",
+          "assumed": true,
+          "rests_on": [
+            "the board's copper gives 5.53 nH: from C3, C4 through Q3, SW_V and Q4 and back, on F.Cu and In1.Cu and In2.Cu through 10 via positions, as 46310 bars of 0.42 mm",
+            "the current is shared out as a fast edge shares it, for the least magnetic energy; shared out as a steady current it would give 13.7 nH, and a fast edge's own sharing can only give less",
+            "each part's body is drawn as flat bars between its pads, 0.1 mm off the copper; copper of other nets and copper outside the window round the loop's parts is left out",
+            "4 nH assumed for Q3, a surface-mount D2PAK",
+            "4 nH assumed for Q4, a surface-mount D2PAK",
+            "the board's share is believed to 25% under and 25% over: the stack-up and the fills are the file's own; a package's to half either way"
+          ],
+          "parts": { "board_nh": 5.53, "package_nh": 8.0 }
+        },
+        "l_cs_nh": {
+          "value": 2.261,
+          "low": 1.131,
+          "high": 3.592,
+          "unit": "nH",
+          "assumed": true,
+          "rests_on": [
+            "the board's copper shared by the power loop and the gate return of Q3 on SW_V, with the coupling of the two loops through the board: 0.26 nH",
+            "2 nH assumed for Q3, a surface-mount D2PAK",
+            "believed to half either way"
+          ]
+        },
+        "l_gate_nh": {
+          "value": 17.72,
+          "low": 11.07,
+          "high": 24.37,
+          "unit": "nH",
+          "assumed": true,
+          "rests_on": [
+            "the board's copper gives 14.7 nH: U2 and R3 and Q3, out on GH_V and back on SW_V, on F.Cu",
+            "3 nH assumed for Q3, a surface-mount D2PAK",
+            "the board's share is believed to 35% under and 35% over: it runs through tracks down to 0.3 mm, drawn as wide as the mesh's 0.42 mm cells"
+          ]
+        },
+        "r_loop_mohm": {
+          "value": 1.185,
+          "low": 0.9482,
+          "high": 3.556,
+          "unit": "m\u03a9",
+          "assumed": false,
+          "rests_on": [
+            "the copper's own resistance round the loop at 20 \u00b0C with a steady current (1.724e-8 \u03a9\u00b7m), the vias plated 25 \u00b5m; the switches and the capacitors are not in it",
+            "at the ringing's frequency the current keeps to the copper's skin and the resistance is severalfold this: the band reaches to three times"
+          ]
+        },
+        "c_dc_uf": {
+          "value": 2.0,
+          "low": 0.8,
+          "high": 2.2,
+          "unit": "\u00b5F",
+          "assumed": false,
+          "rests_on": [
+            "the sum of the values written by C3, C4",
+            "a ceramic capacitor holds less under its voltage: the band reaches down to 0.4 of the values written"
+          ]
+        },
+        "esl_nh": {
+          "value": 0.5,
+          "low": 0.25,
+          "high": 0.75,
+          "unit": "nH",
+          "assumed": true,
+          "rests_on": [
+            "2 ceramic chip capacitors side by side, each its case's usual (1206): assumed, to half either way; give the maker's figure",
+            "the board's loop already spans each capacitor's length with a flat bar, so the two overlap by a fraction of a nanohenry: on the high side"
+          ]
+        }
+      },
+      "mesh": { "pitch_mm": 0.423, "cells": [93, 109], "bars": 46310, "settled": true }
+    },
+    {
+      "leg": "SW_W",
+      "switch_node": "SW_W",
+      "high_side": ["Q5"],
+      "low_side": ["Q6"],
+      "capacitors": ["C5", "C6"],
+      "series": ["R12"],
+      "gate_drive": {
+        "high_side": {
+          "figures": {
+            "l_gate_nh": {
+              "value": 17.72,
+              "low": 11.07,
+              "high": 24.37,
+              "unit": "nH",
+              "assumed": true,
+              "rests_on": [
+                "the board's copper gives 14.7 nH: U3 and R5 and Q5, out on GH_W and back on SW_W, on F.Cu",
+                "3 nH assumed for Q5, a surface-mount D2PAK",
+                "the board's share is believed to 35% under and 35% over: it runs through tracks down to 0.3 mm, drawn as wide as the mesh's 0.42 mm cells"
+              ]
+            },
+            "l_cs_nh": {
+              "value": 2.261,
+              "low": 1.131,
+              "high": 3.592,
+              "unit": "nH",
+              "assumed": true,
+              "rests_on": [
+                "the board's copper shared by the power loop and the gate return of Q5 on SW_W, with the coupling of the two loops through the board: 0.26 nH",
+                "2 nH assumed for Q5, a surface-mount D2PAK",
+                "believed to half either way"
+              ]
+            }
+          },
+          "found": true,
+          "switch": "Q5",
+          "driver": "U3",
+          "resistors": ["R5"],
+          "gate_net": "GH_W",
+          "return_net": "SW_W",
+          "kelvin": false
+        },
+        "low_side": {
+          "found": false,
+          "why": "no gate driver was found for Q6: looked on GL_W for a part of three nets or more that also has a pad on SH_W, the gate current's way back. The gate driver can be chosen by its reference designator"
+        }
+      },
+      "figures": {
+        "l_loop_nh": {
+          "value": 13.54,
+          "low": 8.153,
+          "high": 18.92,
+          "unit": "nH",
+          "assumed": true,
+          "rests_on": [
+            "the board's copper gives 5.54 nH: from C5, C6 through Q5, SW_W and Q6 and back, on F.Cu and In1.Cu and In2.Cu through 10 via positions, as 43334 bars of 0.42 mm",
+            "the current is shared out as a fast edge shares it, for the least magnetic energy; shared out as a steady current it would give 13.5 nH, and a fast edge's own sharing can only give less",
+            "each part's body is drawn as flat bars between its pads, 0.1 mm off the copper; copper of other nets and copper outside the window round the loop's parts is left out",
+            "4 nH assumed for Q5, a surface-mount D2PAK",
+            "4 nH assumed for Q6, a surface-mount D2PAK",
+            "the board's share is believed to 25% under and 25% over: the stack-up and the fills are the file's own; a package's to half either way"
+          ],
+          "parts": { "board_nh": 5.537, "package_nh": 8.0 }
+        },
+        "l_cs_nh": {
+          "value": 2.261,
+          "low": 1.131,
+          "high": 3.592,
+          "unit": "nH",
+          "assumed": true,
+          "rests_on": [
+            "the board's copper shared by the power loop and the gate return of Q5 on SW_W, with the coupling of the two loops through the board: 0.26 nH",
+            "2 nH assumed for Q5, a surface-mount D2PAK",
+            "believed to half either way"
+          ]
+        },
+        "l_gate_nh": {
+          "value": 17.72,
+          "low": 11.07,
+          "high": 24.37,
+          "unit": "nH",
+          "assumed": true,
+          "rests_on": [
+            "the board's copper gives 14.7 nH: U3 and R5 and Q5, out on GH_W and back on SW_W, on F.Cu",
+            "3 nH assumed for Q5, a surface-mount D2PAK",
+            "the board's share is believed to 35% under and 35% over: it runs through tracks down to 0.3 mm, drawn as wide as the mesh's 0.42 mm cells"
+          ]
+        },
+        "r_loop_mohm": {
+          "value": 1.226,
+          "low": 0.9807,
+          "high": 3.677,
+          "unit": "m\u03a9",
+          "assumed": false,
+          "rests_on": [
+            "the copper's own resistance round the loop at 20 \u00b0C with a steady current (1.724e-8 \u03a9\u00b7m), the vias plated 25 \u00b5m; the switches and the capacitors are not in it",
+            "at the ringing's frequency the current keeps to the copper's skin and the resistance is severalfold this: the band reaches to three times"
+          ]
+        },
+        "c_dc_uf": {
+          "value": 2.0,
+          "low": 0.8,
+          "high": 2.2,
+          "unit": "\u00b5F",
+          "assumed": false,
+          "rests_on": [
+            "the sum of the values written by C5, C6",
+            "a ceramic capacitor holds less under its voltage: the band reaches down to 0.4 of the values written"
+          ]
+        },
+        "esl_nh": {
+          "value": 0.5,
+          "low": 0.25,
+          "high": 0.75,
+          "unit": "nH",
+          "assumed": true,
+          "rests_on": [
+            "2 ceramic chip capacitors side by side, each its case's usual (1206): assumed, to half either way; give the maker's figure",
+            "the board's loop already spans each capacitor's length with a flat bar, so the two overlap by a fraction of a nanohenry: on the high side"
+          ]
+        }
+      },
+      "mesh": { "pitch_mm": 0.423, "cells": [93, 109], "bars": 43334, "settled": true }
+    }
+  ],
+  "candidates": {
+    "rails": [{ "dc_plus": "VBUS", "dc_minus": "GND", "capacitors": 7, "legs": 3 }],
+    "switch_nodes": ["SW_U", "SW_V", "SW_W"],
+    "switches": ["Q1", "Q2", "Q3", "Q4", "Q5", "Q6"],
+    "capacitors": [
+      { "ref": "C1", "value": "1uF/100V", "farads": 1e-6 },
+      { "ref": "C2", "value": "1uF/100V", "farads": 1e-6 },
+      { "ref": "C3", "value": "1uF/100V", "farads": 1e-6 },
+      { "ref": "C4", "value": "1uF/100V", "farads": 1e-6 },
+      { "ref": "C5", "value": "1uF/100V", "farads": 1e-6 },
+      { "ref": "C6", "value": "1uF/100V", "farads": 1e-6 },
+      { "ref": "C7", "value": "220uF/100V", "farads": 0.00021999999999999998 }
+    ],
+    "high_side": { "SW_U": ["Q1"], "SW_V": ["Q3"], "SW_W": ["Q5"] },
+    "low_side": { "SW_U": ["Q2"], "SW_V": ["Q4"], "SW_W": ["Q6"] }
+  },
+  "taken": "SW_U",
+  "figures": {
+    "l_loop_nh": {
+      "value": 13.53,
+      "low": 8.147,
+      "high": 18.91,
+      "unit": "nH",
+      "assumed": true,
+      "rests_on": [
+        "the board's copper gives 5.53 nH: from C1, C2 through Q1, SW_U and Q2 and back, on F.Cu and In1.Cu and In2.Cu through 11 via positions, as 46242 bars of 0.42 mm",
+        "the current is shared out as a fast edge shares it, for the least magnetic energy; shared out as a steady current it would give 13.7 nH, and a fast edge's own sharing can only give less",
+        "each part's body is drawn as flat bars between its pads, 0.1 mm off the copper; copper of other nets and copper outside the window round the loop's parts is left out",
+        "4 nH assumed for Q1, a surface-mount D2PAK",
+        "4 nH assumed for Q2, a surface-mount D2PAK",
+        "the board's share is believed to 25% under and 25% over: the stack-up and the fills are the file's own; a package's to half either way"
+      ],
+      "parts": { "board_nh": 5.529, "package_nh": 8.0 }
+    },
+    "l_cs_nh": {
+      "value": 2.261,
+      "low": 1.13,
+      "high": 3.591,
+      "unit": "nH",
+      "assumed": true,
+      "rests_on": [
+        "the board's copper shared by the power loop and the gate return of Q1 on SW_U, with the coupling of the two loops through the board: 0.26 nH",
+        "2 nH assumed for Q1, a surface-mount D2PAK",
+        "believed to half either way"
+      ]
+    },
+    "l_gate_nh": {
+      "value": 17.72,
+      "low": 11.07,
+      "high": 24.37,
+      "unit": "nH",
+      "assumed": true,
+      "rests_on": [
+        "the board's copper gives 14.7 nH: U1 and R1 and Q1, out on GH_U and back on SW_U, on F.Cu",
+        "3 nH assumed for Q1, a surface-mount D2PAK",
+        "the board's share is believed to 35% under and 35% over: it runs through tracks down to 0.3 mm, drawn as wide as the mesh's 0.42 mm cells"
+      ]
+    },
+    "r_loop_mohm": {
+      "value": 1.185,
+      "low": 0.9482,
+      "high": 3.556,
+      "unit": "m\u03a9",
+      "assumed": false,
+      "rests_on": [
+        "the copper's own resistance round the loop at 20 \u00b0C with a steady current (1.724e-8 \u03a9\u00b7m), the vias plated 25 \u00b5m; the switches and the capacitors are not in it",
+        "at the ringing's frequency the current keeps to the copper's skin and the resistance is severalfold this: the band reaches to three times"
+      ]
+    },
+    "c_dc_uf": {
+      "value": 2.0,
+      "low": 0.8,
+      "high": 2.2,
+      "unit": "\u00b5F",
+      "assumed": false,
+      "rests_on": [
+        "the sum of the values written by C1, C2",
+        "a ceramic capacitor holds less under its voltage: the band reaches down to 0.4 of the values written"
+      ]
+    },
+    "esl_nh": {
+      "value": 0.5,
+      "low": 0.25,
+      "high": 0.75,
+      "unit": "nH",
+      "assumed": true,
+      "rests_on": [
+        "2 ceramic chip capacitors side by side, each its case's usual (1206): assumed, to half either way; give the maker's figure",
+        "the board's loop already spans each capacitor's length with a flat bar, so the two overlap by a fraction of a nanohenry: on the high side"
+      ]
+    }
+  },
+  "layout": "# The switching loop of drive_48v.kicad_pcb, leg SW_U: worked out from the board file.\n# Each figure is yours to change. What each rests on came with the answer.\nl_loop_nh: 13.53    # nH, believed 8.147 to 18.91\nl_cs_nh: 2.261    # nH, believed 1.13 to 3.591\nl_gate_nh: 17.72    # nH, believed 11.07 to 24.37\nr_loop_mohm: 1.185    # m\u03a9, believed 0.9482 to 3.556\nc_dc_uf: 2    # \u00b5F, believed 0.8 to 2.2\nesl_nh: 0.5    # nH, believed 0.25 to 0.75\n",
+  "warnings": [
+    "SW_U: 2 of 7 capacitors across the supply were taken for the loop, the nearest by the way round it. Others can be chosen",
+    "SW_V: 2 of 7 capacitors across the supply were taken for the loop, the nearest by the way round it. Others can be chosen",
+    "SW_W: 2 of 7 capacitors across the supply were taken for the loop, the nearest by the way round it. Others can be chosen",
+    "no gate driver was found for Q2: looked on GL_U for a part of three nets or more that also has a pad on SH_U, the gate current's way back. The gate driver can be chosen by its reference designator",
+    "no gate driver was found for Q4: looked on GL_V for a part of three nets or more that also has a pad on SH_V, the gate current's way back. The gate driver can be chosen by its reference designator",
+    "no gate driver was found for Q6: looked on GL_W for a part of three nets or more that also has a pad on SH_W, the gate current's way back. The gate driver can be chosen by its reference designator",
+    "3 legs were found: the layout holds the figures of the one at SW_U, whose loop inductance is the largest. Another leg can be chosen"
+  ],
+  "hints": [
+    {
+      "said": "SW_U: 2 of 7 capacitors across the supply were taken for the loop, the nearest by the way round it. Others can be chosen",
+      "field": "capacitors"
+    },
+    {
+      "said": "SW_V: 2 of 7 capacitors across the supply were taken for the loop, the nearest by the way round it. Others can be chosen",
+      "field": "capacitors"
+    },
+    {
+      "said": "SW_W: 2 of 7 capacitors across the supply were taken for the loop, the nearest by the way round it. Others can be chosen",
+      "field": "capacitors"
+    },
+    {
+      "said": "3 legs were found: the layout holds the figures of the one at SW_U, whose loop inductance is the largest. Another leg can be chosen",
+      "field": "leg"
+    }
+  ],
+  "recognised": {
+    "blocks": {
+      "switch": {
+        "found": true,
+        "refs": ["Q1", "Q3", "Q5", "Q2", "Q4", "Q6"],
+        "legs": 3,
+        "parallel": 1,
+        "drivers": ["U1", "U2", "U3"],
+        "gate_resistors": ["R1", "R3", "R5"],
+        "shunts": ["R10", "R11", "R12"],
+        "said": "6 switches in 3 half bridges",
+        "drive_said": "driven by U1, U2, U3",
+        "shunts_said": "3 low-side shunts"
+      },
+      "budget": {
+        "found": true,
+        "refs": ["C1", "C2", "C3", "C4", "C5", "C6", "C7"],
+        "c_link_uf": 226.0,
+        "v_rating": 100.0,
+        "said": "7 capacitors across VBUS and GND, 226 \u00b5F"
+      },
+      "front_end": { "found": false, "refs": [], "said": "no mains input: fed from a DC supply" },
+      "supply": { "found": true, "refs": ["U5", "U6", "L1"], "said": "2 regulators with L1" },
+      "controller": {
+        "found": true,
+        "refs": ["U4"],
+        "family": "made_up",
+        "family_name": "Made-up controller",
+        "value": "made-up controller",
+        "said": "U4, 48 pins, on the crystal's net"
+      }
+    },
+    "proposed": ["motor", "control"],
+    "v_class": 100.0,
+    "thermal": {
+      "board_cm2": 98.77,
+      "copper_cm2": 2.014,
+      "rests_on": [
+        "the board's outline as its copper spans it, 126 \u00d7 78 mm",
+        "the least copper under a switch: the pours of its tab's net that hold the tab, shared among the switches on them, or the tab's own pad"
+      ]
+    },
+    "drawing": {
+      "outline": { "w": 126.3, "d": 78.2 },
+      "parts": [
+        {
+          "ref": "Q1",
+          "x": 29.15,
+          "y": 9.0,
+          "w": 10.0,
+          "d": 15.5,
+          "kind": "switch",
+          "bottom": false,
+          "block": "switch"
+        },
+        {
+          "ref": "Q2",
+          "x": 29.15,
+          "y": 26.0,
+          "w": 10.0,
+          "d": 15.5,
+          "kind": "switch",
+          "bottom": false,
+          "block": "switch"
+        },
+        { "ref": "C1", "x": 40.25, "y": 14.4, "w": 1.8, "d": 4.4, "kind": "small", "bottom": false, "block": "budget" },
+        { "ref": "C2", "x": 43.25, "y": 14.4, "w": 1.8, "d": 4.4, "kind": "small", "bottom": false, "block": "budget" },
+        { "ref": "U1", "x": 16.7, "y": 26.795, "w": 6.9, "d": 4.41, "kind": "ic", "bottom": false, "block": "switch" },
+        {
+          "ref": "R1",
+          "x": 24.95,
+          "y": 21.55,
+          "w": 2.4,
+          "d": 0.9,
+          "kind": "small",
+          "bottom": false,
+          "block": "switch"
+        },
+        { "ref": "R2", "x": 24.95, "y": 38.05, "w": 2.4, "d": 0.9, "kind": "small", "bottom": false, "block": "" },
+        {
+          "ref": "R10",
+          "x": 35.75,
+          "y": 40.0,
+          "w": 1.8,
+          "d": 4.4,
+          "kind": "small",
+          "bottom": false,
+          "block": "switch"
+        },
+        {
+          "ref": "Q3",
+          "x": 63.15,
+          "y": 9.0,
+          "w": 10.0,
+          "d": 15.5,
+          "kind": "switch",
+          "bottom": false,
+          "block": "switch"
+        },
+        {
+          "ref": "Q4",
+          "x": 63.15,
+          "y": 26.0,
+          "w": 10.0,
+          "d": 15.5,
+          "kind": "switch",
+          "bottom": false,
+          "block": "switch"
+        },
+        { "ref": "C3", "x": 74.25, "y": 14.4, "w": 1.8, "d": 4.4, "kind": "small", "bottom": false, "block": "budget" },
+        { "ref": "C4", "x": 77.25, "y": 14.4, "w": 1.8, "d": 4.4, "kind": "small", "bottom": false, "block": "budget" },
+        { "ref": "U2", "x": 50.7, "y": 26.795, "w": 6.9, "d": 4.41, "kind": "ic", "bottom": false, "block": "switch" },
+        {
+          "ref": "R3",
+          "x": 58.95,
+          "y": 21.55,
+          "w": 2.4,
+          "d": 0.9,
+          "kind": "small",
+          "bottom": false,
+          "block": "switch"
+        },
+        { "ref": "R4", "x": 58.95, "y": 38.05, "w": 2.4, "d": 0.9, "kind": "small", "bottom": false, "block": "" },
+        {
+          "ref": "R11",
+          "x": 69.75,
+          "y": 40.0,
+          "w": 1.8,
+          "d": 4.4,
+          "kind": "small",
+          "bottom": false,
+          "block": "switch"
+        },
+        {
+          "ref": "Q5",
+          "x": 97.15,
+          "y": 9.0,
+          "w": 10.0,
+          "d": 15.5,
+          "kind": "switch",
+          "bottom": false,
+          "block": "switch"
+        },
+        {
+          "ref": "Q6",
+          "x": 97.15,
+          "y": 26.0,
+          "w": 10.0,
+          "d": 15.5,
+          "kind": "switch",
+          "bottom": false,
+          "block": "switch"
+        },
+        {
+          "ref": "C5",
+          "x": 108.25,
+          "y": 14.4,
+          "w": 1.8,
+          "d": 4.4,
+          "kind": "small",
+          "bottom": false,
+          "block": "budget"
+        },
+        {
+          "ref": "C6",
+          "x": 111.25,
+          "y": 14.4,
+          "w": 1.8,
+          "d": 4.4,
+          "kind": "small",
+          "bottom": false,
+          "block": "budget"
+        },
+        { "ref": "U3", "x": 84.7, "y": 26.795, "w": 6.9, "d": 4.41, "kind": "ic", "bottom": false, "block": "switch" },
+        {
+          "ref": "R5",
+          "x": 92.95,
+          "y": 21.55,
+          "w": 2.4,
+          "d": 0.9,
+          "kind": "small",
+          "bottom": false,
+          "block": "switch"
+        },
+        { "ref": "R6", "x": 92.95, "y": 38.05, "w": 2.4, "d": 0.9, "kind": "small", "bottom": false, "block": "" },
+        {
+          "ref": "R12",
+          "x": 103.75,
+          "y": 40.0,
+          "w": 1.8,
+          "d": 4.4,
+          "kind": "small",
+          "bottom": false,
+          "block": "switch"
+        },
+        { "ref": "C7", "x": 12.65, "y": 12.0, "w": 3.0, "d": 9.0, "kind": "can", "bottom": false, "block": "budget" },
+        {
+          "ref": "U4",
+          "x": 59.1,
+          "y": 61.95,
+          "w": 10.1,
+          "d": 10.1,
+          "kind": "ic",
+          "bottom": false,
+          "block": "controller"
+        },
+        { "ref": "Y1", "x": 73.45, "y": 64.9, "w": 1.4, "d": 4.2, "kind": "small", "bottom": false, "block": "" },
+        { "ref": "J3", "x": 85.25, "y": 62.29, "w": 1.8, "d": 9.42, "kind": "connector", "bottom": false, "block": "" },
+        { "ref": "U5", "x": 26.7, "y": 60.795, "w": 6.9, "d": 4.41, "kind": "ic", "bottom": false, "block": "supply" },
+        {
+          "ref": "L1",
+          "x": 26.45,
+          "y": 71.0,
+          "w": 7.4,
+          "d": 4.0,
+          "kind": "magnetic",
+          "bottom": false,
+          "block": "supply"
+        },
+        { "ref": "C8", "x": 39.25, "y": 70.8, "w": 1.8, "d": 4.4, "kind": "small", "bottom": false, "block": "" },
+        { "ref": "U6", "x": 43.35, "y": 59.1, "w": 5.6, "d": 7.8, "kind": "ic", "bottom": false, "block": "supply" },
+        { "ref": "C9", "x": 53.7, "y": 65.8, "w": 0.9, "d": 2.4, "kind": "small", "bottom": false, "block": "" },
+        {
+          "ref": "J2",
+          "x": 121.0,
+          "y": 19.77,
+          "w": 2.3,
+          "d": 12.46,
+          "kind": "connector",
+          "bottom": false,
+          "block": ""
+        },
+        { "ref": "R7", "x": 38.95, "y": 52.55, "w": 2.4, "d": 0.9, "kind": "small", "bottom": false, "block": "" },
+        { "ref": "R8", "x": 72.95, "y": 52.55, "w": 2.4, "d": 0.9, "kind": "small", "bottom": false, "block": "" },
+        { "ref": "R9", "x": 106.95, "y": 52.55, "w": 2.4, "d": 0.9, "kind": "small", "bottom": false, "block": "" },
+        { "ref": "J1", "x": 3.0, "y": 22.31, "w": 2.3, "d": 7.38, "kind": "connector", "bottom": false, "block": "" }
+      ],
+      "tracks": [
+        [22.85, 28.36, 24.65, 28.36, 0.3],
+        [24.65, 28.36, 24.65, 22.0, 0.3],
+        [24.65, 22.0, 25.35, 22.0, 0.3],
+        [26.95, 22.0, 31.65, 22.0, 0.3],
+        [31.65, 22.0, 31.65, 23.0, 0.3],
+        [22.85, 29.64, 27.65, 29.64, 0.3],
+        [22.85, 30.91, 24.65, 30.91, 0.3],
+        [24.65, 30.91, 24.65, 38.5, 0.3],
+        [24.65, 38.5, 25.35, 38.5, 0.3],
+        [26.95, 38.5, 31.65, 38.5, 0.3],
+        [31.65, 38.5, 31.65, 40.0, 0.3],
+        [17.45, 30.91, 17.45, 32.5, 0.4],
+        [56.85, 28.36, 58.65, 28.36, 0.3],
+        [58.65, 28.36, 58.65, 22.0, 0.3],
+        [58.65, 22.0, 59.35, 22.0, 0.3],
+        [60.95, 22.0, 65.65, 22.0, 0.3],
+        [65.65, 22.0, 65.65, 23.0, 0.3],
+        [56.85, 29.64, 61.65, 29.64, 0.3],
+        [56.85, 30.91, 58.65, 30.91, 0.3],
+        [58.65, 30.91, 58.65, 38.5, 0.3],
+        [58.65, 38.5, 59.35, 38.5, 0.3],
+        [60.95, 38.5, 65.65, 38.5, 0.3],
+        [65.65, 38.5, 65.65, 40.0, 0.3],
+        [51.45, 30.91, 51.45, 32.5, 0.4],
+        [90.85, 28.36, 92.65, 28.36, 0.3],
+        [92.65, 28.36, 92.65, 22.0, 0.3],
+        [92.65, 22.0, 93.35, 22.0, 0.3],
+        [94.95, 22.0, 99.65, 22.0, 0.3],
+        [99.65, 22.0, 99.65, 23.0, 0.3],
+        [90.85, 29.64, 95.65, 29.64, 0.3],
+        [90.85, 30.91, 92.65, 30.91, 0.3],
+        [92.65, 30.91, 92.65, 38.5, 0.3],
+        [92.65, 38.5, 93.35, 38.5, 0.3],
+        [94.95, 38.5, 99.65, 38.5, 0.3],
+        [99.65, 38.5, 99.65, 40.0, 0.3],
+        [85.45, 30.91, 85.45, 32.5, 0.4],
+        [46.15, 60.0, 46.15, 57.0, 0.4],
+        [46.15, 57.0, 59.85, 57.0, 0.4],
+        [59.85, 57.0, 59.85, 64.25, 0.4],
+        [32.65, 73.0, 40.15, 71.4, 0.8],
+        [27.65, 73.0, 27.45, 64.9, 0.8],
+        [61.4, 62.7, 61.4, 61.0, 0.2],
+        [61.4, 61.0, 74.15, 61.0, 0.2],
+        [74.15, 61.0, 74.15, 65.5, 0.2]
+      ],
+      "pours": [
+        [10.15, 6.0, 106.0, 11.0],
+        [10.15, 42.5, 106.0, 4.5],
+        [27.15, 19.4, 16.0, 15.6],
+        [61.15, 19.4, 16.0, 15.6],
+        [95.15, 19.4, 16.0, 15.6]
+      ]
+    }
+  }
+}

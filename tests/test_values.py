@@ -26,7 +26,7 @@ from motionsim.engine.limits import hottest
 from motionsim.engine.solver import OperatingPoint, solve
 from motionsim.fit.typed import TEMPLATE, Mistyped, from_figures
 from motionsim.recommend import choose_gate_drive, dead_time
-from motionsim.transient import Heatsink, follow
+from motionsim.transient import Heatsink, Standing, Travel, follow
 
 ROOT = Path(__file__).parent.parent
 FIGURES = yaml.safe_load(TEMPLATE)  # 100 V, 100 A, 4 mΩ, 0.6 K/W, TO-220, body diode 0.9 V
@@ -169,11 +169,9 @@ def test_a_heatsink_with_heat_capacity_warms_from_the_air_as_one_time_constant()
     cycle, trace = follow(
         load_device(MOSFET),
         motor,
-        None,
-        None,
         op,
-        samples=samples,
-        heatsink=Heatsink(rth=4.0, capacity=50.0, t_ambient=30.0),
+        Travel(samples=samples),
+        Standing(heatsink=Heatsink(rth=4.0, capacity=50.0, t_ambient=30.0)),
     )
     loss = cycle.mean_loss
     # One thermal mass, from the air: T = air + P R (1 - exp(-t / RC)), RC = 200 s. The

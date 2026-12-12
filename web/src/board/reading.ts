@@ -5,6 +5,7 @@
 // kept for the next visit, as a layout file's text is.
 
 import { api, NotWorkedOut, Refused } from "../api";
+import { got, Line } from "../requests";
 import { startWaiting } from "../elapsed";
 import { save } from "../state";
 import { app, draw, ui } from "../store";
@@ -13,6 +14,9 @@ import { fileKind, MOST_BOARD_BYTES, MOST_LAYOUT_BYTES, packed } from "./kind";
 import type { BoardRead, Choose } from "./types";
 
 type Sent = { name: string; text: string } | { name: string; data_base64: string };
+
+/** The board's readings: the one asked last is the one wanted. */
+const readings = new Line();
 
 export const board = {
   /** The file as it is sent: held to be read again with another choice. */
@@ -25,7 +29,6 @@ export const board = {
   refused: null as Refused | null,
   /** When the reading under way was asked for; 0 while none is. */
   since: 0,
-  stop: null as AbortController | null,
   /** A board file was given where the engine is the browser's own, which reads none. */
   elsewhere: false,
 };
@@ -33,7 +36,7 @@ export const board = {
 /** The board forgotten, with a reading on its way: a design put in place of another never
  *  shows the board of the last. */
 export function forgetBoard(): void {
-  board.stop?.abort();
+  readings.letGo();
   Object.assign(board, {
     sent: null,
     choose: {},
@@ -41,7 +44,6 @@ export function forgetBoard(): void {
     answer: null,
     refused: null,
     since: 0,
-    stop: null,
     elsewhere: false,
   });
 }
@@ -51,29 +53,31 @@ export function forgetBoard(): void {
 function read(choose: Choose): void {
   const sent = board.sent;
   if (!sent) return;
-  board.stop?.abort();
-  const stop = new AbortController();
-  Object.assign(board, { stop, asked: choose, refused: null, since: startWaiting() });
+  Object.assign(board, { asked: choose, refused: null, since: startWaiting() });
   const landed = (settle: () => void) => {
-    if (board.stop !== stop) return;
-    board.stop = null;
     board.since = 0;
     settle();
+    // The first screen and a block's door show what was read as well as the event's fold.
+    draw.panel(true);
     draw.stage();
   };
-  api.board(Object.keys(choose).length ? { ...sent, choose } : sent, stop.signal).then(
-    (answer) =>
-      landed(() => {
-        board.answer = answer;
-        board.choose = choose;
-        say(`${sent.name} was read.`);
-      }),
-    (e: unknown) =>
-      landed(() => {
-        board.refused = e instanceof Refused ? e : new NotWorkedOut(String((e as Error)?.message ?? e));
-        say(`${sent.name} was not read.`);
-      }),
-  );
+  const body = Object.keys(choose).length ? { ...sent, choose } : sent;
+  void readings
+    .ask((stop) => api.board(body, stop))
+    .then(
+      (answer) =>
+        got(answer) &&
+        landed(() => {
+          board.answer = answer;
+          board.choose = choose;
+          say(`${sent.name} was read.`);
+        }),
+      (e: unknown) =>
+        landed(() => {
+          board.refused = e instanceof Refused ? e : new NotWorkedOut(String((e as Error)?.message ?? e));
+          say(`${sent.name} was not read.`);
+        }),
+    );
   draw.stage();
 }
 
@@ -98,20 +102,33 @@ export async function layoutOrBoard(file: File): Promise<string | null> {
     if (file.size > MOST_LAYOUT_BYTES) return tooLarge("layout file", 2, "a layout file holds six figures");
     return file.text();
   }
+  await readBoard(file, kind);
+  return null;
+}
+
+/** A board's own file read for what it holds: its loop's figures and its blocks. Where the
+ *  engine is the browser's own, which reads none, that is said instead. */
+export async function readBoard(file: File, known?: "board" | "board-packed"): Promise<void> {
+  const kind = known ?? ((await fileKind(file)) === "board-packed" ? "board-packed" : "board");
+  board.refused = null;
+  board.elsewhere = false;
   if (api.mode() === "browser") {
     board.elsewhere = true;
     say("Reading a board file runs on your own machine.");
+    draw.panel(true);
     draw.stage();
-    return null;
+    return;
   }
-  if (file.size > MOST_BOARD_BYTES) return tooLarge("board file", 30, "give the board of the power stage alone");
+  if (file.size > MOST_BOARD_BYTES) {
+    tooLarge("board file", 30, "give the board of the power stage alone");
+    return;
+  }
   const name = file.name;
   // Another board: the one before it leaves the page with the choices made on it.
-  board.stop?.abort();
-  Object.assign(board, { sent: null, answer: null, choose: {}, stop: null, since: 0 });
+  readings.letGo();
+  Object.assign(board, { sent: null, answer: null, choose: {}, since: 0 });
   board.sent = kind === "board" ? { name, text: await file.text() } : { name, data_base64: await packed(file) };
   read({});
-  return null;
 }
 
 const ofLeg = (leg: string): Choose => ({ switch_nodes: [leg], leg });

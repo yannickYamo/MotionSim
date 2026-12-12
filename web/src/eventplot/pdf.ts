@@ -31,9 +31,9 @@ export const PRINT = {
   "ev-v": "#1b1a16",
   "ev-i": "#5b3fc4",
   "ev-g": "#0b7366",
-  "ev-p": "#c23a00",
+  "ev-p": "#c22800",
   // The motion's own: the junction, what each instant would reach, what cools it, the motor.
-  hot: "#c23a00",
+  hot: "#c22800",
   ghost: "#5f5a50",
   sink: "#45413a",
   speed: "#1b1a16",

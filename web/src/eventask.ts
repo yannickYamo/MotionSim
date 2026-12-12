@@ -7,6 +7,7 @@ import type { Candidate, SwitchingEvent } from "./api";
 import { forgetBoard, layoutOrBoard } from "./board/reading";
 import { setPath } from "./boxes";
 import { schedule } from "./engine";
+import { got, Line } from "./requests";
 import { request, save } from "./state";
 import { app, draw, ui } from "./store";
 import { escape } from "./format";
@@ -27,13 +28,15 @@ const plots = {
 
 /** The event as the page holds it: whether it is open, the edge the user came from, the
  *  inputs the answer on hand is for, and the answer or why there is none. */
+/** The event's requests: the one asked last is the one wanted. */
+const asked = new Line();
+
 export const ev = {
   open: false,
   mark: null as Which | null,
   key: "",
   answer: null as SwitchingEvent | Refused | null,
   asking: "",
-  stop: null as AbortController | null,
   codeFailed: false,
   /** The device the answer on hand is of: an answer is never shown under another device. */
   device: "",
@@ -44,14 +47,13 @@ export const ev = {
 /** The event shut and forgotten, with what was on its way for it: a design put in place of
  *  another (Reset, a setup opened) never shows the event, the answer or the zoom of the last. */
 export function resetEvent(): void {
-  ev.stop?.abort();
+  asked.letGo();
   Object.assign(ev, {
     open: false,
     mark: null,
     key: "",
     answer: null,
     asking: "",
-    stop: null,
     device: "",
     focusTo: "",
   });
@@ -77,23 +79,18 @@ export const eventKey = (c: Candidate) => JSON.stringify(eventBody(c));
 export function askEvent(c: Candidate): void {
   const key = eventKey(c);
   if (ev.asking === key) return;
-  ev.stop?.abort();
-  const stop = new AbortController();
-  ev.stop = stop;
   ev.asking = key;
-  api.event(eventBody(c), stop.signal).then(
-    (answer) => landed(key, answer),
-    (e: unknown) => {
-      if (stop.signal.aborted) return;
-      landed(key, e instanceof Refused ? e : new NotWorkedOut(String((e as Error)?.message ?? e)));
-    },
-  );
+  asked
+    .ask((stop) => api.event(eventBody(c), stop))
+    .then(
+      (answer) => got(answer) && landed(key, answer),
+      (e: unknown) => landed(key, e instanceof Refused ? e : new NotWorkedOut(String((e as Error)?.message ?? e))),
+    );
 }
 
 function landed(key: string, answer: SwitchingEvent | Refused): void {
   if (ev.asking !== key) return;
   ev.asking = "";
-  ev.stop = null;
   ev.key = key;
   ev.device = (JSON.parse(key) as { device: string }).device;
   ev.answer = answer;

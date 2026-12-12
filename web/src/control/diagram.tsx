@@ -52,7 +52,8 @@ export const MOST = 1.15;
 const MOST_FULL = 2;
 /** The height of the row the Learn switch stands in, px: kept clear above a drawing read by panning. */
 const LEARN_ROW = 44;
-const FIT = { padding: 0.01, minZoom: LEAST, maxZoom: MOST };
+// The diagram is fitted below the Learn switch in the canvas's top corner, so no block sits under it.
+const FIT = { padding: { top: "52px" as const, right: 0.01, bottom: 0.01, left: 0.01 }, minZoom: LEAST, maxZoom: MOST };
 
 /** A block on the canvas. Reached by the keyboard, it is brought into view. */
 const FlowBlock = memo(function FlowBlock({ data }: NodeProps<Node<BlockData>>) {
@@ -335,31 +336,35 @@ function Chip({ wire, unit, about }: { wire: string; unit: string; about: string
 /** The same blocks down the signal chain, for a screen too narrow for the drawing: each with
  *  its signals as probes, since there are no wires to press. */
 function Chain({ layout }: { layout: Layout }) {
+  // The full-screen diagram is the phone's one way in; the list of its blocks, the length of a
+  // dozen screens, stays folded under it until asked for.
   return (
-    <details className="lab-chain-fold" open>
-      <summary>The scheme, block by block along the signal chain: {layout.nodes.length} blocks</summary>
+    <>
       <button type="button" className="ghost lab-chain-full" data-scheme-full="" onClick={() => setSchemeFull(true)}>
         <Icon name="maximize" />
         Open the diagram full screen
       </button>
-      <ol className="lab-chain">
-        {layout.nodes.map((n) => {
-          const outs = n.outputs.filter((o) => !unshown(o.wire) && !/limited|clamped/.test(o.name));
-          return (
-            <li key={n.id}>
-              <BlockBody node={n} near={{}} chain />
-              {outs.length ? (
-                <ul className="lab-chips" aria-label={`Signals of ${n.title}, each a probe`}>
-                  {outs.map((o) => (
-                    <Chip key={o.wire} wire={o.wire} unit={o.unit} about={o.about} />
-                  ))}
-                </ul>
-              ) : null}
-            </li>
-          );
-        })}
-      </ol>
-    </details>
+      <details className="lab-chain-fold">
+        <summary>The scheme, block by block along the signal chain: {layout.nodes.length} blocks</summary>
+        <ol className="lab-chain">
+          {layout.nodes.map((n) => {
+            const outs = n.outputs.filter((o) => !unshown(o.wire) && !/limited|clamped/.test(o.name));
+            return (
+              <li key={n.id}>
+                <BlockBody node={n} near={{}} chain />
+                {outs.length ? (
+                  <ul className="lab-chips" aria-label={`Signals of ${n.title}, each a probe`}>
+                    {outs.map((o) => (
+                      <Chip key={o.wire} wire={o.wire} unit={o.unit} about={o.about} />
+                    ))}
+                  </ul>
+                ) : null}
+              </li>
+            );
+          })}
+        </ol>
+      </details>
+    </>
   );
 }
 

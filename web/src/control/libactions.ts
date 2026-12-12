@@ -1,11 +1,12 @@
 // The library of explorations and the store of kept work: what is asked of the engine for
 // them, and what a press on one of them does to the lab.
 
-import { aborted, control, Missing } from "./client";
+import { control, Missing } from "./client";
 import { runNow, setParam, setTab, takeRun, takeScheme } from "./actions";
 import { designOf } from "./request";
 import { lab } from "./store";
 import type { Exploration, Kept, Run, Scheme, Sweep, Variant } from "./types";
+import { got, Line } from "../requests";
 
 const copy = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
 
@@ -25,7 +26,8 @@ export async function openLibrary(): Promise<void> {
   }
 }
 
-let sweeping: AbortController | null = null;
+/** The exploration's runs: the one asked last is the one wanted. */
+const sweeping = new Line();
 
 /** A step of a sweep as it comes: the variant just worked out, under the name the engine
  *  gives it. */
@@ -37,16 +39,14 @@ const variantOf = (probe: unknown): Variant | null => {
 
 /** Run an exploration: one run for each value it varies, each shown as it is worked out. */
 export async function runSweep(x: Exploration): Promise<void> {
-  sweeping?.abort();
-  const mine = (sweeping = new AbortController());
   const s = lab.get();
   const begun: Sweep = { vary: x.vary, variants: [], baseline: null, said: [] };
   lab.set({ library: { ...s.library, open: x.id, sweep: begun, running: true, done: 0, problem: null } });
   // The exploration is the engine's own: its name is all the engine needs beside the design.
   const body = { ...designOf(s), exploration: x.id };
-  const onProbe = (probe: unknown) => {
+  const onProbe = (stop: AbortSignal) => (probe: unknown) => {
     const v = variantOf(probe);
-    if (!v || sweeping !== mine) return;
+    if (!v || stop.aborted) return;
     lab.set((now) => {
       const sweep = now.library.sweep ?? begun;
       const next = { ...sweep, variants: [...sweep.variants, v] };
@@ -54,10 +54,9 @@ export async function runSweep(x: Exploration): Promise<void> {
     });
   };
   try {
-    const sweep = await control.sweep(body, onProbe, mine.signal);
-    if (sweeping === mine) lab.set((now) => ({ library: { ...now.library, sweep, running: false } }));
+    const sweep = await sweeping.ask((stop) => control.sweep(body, onProbe(stop), stop));
+    if (got(sweep)) lab.set((now) => ({ library: { ...now.library, sweep, running: false } }));
   } catch (e) {
-    if (aborted(e) || sweeping !== mine) return;
     const problem =
       e instanceof Missing ? "This build of the engine cannot run explorations yet." : (e as Error).message;
     lab.set((now) => ({ library: { ...now.library, running: false, problem } }));
@@ -65,8 +64,7 @@ export async function runSweep(x: Exploration): Promise<void> {
 }
 
 export function cancelSweep(): void {
-  sweeping?.abort();
-  sweeping = null;
+  sweeping.letGo();
   lab.set((s) => ({ library: { ...s.library, running: false } }));
 }
 

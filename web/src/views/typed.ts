@@ -128,7 +128,7 @@ export function kindSwitch(kind: TypedKind): string {
     `<label><input type="radio" name="typed-kind" value="${k}" data-typed-kind${k === kind ? " checked" : ""}/>` +
     `<span>${label}</span></label>`;
   return (
-    `<fieldset class="typed-kind"><legend>Kind of part</legend>` +
+    `<fieldset class="typed-kind"><legend>Which kind of part?</legend>` +
     `<div class="segmented radios">${TYPED_KINDS.map(option).join("")}</div></fieldset>`
   );
 }

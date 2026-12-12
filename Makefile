@@ -8,7 +8,7 @@ VENV ?= .venv
 BIN := $(abspath $(VENV))/bin
 
 .DEFAULT_GOAL := help
-.PHONY: help setup format lint typecheck test test-fast package audit page page-check check clean firmware-token
+.PHONY: help setup format lint typecheck test test-fast package audit page page-check budgets check clean firmware-token
 
 help: ## what each target does
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  %-11s %s\n", $$1, $$2}'
@@ -61,6 +61,10 @@ page-check: ## the page's lint, types, tests and build; the built page is the co
 	cd web && PYTHON="$(BIN)/python" npm run engine-check
 	cd web && npx playwright install chromium
 	cd web && npm run journey
+
+budgets: ## the speed budgets on this machine: the engine's timed actions, then the page walked in a browser (layout shift, accessibility, timings)
+	$(BIN)/python -m pytest perf -p no:xdist -p no:cacheprovider -q -rfs
+	cd web && npm run budgets
 
 check: lint typecheck test package audit page-check ## the checks to pass before a change is sent
 

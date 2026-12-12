@@ -1,0 +1,429 @@
+.unit-drawing .body {
+  fill: color-mix(in oklab, var(--orange) calc(var(--heat) * 55%), var(--surface));
+  stroke: var(--ink);
+  stroke-width: 1.4;
+}
+.unit-drawing .heat {
+  fill: var(--orange);
+  opacity: calc(var(--heat) * 0.35);
+  filter: blur(8px);
+}
+.unit-drawing .mark,
+.unit-drawing .wire,
+.unit-drawing .outlet circle {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.4;
+  stroke-linecap: round;
+}
+.unit-drawing .cells .mark {
+  stroke-width: 2;
+}
+.unit-drawing .wire.flows {
+  stroke-dasharray: 2 10;
+  animation: unit-flow 1.2s linear infinite;
+}
+@keyframes unit-flow {
+  to {
+    stroke-dashoffset: -24;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .unit-drawing .wire.flows {
+    stroke-dasharray: none;
+    animation: none;
+  }
+}
+.unit-drawing text {
+  fill: var(--ink-2);
+  font-size: 12.5px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.unit-drawing .name {
+  fill: var(--ink);
+}
+.unit-drawing .name.fail {
+  fill: var(--fail);
+}
+.unit-drawing .tag.fail {
+  fill: var(--fail);
+}
+.unit-drawing .name.caution {
+  fill: var(--caution);
+}
+.unit-drawing .figure-sm,
+.unit-drawing .tag {
+  fill: var(--ink-3);
+}
+.unit-answer {
+  margin: 0 0 var(--s6);
+}
+.unit-verdict {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--s2);
+  margin: 0 0 var(--s2);
+  font-size: var(--t-figure);
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+/* An example's pass is in bone, not the pass colour: it is not yet the user's. */
+.unit-verdict[data-example="true"] .verdict.ok {
+  color: var(--ink);
+}
+.unit-verdict .v-example {
+  color: var(--ink-2);
+}
+/* The verdict is the headline: its word at the figure's size, its icon with it. */
+.unit-verdict .verdict {
+  font-size: inherit;
+  gap: var(--s2);
+}
+.unit-verdict .verdict .icon {
+  width: 0.9em;
+  height: 0.9em;
+}
+.unit-answer .said {
+  margin: 0 0 var(--s3);
+  max-width: 72ch;
+  color: var(--ink-2);
+  text-wrap: pretty;
+}
+.unit-answer .act {
+  margin: 0 0 var(--s5);
+  max-width: 72ch;
+}
+.unit-section {
+  margin: 0 0 var(--s6);
+}
+.unit-section h3 {
+  margin: 0 0 var(--s3);
+  font-size: var(--t-body);
+  font-weight: 600;
+}
+.unit-findings {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--line);
+}
+.unit-finding {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 80ch);
+  gap: var(--s2);
+  padding: var(--s3) 0;
+  border-bottom: 1px solid var(--line);
+  text-wrap: pretty;
+}
+.unit-finding .icon {
+  width: 20px;
+  height: 20px;
+}
+.tone-ok {
+  color: var(--ok);
+}
+.tone-caution {
+  color: var(--caution);
+}
+.tone-fail {
+  color: var(--fail);
+}
+.tone-undecided {
+  color: var(--ink-3);
+}
+.unit-pass {
+  margin: var(--s3) 0 0;
+}
+.unit-pass summary {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+  min-height: 32px;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+.unit-pass summary .icon {
+  color: var(--ok);
+}
+.unit-section .table-wrap {
+  overflow-x: auto;
+}
+.unit-stages {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.unit-stages th,
+.unit-stages td {
+  padding: var(--s2) var(--s3) var(--s2) 0;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: baseline;
+}
+.unit-stages thead th {
+  color: var(--ink-3);
+  font-size: var(--t-small);
+  font-weight: 400;
+}
+.unit-stages tbody th {
+  font-weight: 600;
+  white-space: nowrap;
+}
+.unit-stages .num {
+  text-align: right;
+  white-space: nowrap;
+}
+.unit-stages td:nth-child(2) {
+  color: var(--ink-2);
+}
+.unit-charts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  gap: var(--s5);
+}
+.unit-chart {
+  margin: 0;
+}
+.unit-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s4);
+  padding: var(--s4) 0 0;
+  border-top: 1px solid var(--line);
+}
+.unit-form {
+  display: grid;
+  gap: var(--s5);
+}
+.unit-group {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s3) var(--s4);
+  margin: 0;
+  padding: 0 0 var(--s5);
+  border: 0;
+  border-bottom: 1px solid var(--line);
+}
+.unit-group legend {
+  margin: 0 0 var(--s3);
+  padding: 0;
+  font-weight: 600;
+}
+.unit-group .unit-field:has(.segmented) {
+  grid-column: 1 / -1;
+}
+.unit-group .unit-field > .label {
+  display: block;
+  color: var(--ink-2);
+}
+.unit-group .segmented {
+  margin-top: var(--s1);
+}
+.unit-group.fold {
+  display: block;
+  border-bottom: 0;
+}
+.unit-group.fold summary {
+  min-height: 32px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.unit-parts {
+  display: grid;
+  gap: var(--s1);
+  margin: var(--s3) 0;
+}
+.unit-parts .row {
+  display: grid;
+  grid-template-columns: 9em minmax(0, 1fr);
+  gap: var(--s2);
+}
+.unit-parts dt {
+  color: var(--ink-3);
+}
+.unit-parts dd {
+  margin: 0;
+}
+@media (max-width: 900px) {
+  .unit-verdict {
+    font-size: var(--t-figure-sm);
+  }
+  /* On a phone the three key figures stand one under another, each with its line. */
+  .unit-answer .key-figures {
+    grid-template-columns: 1fr;
+    gap: var(--s3);
+  }
+  .unit-answer .key-figures .readout {
+    padding: 0;
+    box-shadow: none;
+  }
+  .unit-answer .key-figures .readout .note {
+    min-height: 0;
+  }
+  .unit-stages:not(.unit-spells) td:nth-child(2),
+  .unit-stages:not(.unit-spells) thead th:nth-child(2) {
+    display: none;
+  }
+}
+
+/* The plate holds the unit's drawing at its own proportions. */
+.plate.unit-plate {
+  aspect-ratio: 760 / 330;
+}
+.plate.unit-plate.is-waiting .unit-drawing .wire.flows {
+  animation: none;
+}
+/* What taps the run sits under it, a step in, as the drawing hangs it below the bus. */
+.path-line.path-taps {
+  margin-top: var(--s3);
+  padding-left: var(--s6);
+}
+.path-line.path-taps .path-stage + .path-stage::before {
+  display: none;
+}
+.unit-shape {
+  margin: var(--s5) 0 0;
+}
+.unit-reasons {
+  margin-top: var(--s5);
+}
+@media (max-width: 900px) {
+  .plate.unit-plate {
+    aspect-ratio: auto;
+    overflow-x: auto;
+    place-items: start;
+  }
+  .plate.unit-plate .unit-drawing {
+    width: 620px;
+    height: auto;
+  }
+  .path-line.path-taps {
+    padding-left: 0;
+  }
+}
+/* What the unit delivers, said whole under its headline. */
+.unit-said {
+  margin: var(--s2) 0 var(--s5);
+  max-width: 72ch;
+  text-wrap: pretty;
+}
+/* A second table under a section's first: its own small heading, clear of the remark above. */
+.unit-section .unit-sub {
+  margin: var(--s5) 0 var(--s3);
+  font-size: var(--t-body);
+  font-weight: 600;
+}
+.unit-passives tbody th {
+  white-space: normal;
+}
+/* What a table is read with stands clear of it, and a second remark clear of the first. */
+.unit-section .table-wrap + p {
+  margin-top: var(--s3);
+}
+.unit-section p + p {
+  margin-top: var(--s2);
+}
+/* The line under the unit's headline says what stops it and where, on two lines at every
+   width: it keeps them while the unit is worked out, and the figures under it stay put. */
+.verdict-head.unit-head .first-line {
+  min-height: 2.9em;
+}
+/* On a phone the limit it meets takes three lines ("Heat allows 2 kW in 40 °C air; past that, the
+   inverter meets its …"): three are kept, said or worked out, so the answer under the box does
+   not move down when the working line becomes it (the walk, the power station: 22 px). */
+@media (max-width: 520px) {
+  .verdict-head.unit-head .first-line {
+    min-height: 4.35em;
+  }
+}
+/* The limit it meets is said whole: never cut mid-word. */
+.verdict-head.unit-head .first-line > span {
+  display: block;
+  overflow: visible;
+  -webkit-line-clamp: unset;
+  line-clamp: none;
+}
+/* What the press under the box opens flows as the answer did: its sections keep their own spacing. */
+#unit-depth:not([hidden]) {
+  display: block;
+}
+/* At level 1 the unit's two other key figures, side by side. */
+.key-figures.unit-figures {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+/* A day of sun: its figures in a row, then the powers over the hours, each line of its own stroke. */
+.day-figures {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9.5em, 1fr));
+  gap: var(--s3) var(--s4);
+  margin: 0 0 var(--s4);
+}
+.day-figure dt {
+  color: var(--ink-3);
+  font-size: var(--t-small);
+}
+.day-figure dd {
+  margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.day-chart {
+  max-width: 560px;
+  margin-bottom: var(--s3);
+}
+.day-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.day-svg text {
+  fill: var(--ink-3);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+.day-grid {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 1;
+}
+.day-grid.is-nought {
+  stroke: var(--ink-3);
+}
+.day-line {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.day-line.day-pv {
+  stroke: var(--orange);
+  stroke-width: 2;
+}
+.day-line.day-battery {
+  stroke: var(--ink-2);
+  stroke-dasharray: 6 4;
+}
+.day-line.day-grid {
+  stroke: var(--ink-3);
+  stroke-dasharray: 1.5 4;
+}
+.day-keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2) var(--s4);
+  margin-top: var(--s2);
+}
+.day-key {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+}
+.day-key svg {
+  width: 24px;
+  height: 8px;
+}

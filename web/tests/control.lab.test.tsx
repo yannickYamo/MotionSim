@@ -583,6 +583,12 @@ describe("the library of explorations", () => {
     expect(carrier.querySelector(".lab-card-run")!.textContent).toContain("3 runs");
     expect(observer.querySelector(".lab-card-run")).toBeNull();
     expect(observer.textContent).toContain("Does not apply to this design.");
+    // Fitted to the drive: the one that fits first, with why; the other behind "Others", with why not.
+    expect(carrier.querySelector(".lab-fit")!.textContent).toContain("Fits: ");
+    expect(host.querySelector(".lab-library > .lab-cards")!.contains(carrier)).toBe(true);
+    expect(host.querySelector(".lab-cards-off summary")!.textContent).toContain("Others (1), and why they do not fit");
+    expect(observer.closest(".lab-cards-off")).not.toBeNull();
+    expect(observer.querySelector(".lab-fit.is-not")!.textContent).toContain("Does not fit: ");
     // Why it does not apply is told on demand, with the method.
     await act(() => fireEvent.click(observer.querySelector(".lab-card-open")!));
     expect(observer.textContent).toContain("This scheme reads the angle from a sensor");

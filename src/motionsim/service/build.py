@@ -76,16 +76,16 @@ def _dead_time(data: dict, device, motor, rpm: float, torque: float, op: Operati
     """The dead time, and for a transistor run shorter than firmware's usual default, what
     that default would cost."""
     from motionsim import recommend
-    from motionsim.drivers import at_speed_and_torque
+    from motionsim.drivers import Asking, at_speed_and_torque
 
     mismatch = _optional(data, "driver_mismatch", "driver delay mismatch", 0, 1e-5)
     dead = recommend.dead_time(device, op, **({} if mismatch is None else {"driver_mismatch": mismatch}))
     if not (dead.value.get("t_dead") and op.t_dead < recommend.COMMON_FIRMWARE and device.diode is None):
         return dead
     try:
-        now = at_speed_and_torque(device, motor, rpm, torque, op, spread=False).result.p_inverter
+        now = at_speed_and_torque(device, motor, rpm, torque, op, Asking(spread=False)).result.p_inverter
         then = at_speed_and_torque(
-            device, motor, rpm, torque, replace(op, t_dead=recommend.COMMON_FIRMWARE), spread=False
+            device, motor, rpm, torque, replace(op, t_dead=recommend.COMMON_FIRMWARE), Asking(spread=False)
         ).result.p_inverter
     except NO_ANSWER:
         return dead
@@ -210,7 +210,7 @@ def _alone_in_air(device, motor, rpm: float, torque: float, op: OperatingPoint, 
     standstill, and on a motor driven in six steps or through an H-bridge, one package does
     far more than its share.
     """
-    from motionsim.drivers import at_speed_and_torque
+    from motionsim.drivers import Asking, at_speed_and_torque
 
     limit = device.ratings.tj_max - 25.0
     inside = max(c.thermal.rth for c in (device.switch, device.diode) if c is not None)
@@ -220,7 +220,9 @@ def _alone_in_air(device, motor, rpm: float, torque: float, op: OperatingPoint, 
         top = float("-inf")
         for speed in (rpm, 0.0):
             try:
-                top = max(top, hottest(at_speed_and_torque(device, motor, speed, torque, air, spread=False).result))
+                top = max(
+                    top, hottest(at_speed_and_torque(device, motor, speed, torque, air, Asking(spread=False)).result)
+                )
             except Unreachable:
                 continue
             except ThermalRunaway:

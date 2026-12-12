@@ -24,7 +24,7 @@ import { DEVICE, LOAD } from "../src/steps";
 
 const setup = JSON.parse(readFileSync("tests/fixtures/setup.json", "utf8")) as Setup;
 const $ = <T extends Element = HTMLElement>(s: string) => document.querySelector<T>(s);
-const next = () => $<HTMLButtonElement>('#panel .actions .primary[data-step="1"]')!;
+const next = () => $<HTMLButtonElement>('#panel .actions .primary[data-step="7"]')!;
 const box = (id: string) => $<HTMLInputElement>(`#panel [data-device="${id}"]`)!;
 
 beforeEach(() => {
@@ -33,7 +33,7 @@ beforeEach(() => {
   document.body.innerHTML = `<div id="app">${topBar()}${frame()}</div>`;
   connect();
   app.setup = structuredClone(setup);
-  app.state = initial(setup);
+  app.state = { ...initial(setup), step: DEVICE };
   res.blocked = res.fault = res.waiting = null;
   ui.notes.clear();
 });
@@ -62,7 +62,7 @@ describe("a design kept with a part on the page and none ticked", () => {
     const state = fromSetupFile({ app: "MotionSim", setup: SETUP_VERSION, state: kept }, setup)!;
     expect(state.devices).toEqual(["example-mosfet"]);
     expect(state.lead).toBe("example-mosfet");
-    app.state = state;
+    app.state = { ...state, step: DEVICE };
     renderPanel();
     expect(next().disabled).toBe(false);
   });

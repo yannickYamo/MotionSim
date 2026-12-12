@@ -1,5 +1,6 @@
 // What is typed into a box, kept as it is typed, and drawn again once the typing pauses.
 
+import { setUnitField } from "../unit/journey";
 import { schedule, scheduleDeep } from "../engine";
 import { fitFor } from "../engine/fit";
 import { save } from "../state";
@@ -65,6 +66,7 @@ function nameUnused(el: HTMLInputElement, bind: string): void {
 export function onInput(e: Event): void {
   const el = e.target as HTMLInputElement;
   if (el.dataset.typed) return typedInput(el);
+  if (el.dataset.unitSection) return setUnitField(el);
   if (el.dataset.geo) return geometryTyped(el);
   const bind = el.dataset.bind;
   // A list or a set of choices is taken when it changes: see the change handler.

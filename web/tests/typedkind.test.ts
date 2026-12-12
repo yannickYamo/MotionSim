@@ -56,7 +56,7 @@ beforeEach(() => {
   connect();
   app.setup = structuredClone(setup);
   app.state = initial(setup);
-  app.state.step = 0;
+  app.state.step = 3;
   Object.assign(ui, {
     typedWrong: {},
     typedNotes: {},
@@ -78,7 +78,7 @@ describe("the kind of part typed in", () => {
       ["gan", false],
       ["igbt", false],
     ]);
-    expect(document.querySelector("fieldset.typed-kind legend")!.textContent).toBe("Kind of part");
+    expect(document.querySelector("fieldset.typed-kind legend")!.textContent).toBe("Which kind of part?");
     for (const key of ["v_plateau", "q_gs", "tj_max", "part_number"]) {
       const label = document.querySelector(`label[for="t-${key}"]`)!.textContent;
       expect(label, key).toContain("optional");
@@ -145,10 +145,10 @@ describe("a check about a figure the tool took", () => {
     expect(checkList([check("rth_sink", "x")])).toContain("Give your own figure");
   });
   it("brings the part's figures back, opens the form and puts the keyboard in the box", () => {
-    app.state.step = 4;
+    app.state.step = 7;
     app.state.typedOf = { "typed-igbt-1": { kind: "igbt", ...IGBT } };
     toFigure("e_cold", "typed-igbt-1");
-    expect(app.state.step).toBe(0);
+    expect(app.state.step).toBe(3);
     expect(app.state.typed.vce_sat).toBe("2.15");
     expect(ui.typedFrom).toBe("typed-igbt-1");
     // The cold energies are said as one: the first of them is the box, in its opened fold.
@@ -177,7 +177,7 @@ describe("a check about a figure the tool took", () => {
     app.state.devices = devices;
     app.state.lead = lead;
     app.state.focus = lead;
-    app.state.reached = 4;
+    app.state.reached = 7;
     toFigure("q_gs", "typed-mosfet-1");
     const figures = Object.fromEntries(setup.typed.fields.filter((f) => f.required).map((f) => [f.key, "1"]));
     app.state.typed = { ...app.state.typed, ...figures, q_gs: "20" };

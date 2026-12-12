@@ -12,6 +12,7 @@ import zipfile
 from dataclasses import replace
 from functools import cache
 
+import makers
 import numpy as np
 import pytest
 import yaml
@@ -41,12 +42,9 @@ PARTS = (
 # plain current reference, and so is its C.
 # Injection is not exported; its refusal is in test_control_injection.py.
 REFUSED = sorted(set(BUILDERS) - set(SCHEMES) - {"least_loss_torque", "sensorless_hfi"})
-# Words a maker's name or a real part number would show as.
-MAKERS = re.compile(
-    r"maker|maker|maker|maker|maker|maker|\bti\b|maker|maker|maker|maker|epc\b|"
-    r"\bmaker|maker|maker|maker|maker|maker|maker|\bixys|maker|maker|maker",
-    re.IGNORECASE,
-)
+# What a maker's name would show as: the repository's own list, and the makers of controllers,
+# which exported C names by the chip's family alone.
+MAKERS = makers.IN_EXPORT
 INNER_LOOP_SCHEMES = {"torque_fw_feedback", "compressor_smooth", "sensorless_emf"}
 needs_compiler = pytest.mark.skipif(replay.compiler() is None, reason="no C compiler on this machine")
 
@@ -145,6 +143,15 @@ def test_the_bundle_holds_the_law_its_replay_and_a_readme_that_says_what_was_sho
             "core/motionsim_ctrl.c",
             "core/motionsim_ctrl.h",
             "design.json",
+            *[f"firmware/stm32g4/{name}" for name in ("Makefile", "fw_app.c", "fw_app.h", "fw_chip.c", "fw_config.h")],
+            *[f"firmware/stm32g4/{name}" for name in ("fw_regs.h", "link.ld", "startup.c")],
+            "link/Makefile",
+            "link/board.c",
+            "link/board_motor.h",
+            "link/motionsim_ctrl.c",
+            "link/motionsim_ctrl_link.c",
+            "link/motionsim_link.c",
+            "link/motionsim_link.h",
             "scheme.json",
             "test/CMakeLists.txt",
             "test/Makefile",
@@ -154,7 +161,8 @@ def test_the_bundle_holds_the_law_its_replay_and_a_readme_that_says_what_was_sho
         ]
     )
     readme = files["README.md"]
-    for said in ("## What was verified", "## What was not verified", "No hardware", "## Conventions", "ADC", "PWM"):
+    for said in ("## What was verified", "## What was not verified", "No hardware", "## Conventions", "ADC", "PWM",
+                 "## The firmware project (firmware/stm32g4/)", "layer is built and linked there, not run"):  # fmt: skip
         assert said in readme
     assert "passed" in readme and "Free-running against the run itself" in readme
     assert json.loads(files["scheme.json"])["id"] == "foc_servo"
@@ -200,7 +208,7 @@ def test_the_route_answers_the_bundle_in_base64_beside_the_replay() -> None:
 def test_the_python_function_gives_bytes_or_a_path(tmp_path) -> None:
     ws = workspace()
     request = started("example-sic", ws)
-    raw = export_c(request, "discrete_torque", workspace=ws, replay=False)
+    raw = export_c(request, "discrete_torque", replay=False)
     assert raw["bytes"][:2] == b"PK" and raw["replay"]["ran"] is False
     design = tmp_path / "design.yaml"
     design.write_text(yaml.safe_dump(starting_setup("example-sic", ws)), encoding="utf-8")
@@ -222,7 +230,7 @@ def test_the_terminal_writes_the_zip_and_says_the_replay(capsys, setup_file, tmp
     status = cli.main(["control", "export-c", "--design", setup_file, "--scheme", "foc_servo", "-o", str(out)])
     text = capsys.readouterr().out
     assert status == 0, text
-    assert f"(foc_servo): {out}, 10 files" in text and "float: passed" in text
+    assert f"(foc_servo): {out}, 25 files" in text and "float: passed" in text
     assert zipfile.ZipFile(out).namelist()
 
 
@@ -351,15 +359,15 @@ int main(void) {
     static motionsim_ctrl_state s;
     motionsim_ctrl_in in = {0};
     motionsim_ctrl_out out;
-    const double speed = 314.159265, pairs = PAIRS, ts = TS, two_pi = 6.283185307179586;
+    const double speed = 314.159265, ts = TS, two_pi = 6.283185307179586;
     double angle = 0.0, early = 0.0, late = 0.0;
     long k, steps = STEPS;
     motionsim_ctrl_init(&s);
     in.v_dc = 48.0f;
     for (k = 0; k < steps; k++) {
-        angle += pairs * speed * ts;
-        if (angle >= 3.141592653589793) angle -= two_pi; /* as an encoder gives it: one turn */
-        in.theta_e = (ms_real)angle;
+        angle += speed * ts;
+        if (angle >= two_pi) angle -= two_pi; /* the shaft within a turn */
+        in.encoder_count = (unsigned long)floor(angle / (two_pi / 4096.0)) % 4096ul; /* as an encoder gives it */
         in.omega_m = (ms_real)speed;
         motionsim_ctrl_step(&s, &in, &out);
         if (k >= 100 && k < 20100 && fabs(out.omega_m - speed) > early) early = fabs(out.omega_m - speed);
@@ -388,7 +396,7 @@ def test_an_encoder_reads_the_speed_as_well_after_minutes_in_single_precision(tm
     g = generate(ready.compiled, ready.ctx, ["a made-up design"])
     (tmp_path / "motionsim_ctrl.h").write_text(g.header, encoding="utf-8")
     (tmp_path / "motionsim_ctrl.c").write_text(g.source, encoding="utf-8")
-    run = LONG_RUN.replace("PAIRS", str(ready.ctx.pole_pairs)).replace("TS", repr(ready.ctx.ts))
+    run = LONG_RUN.replace("TS", repr(ready.ctx.ts))
     (tmp_path / "long.c").write_text(run.replace("STEPS", "2400000"), encoding="utf-8")
     out = tmp_path / "long"
     built = subprocess.run(

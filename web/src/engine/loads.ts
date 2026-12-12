@@ -4,9 +4,10 @@ import { api } from "../api";
 import type { LoadFigures, LoadPreset, Phase, Segment } from "../api";
 import { latest, once } from "../guard";
 import { save, writtenOut } from "../state";
+import { requirementsSent, suggestion } from "../requirementsent";
 import type { LoadItem, State } from "../state";
 import { LOAD, RESULTS } from "../steps";
-import { app, draw, invalidate, res, underTest } from "../store";
+import { app, draw, invalidate, res, rework, underTest } from "../store";
 import { deep } from "./deep";
 import { propose, startingLoad } from "./proposed";
 
@@ -81,9 +82,12 @@ export function applyPreset(p: LoadPreset): void {
   state.sink.c_link_uf = linkOf(p, state.sink.c_link_uf);
   // Such a product's drive shorts its motor on a trip: said where the application says so, and
   // never taken back from a user who said it.
+  const tripped = p.trip_short && state.conditions.trip_short !== "1";
   if (p.trip_short) state.conditions.trip_short = "1";
   res.cycle = res.lab = null;
   save(state);
+  // The trip is a figure of the design point: an answer worked out before it was set is not this one's.
+  if (tripped) rework.now();
 }
 
 /** µF, as the page writes it. */
@@ -122,7 +126,7 @@ async function applicationKnown(): Promise<void> {
   const id = underTest();
   if (!id || applications.has(id) || res.suggestion?.id === id) return;
   try {
-    const data = await once(`suggest:${id}:${app.state.application}`, () => api.suggest(id, app.state.application));
+    const data = await suggestion(id, app.state);
     applications.set(id, data?.application?.id ?? "");
   } catch {
     // Nothing is known of what suits it: the usual load stands.
@@ -134,7 +138,8 @@ async function applicationKnown(): Promise<void> {
  *  sized again once it is, or the usual load would stand in the application's place. */
 const presetKey = (): string => {
   const { kind, conditions: c, motors } = app.state;
-  return `${kind}|${c.rpm}|${c.torque}|${c.v_dc}|${JSON.stringify(motors[kind] ?? {})}|${suggestedLoad()}`;
+  const asked = JSON.stringify(requirementsSent(app.state) ?? {});
+  return `${kind}|${c.rpm}|${c.torque}|${c.v_dc}|${JSON.stringify(motors[kind] ?? {})}|${suggestedLoad()}|${asked}`;
 };
 
 /** The loads are sized from the design point, so when that moves they are sized again:
@@ -165,6 +170,9 @@ export function proposeAgain(): void {
   // The kinds of load offered are what is needed here, not their figures: those of a design
   // point since moved still name the application the proposal is asked for.
   if (!list?.length) return;
+  // On the design the application's load is put in as it is offered (sizeLoads); the search for
+  // the load the part can carry belongs to the answer, and waits for it.
+  if (state.step < LOAD) return;
   const usual = list.find((p) => p.id === state.loadKind) ?? loadFor(list, state.loadPicked, suggestedLoad());
   if (usual) void propose(usual.id, applyPreset);
 }
@@ -180,13 +188,21 @@ export async function presetsFor(): Promise<void> {
   await applicationKnown();
   if (!asked()) return; // asked again since, for the page as it is now
   const key = presetKey();
-  if (res.presets?.key === key) return proposeAgain();
+  if (res.presets?.key === key) {
+    // A design put on the page (the session's, mid-walk) with no load of its own, or another
+    // application's, takes its own application's load again from the loads held, with what its
+    // drive does on a trip, unless the person picked or set the load.
+    if (!state.loadTouched && !state.loadPicked && state.loadKind !== (suggestedLoad() || state.loadKind || "-"))
+      sizeLoads(res.presets.list);
+    return proposeAgain();
+  }
   const current = latest("presets");
   let list: LoadPreset[];
   try {
     // The motor goes too, so that an application of a size of its own says whether it can run it.
     const motor = state.motors[state.kind];
-    list = (await once(`loads:${key}`, () => api.loads(state.kind, c.rpm, c.torque, c.v_dc, motor))).loads;
+    const asked = requirementsSent(state);
+    list = (await once(`loads:${key}`, () => api.loads(state.kind, c.rpm, c.torque, c.v_dc, motor, asked))).loads;
   } catch {
     return; // a design point that cannot be worked out: the step says so itself
   }

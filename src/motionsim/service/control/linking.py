@@ -10,7 +10,9 @@ import numpy as np
 
 from motionsim import front_end as fe
 from motionsim.control import front_end as control
+from motionsim.control import three_level_loops as tl
 from motionsim.control.codegen import front_end as codegen
+from motionsim.control.codegen import three_level_loops as tl_codegen
 from motionsim.errors import Refusal
 from motionsim.service import front_end as service
 from motionsim.service.validate import _number
@@ -72,6 +74,33 @@ class Link:
     p_start: float
 
 
+def _rated(ran, result: dict) -> float:
+    """W the link is sized and tuned for: the most the drive's control can ask at the design
+    speed (its torque limit over the design torque, on the design point's power), whatever
+    the test."""
+    design = ran.design
+    most = max(abs(design.torque_limit) / max(abs(design.torque), 1e-9), 1.0)
+    return max(float(result["p_link"]) * most, 1.0)
+
+
+def _gains(
+    line: fe.Mains, kind: fe.Topology, result: dict, rated: float, capacitance: float, data: dict
+) -> control.Gains:
+    """The controller of a stage that shapes the current, tuned for the power the link is rated
+    for, W, and its whole capacitance, F."""
+    inductor = result["inductor"]
+    stage = control.Stage(
+        rated,
+        # Cells side by side on one phase act as one of their inductance shared between them.
+        float(inductor["henry"]) / (float(inductor["count"]) if line.phases == 1 else 1.0),
+        capacitance,
+        kind.returns,
+    )
+    # The controller runs once a switching period, up to MOST_RATE.
+    f_s = min(float(result["f_sw"]), MOST_RATE)
+    return control.tuned(line, stage, float(result["v_dc"]), f_s, feed_forward=tied(data))
+
+
 def linked(ran, data: dict, workspace: Workspace, record: int = 0) -> Link | None:
     """The link through a run; None where the drive is not fed from the mains. record: how many
     of the controller's samples to keep, for its C's replay."""
@@ -87,11 +116,7 @@ def linked(ran, data: dict, workspace: Workspace, record: int = 0) -> Link | Non
     time, power = drawn(ran)
     if time.size < 2 or not np.isfinite(power).all():
         return None  # a run that broke down says nothing of the link
-    # Sized and tuned for the most the drive's control can ask at the design speed (its torque
-    # limit over the design torque, on the design point's power), whatever the test.
-    design = ran.design
-    most = max(abs(design.torque_limit) / max(abs(design.torque), 1e-9), 1.0)
-    rated = max(float(result["p_link"]) * most, 1.0)
+    rated = _rated(ran, result)
     v_dc = float(result["v_dc"])
     given = result["capacitor"]["capacitance"]
     capacitance = float(given) if given else sized_capacitance(line, v_dc, rated)
@@ -99,23 +124,17 @@ def linked(ran, data: dict, workspace: Workspace, record: int = 0) -> Link | Non
     share = _number(
         data.get("link_share") or 1.0, "the share of the link capacitance", low=0.05, high=100, field="link.capacitance"
     )
-    gains = None
-    if kind.shapes:
-        inductor = result["inductor"]
-        gains = control.tuned(
-            line,
-            v_dc,
-            rated,
-            # Cells side by side on one phase act as one of their inductance shared between them.
-            float(inductor["henry"]) / (float(inductor["count"]) if line.phases == 1 else 1.0),
-            capacitance,
-            # The controller runs once a switching period, up to MOST_RATE.
-            min(float(result["f_sw"]), MOST_RATE),
-            returns=kind.returns,
-            feed_forward=tied(data),
-        )
+    gains = _gains(line, kind, result, rated, capacitance, data) if kind.shapes else None
     capacitance *= share
-    through = control.link_through(line, kind.shapes, gains, capacitance, time, power, v_start=v_dc, record=record)
+    link, draw = control.DcLink(capacitance, v_dc), control.Draw(time, power)
+    neutral = None
+    if kind.id == "t_type" and gains is not None:
+        # Three-level legs: the same loops on half-link steps, the halves held together.
+        gains = tl.t_type_tuned(gains, 2.0 * capacitance / share)  # tuned for the whole, as the loops
+        ran3 = tl.t_type_through(line, gains, tl.Halves(v_dc, 2.0 * capacitance), draw, record=record)
+        through, neutral = ran3.link, ran3.neutral
+    else:
+        through = control.link_through(line, kind.shapes, gains, link, draw, record=record)
     read = {
         "stage": kind.id,
         "name": kind.name,
@@ -140,6 +159,7 @@ def linked(ran, data: dict, workspace: Workspace, record: int = 0) -> Link | Non
         "braked": bool(power.min() < 0.0),
         "collapsed": through.collapsed,
         "choke": kind.id == "six_pulse",
+        "neutral": None if neutral is None else {"swing": neutral.swing, "most": neutral.most, "band": neutral.band},
     }
     return Link(read, through, gains, line, float(power[0]))
 
@@ -166,6 +186,8 @@ def c_files(link: Link, design_lines: list[str]) -> dict[str, str]:
         *design_lines,
     ]
     peak = math.sqrt(2.0) * link.line.v_phase
+    if isinstance(link.gains, tl.TGains):
+        return tl_codegen.t_type_files(link.gains, peak, link.through.recorded, (read["v_ref"], link.p_start), lines)
     return codegen.files(link.gains, peak, link.through, read["v_ref"], link.p_start, lines)
 
 

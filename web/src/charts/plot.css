@@ -102,9 +102,11 @@
   width: 16px;
   height: 16px;
 }
-.plot-act:hover {
-  background: var(--raised);
-  color: var(--ink);
+@media (hover: hover) and (pointer: fine) {
+  .plot-act:hover {
+    background: var(--raised);
+    color: var(--ink);
+  }
 }
 .plot-act:focus-visible {
   outline: 2px solid var(--focus);

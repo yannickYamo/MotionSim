@@ -110,7 +110,7 @@ function loadSeries(): Series[] {
   const kept = state.loadSet
     .slice(0, MOST - 1)
     .map((item) => ({ key: item.id, name: item.label, candidate: focused(), item }));
-  return [{ key: "now", name: `${now} (step 4)`, candidate: focused(), item: null }, ...kept];
+  return [{ key: "now", name: `${now} (the load)`, candidate: focused(), item: null }, ...kept];
 }
 
 const POINT_UNITS = { v_dc: "V", rpm: "rpm", torque: "N·m" } as const;
@@ -154,7 +154,7 @@ function motorSeries(): Series[] {
     over: { motor: m.motor, conditions: m.conditions },
   }));
   return [
-    { key: "now", name: `${setup.motors[state.kind].label} (step 2)`, candidate: focused(), item: null },
+    { key: "now", name: `${setup.motors[state.kind].label} (the motor)`, candidate: focused(), item: null },
     ...kept,
   ];
 }

@@ -382,7 +382,7 @@ def mpc_torque(design: Design) -> Scheme:
     )
 
 
-BUILDERS = {
+BUILDERS: dict[str, Callable[[Design], Scheme]] = {
     "foc_servo": foc_servo,
     "foc_torque": foc_torque,
     "foc_high_speed": foc_high_speed,
@@ -632,13 +632,18 @@ def _carrier(design: Design, scheme: str, family: str, why: str) -> tuple[str, s
     need = carrier_need(ratio)
     if need is None:
         return scheme, why
-    built = BUILDERS[scheme](design)
+    from motionsim.control.paced import paced
+
+    built = paced(BUILDERS[scheme](design), design)  # the scheme as it is proposed, sampled as it is
     if carrier_meets(need, built.timing.get("update"), [b.kind for b in built.blocks]):
         if family == "sensorless":
-            why += (
-                f". At the design speed the stage switches {ratio:.3g} times in a turn of the output, and this scheme "
+            how = (
                 "is already sampled twice a period with a current regulator designed at the sampling rate"
+                if built.timing.get("update") == "double"
+                else "has a current regulator designed at the sampling rate, sampled once a period: its step takes "
+                "too much of half a period on the made-up controller"
             )
+            why += f". At the design speed the stage switches {ratio:.3g} times in a turn of the output, and this scheme {how}"
         return scheme, why
     to = carrier_scheme(ratio, by_torque=family == "torque") or scheme  # None only where nothing is needed
     edge = VERY_LOW_CARRIER_RATIO if need == "discrete" else LOW_CARRIER_RATIO
@@ -728,8 +733,14 @@ def _assumed(design: Design, family: str) -> str:
 
 def presets(design: Design) -> tuple[str, str, list[Scheme]]:
     """The scheme chosen for a design, why, and every scheme tuned for it."""
+    from motionsim.control.paced import paced
+
     first, why = chosen(design)
-    return first, why, [build(design) for build in BUILDERS.values()]
+    return (
+        first,
+        why,
+        [paced(build(design), design) if key == first else build(design) for key, build in BUILDERS.items()],
+    )
 
 
 def limited(scheme: Scheme, design: Design, i_limit: float, shape: str | None) -> Scheme:

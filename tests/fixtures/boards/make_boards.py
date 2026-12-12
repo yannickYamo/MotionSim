@@ -146,9 +146,10 @@ def slit(x0, y0, x1, y1, holes):
     return pts + [(x1, y0), (x1, y1), (x0, y1)]
 
 
-def three_phase(filled=True) -> Board:
+def three_phase(filled=True, shunts=False) -> Board:
     """Three half bridges on pours, four layers: the return of each loop on the ground
-    plane 0.2 mm under the top copper, two capacitors by each leg and one bulk capacitor apart."""
+    plane 0.2 mm under the top copper, two capacitors by each leg and one bulk capacitor apart.
+    shunts: each low side's source on its own net, to ground through a 2 mΩ shunt."""
     stack = Stackup(
         [
             Layer("F.Cu", 0.07, 0.0),
@@ -169,7 +170,7 @@ def three_phase(filled=True) -> Board:
         sw, gh, gl, ho, lo, vb = (f"{name}_{phase}" for name in ("SW", "GH", "GL", "HO", "LO", "VB"))
         b.components += [
             fet(f"Q{2 * k + 1}", x0 + 10, 12, "VBUS", gh, sw),
-            fet(f"Q{2 * k + 2}", x0 + 10, 29, sw, gl, "GND"),
+            fet(f"Q{2 * k + 2}", x0 + 10, 29, sw, gl, f"SH_{phase}" if shunts else "GND"),
             chip(f"C{2 * k + 1}", "1uF/100V", "1206", x0 + 17, 15.6, "VBUS", "GND", upright=True),
             chip(f"C{2 * k + 2}", "1uF/100V", "1206", x0 + 20, 15.6, "VBUS", "GND", upright=True),
             driver(f"U{k + 1}", x0 - 4, 28, ["VCC", f"HIN_{phase}", f"LIN_{phase}", "GND", lo, sw, ho, vb]),
@@ -179,7 +180,10 @@ def three_phase(filled=True) -> Board:
         outline = [(x0 + 10.9, 18.4), (x0 + 19, 18.4), (x0 + 19, 34), (x0 + 3, 34), (x0 + 3, 24.5), (x0 + 10.9, 24.5)]
         b.zones.append(Zone(sw, "F.Cu", outline, filled=filled))
         t = b.tracks
-        t += line("GND", [(x0 + 12.5, 39), (x0 + 12.5, 43)], 1.5)
+        if shunts:
+            b.components.append(chip(f"R{10 + k}", "2mR", "1206", x0 + 12.5, 41.2, f"SH_{phase}", "GND", upright=True))
+        else:
+            t += line("GND", [(x0 + 12.5, 39), (x0 + 12.5, 43)], 1.5)
         t += line(ho, [(x0 - 1.3, 27.365), (x0 + 0.5, 27.365), (x0 + 0.5, 21), (x0 + 1.2, 21)], 0.3)
         t += line(gh, [(x0 + 2.8, 21), (x0 + 7.5, 21), (x0 + 7.5, 22)], 0.3)
         t += line(sw, [(x0 - 1.3, 28.635), (x0 + 3.5, 28.635)], 0.3)
@@ -203,6 +207,117 @@ def three_phase(filled=True) -> Board:
     b.zones.append(
         Zone("VBUS", "In2.Cu", slit(left, 2, right, 48, grounds) if filled else box(left, 2, right, 48), filled=filled)
     )
+    return b
+
+
+def soic(ref, value, x, y, nets):
+    """An eight-pin small-outline IC: nets by pin, 1 to 8."""
+    out = driver(ref, x, y, nets)
+    out.value = value
+    return out
+
+
+def lqfp(ref, value, x, y, nets):
+    """A 48-pin quad flat IC, 12 pins a side at a 0.5 mm pitch: nets by pin, counter-clockwise."""
+    pads = []
+    for k, net in enumerate(nets):
+        side, i = divmod(k, 12)
+        at = (i - 5.5) * 0.5
+        px, py, w, h = [
+            (x - 4.3, y + at, 1.5, 0.3),
+            (x + at, y + 4.3, 0.3, 1.5),
+            (x + 4.3, y - at, 1.5, 0.3),
+            (x - at, y - 4.3, 0.3, 1.5),
+        ][side]
+        pads.append((str(k + 1), net, px, py, w, h))
+    return part(ref, value, "made_up:LQFP-48", x, y, pads)
+
+
+def header(ref, value, x, y, nets, pitch=2.54, drill=1.0):
+    """Through-hole pins in a row along y: a header, or a terminal's ways at a wider pitch."""
+    size = drill + 0.8
+    pads = [
+        (str(k + 1), net, x, y + (k - (len(nets) - 1) / 2) * pitch, size, size, drill) for k, net in enumerate(nets)
+    ]
+    return part(ref, value, f"made_up:Pins_{len(nets)}", x, y, pads)
+
+
+MCU_NETS = ["3V3", "GND", "XTAL1", "XTAL2", "SWDIO", "SWCLK", "HIN_U", "LIN_U", "HIN_V", "LIN_V", "HIN_W", "LIN_W",
+            "ISEN_U", "ISEN_V", "ISEN_W", "3V3", "GND"]  # fmt: skip
+
+
+def drive(mains: bool) -> Board:
+    """A whole made-up drive: the three half bridges with a shunt under each low side, the DC
+    link's bulk capacitor, the gate drivers, a controller with its crystal and debug header, a
+    buck regulator and an LDO for the control supplies, and the motor's terminal. On a DC
+    supply its input is a power terminal; on the mains, a mains inlet and a bridge rectifier,
+    and the parts are rated for the mains' link."""
+    b = three_phase(shunts=True)
+    b.name = "drive_mains" if mains else "drive_48v"
+    for c in b.components:
+        if c.ref.startswith("Q"):
+            c.value = "made-up 650 V MOSFET" if mains else "made-up 100 V MOSFET"
+        if c.ref == "C7":
+            c.value = "470uF/450V" if mains else "220uF/100V"
+    mcu = MCU_NETS + [f"MCU_P{k}" for k in range(len(MCU_NETS) + 1, 49)]
+    b.components += [
+        lqfp("U4", "made-up controller", 40, 66, mcu),
+        part(
+            "Y1",
+            "made-up 8 MHz crystal",
+            "made_up:Crystal_2",
+            50,
+            66,
+            [("1", "XTAL1", 50, 64.5, 1.4, 1.2), ("2", "XTAL2", 50, 67.5, 1.4, 1.2)],
+        ),
+        header("J3", "made-up debug header", 62, 66, ["3V3", "SWDIO", "SWCLK", "GND"]),
+        soic("U5", "made-up buck regulator", 6, 62, ["VBUS", "SWA", "GND", "FB", "VCC", "GND", "EN", "VBUS"]),
+        part("L1", "22uH", "made_up:L_6x6", 6, 72, [("1", "SWA", 3.5, 72, 2.4, 4.0), ("2", "VCC", 8.5, 72, 2.4, 4.0)]),
+        chip("C8", "10uF/25V", "1206", 16, 72, "VCC", "GND", upright=True),
+        part(
+            "U6",
+            "made-up 3.3 V LDO",
+            "made_up:SOT-223",
+            22,
+            62,
+            [
+                ("1", "GND", 19.7, 65, 1.0, 1.8),
+                ("2", "3V3", 22, 65, 1.0, 1.8),
+                ("3", "VCC", 24.3, 65, 1.0, 1.8),
+                ("4", "3V3", 22, 59, 3.2, 1.8),
+            ],
+        ),
+        chip("C9", "100n", "0603", 30, 66, "3V3", "GND", upright=True),
+        header("J2", "made-up 3-pin motor terminal", 98, 25, ["SW_U", "SW_V", "SW_W"], pitch=5.08, drill=1.5),
+    ]
+    for k, phase in enumerate("UVW"):
+        b.components.append(chip(f"R{7 + k}", "100R", "0603", 34.0 * k + 16, 52, f"SH_{phase}", f"ISEN_{phase}"))
+    if mains:
+        b.components += [
+            header("J1", "made-up mains inlet", -30, 25, ["AC_L", "AC_N"], pitch=7.5, drill=1.5),
+            part(
+                "BR1",
+                "made-up bridge rectifier",
+                "made_up:Bridge_4",
+                -21,
+                25,
+                [
+                    ("1", "AC_L", -24, 21, 2, 2, 1.2),
+                    ("2", "AC_N", -24, 29, 2, 2, 1.2),
+                    ("3", "VBUS", -18, 21, 2, 2, 1.2),
+                    ("4", "GND", -18, 29, 2, 2, 1.2),
+                ],
+            ),
+        ]
+    else:
+        b.components.append(
+            header("J1", "made-up 2-pin power terminal", -20, 25, ["VBUS", "GND"], pitch=5.08, drill=1.5)
+        )
+    t = b.tracks
+    t += line("3V3", [(22, 59), (22, 56), (35.7, 56), (35.7, 63.25)], 0.4)
+    t += line("VCC", [(8.5, 72), (16, 70.4)], 0.8)
+    t += line("SWA", [(3.5, 72), (3.3, 63.9)], 0.8)
+    t += line("XTAL1", [(37.25, 61.7), (37.25, 60), (50, 60), (50, 64.5)], 0.2)
     return b
 
 
@@ -352,7 +467,7 @@ def kicad(b: Board, version: int, old: bool = False) -> str:
 
 def _ipc_features(b: Board, shapes: dict, widths: dict, names: dict) -> list[str]:
     out: list[str] = []
-    for layer in ("F.Cu", "B.Cu"):
+    for layer in [x.name for x in b.stackup.layers]:
         out.append(f'        <LayerFeature layerRef="{names[layer]}">')
         for c in b.components:
             for p in c.pads:
@@ -365,6 +480,15 @@ def _ipc_features(b: Board, shapes: dict, widths: dict, names: dict) -> list[str
                 out.append(
                     f'          <Set net="{t.net}"><Features><Line startX="{_f(t.x1)}" startY="{_f(t.y1)}" endX="{_f(t.x2)}" endY="{_f(t.y2)}"><LineDescRef id="{widths[t.width]}"/></Line></Features></Set>'
                 )
+        for z in b.zones:
+            if z.layer == layer:
+                steps = "".join(
+                    f'<{"PolyBegin" if k == 0 else "PolyStepSegment"} x="{_f(x)}" y="{_f(y)}"/>'
+                    for k, (x, y) in enumerate([*z.outline, z.outline[0]])
+                )
+                out.append(
+                    f'          <Set net="{z.net}"><Features><Contour><Polygon>{steps}</Polygon></Contour></Features></Set>'
+                )
         out.append("        </LayerFeature>")
     out.append('        <LayerFeature layerRef="DRILL_TOP_BOTTOM">')
     for c in b.components:
@@ -373,6 +497,10 @@ def _ipc_features(b: Board, shapes: dict, widths: dict, names: dict) -> list[str
                 out.append(
                     f'          <Set net="{p.net}"><Hole name="H" diameter="{_f(p.drill)}" platingStatus="PLATED" plusTol="0" minusTol="0" x="{_f(p.x)}" y="{_f(p.y)}"/></Set>'
                 )
+    for v in b.vias:
+        out.append(
+            f'          <Set net="{v.net}"><Hole name="V" diameter="{_f(v.drill)}" platingStatus="VIA" plusTol="0" minusTol="0" x="{_f(v.x)}" y="{_f(v.y)}"/></Set>'
+        )
     return out
 
 
@@ -388,6 +516,36 @@ def _ipc_bom(b: Board) -> list[str]:
     return out
 
 
+def _ipc_stackup(b: Board, names: dict) -> list[str]:
+    """The copper layers with a dielectric between each two, and the stack-up's heights."""
+    layers = b.stackup.layers
+    rows: list[tuple[str, float]] = []
+    out: list[str] = []
+    for k, layer in enumerate(layers):
+        side = "TOP" if k == 0 else "BOTTOM" if k == len(layers) - 1 else "INTERNAL"
+        out.append(
+            f'      <Layer name="{names[layer.name]}" layerFunction="CONDUCTOR" side="{side}" polarity="POSITIVE"/>'
+        )
+        rows.append((names[layer.name], layer.thickness))
+        if k < len(layers) - 1:
+            below = layers[k + 1]
+            name = "CORE" if len(layers) == 2 else f"DIEL{k + 1}"
+            out.append(f'      <Layer name="{name}" layerFunction="DIELCORE" side="INTERNAL" polarity="POSITIVE"/>')
+            rows.append((name, below.z - layer.z - (layer.thickness + below.thickness) / 2))
+    out += [
+        '      <Layer name="DRILL_TOP_BOTTOM" layerFunction="DRILL" side="ALL" polarity="POSITIVE"><Span fromLayer="TOP" toLayer="BOTTOM"/></Layer>'
+    ]
+    out += [
+        f'      <Stackup name="made_up" overallThickness="{_f(sum(t for _, t in rows))}" tolPlus="0" tolMinus="0" whereMeasured="METAL">',
+        '        <StackupGroup name="all" thickness="1.6" tolPlus="0" tolMinus="0">',
+    ]
+    for k, (name, thick) in enumerate(rows):
+        out.append(
+            f'          <StackupLayer layerOrGroupRef="{name}" thickness="{_f(thick)}" tolPlus="0" tolMinus="0" sequence="{k + 1}"/>'
+        )
+    return out
+
+
 def ipc2581(b: Board) -> str:
     """The board as an IPC-2581 revision C file, in the shape layout tools export."""
     shapes: dict[tuple[float, float], str] = {}
@@ -397,7 +555,7 @@ def ipc2581(b: Board) -> str:
             shapes.setdefault((p.w, p.h), f"PAD_{len(shapes) + 1}")
     for t in b.tracks:
         widths.setdefault(t.width, f"LINE_{len(widths) + 1}")
-    names = {"F.Cu": "TOP", "B.Cu": "BOTTOM"}
+    names = {"F.Cu": "TOP", "B.Cu": "BOTTOM", "In1.Cu": "IN1", "In2.Cu": "IN2"}
     out = [
         '<?xml version="1.0" encoding="UTF-8"?>',
         '<IPC-2581 revision="C" xmlns="http://webstds.ipc.org/2581">',
@@ -420,24 +578,7 @@ def ipc2581(b: Board) -> str:
     ]
     out += _ipc_bom(b)
     out += ["  </Bom>", '  <Ecad name="made_up">', '    <CadHeader units="MILLIMETER"/>', "    <CadData>"]
-    out += [
-        '      <Layer name="TOP" layerFunction="CONDUCTOR" side="TOP" polarity="POSITIVE"/>',
-        '      <Layer name="CORE" layerFunction="DIELCORE" side="INTERNAL" polarity="POSITIVE"/>',
-    ]
-    out += ['      <Layer name="BOTTOM" layerFunction="CONDUCTOR" side="BOTTOM" polarity="POSITIVE"/>']
-    out += [
-        '      <Layer name="DRILL_TOP_BOTTOM" layerFunction="DRILL" side="ALL" polarity="POSITIVE"><Span fromLayer="TOP" toLayer="BOTTOM"/></Layer>'
-    ]
-    top, bottom = b.stackup.layers[0], b.stackup.layers[-1]
-    core = bottom.z - top.z - (top.thickness + bottom.thickness) / 2
-    out += [
-        f'      <Stackup name="made_up" overallThickness="{_f(core + top.thickness + bottom.thickness)}" tolPlus="0" tolMinus="0" whereMeasured="METAL">',
-        '        <StackupGroup name="all" thickness="1.6" tolPlus="0" tolMinus="0">',
-    ]
-    for k, (name, thick) in enumerate((("TOP", top.thickness), ("CORE", core), ("BOTTOM", bottom.thickness))):
-        out.append(
-            f'          <StackupLayer layerOrGroupRef="{name}" thickness="{_f(thick)}" tolPlus="0" tolMinus="0" sequence="{k + 1}"/>'
-        )
+    out += _ipc_stackup(b, names)
     out += ["        </StackupGroup>", "      </Stackup>", '      <Step name="made_up">']
     for c in b.components:
         out.append(
@@ -460,6 +601,11 @@ def main() -> None:
     (HERE / "three_phase.kicad_pcb").write_text(kicad(three_phase(), 20241229), encoding="utf-8")
     unfilled = re.sub(r"\n    \(filled_polygon [^\n]*", "", kicad(three_phase(), 20241229))
     (HERE / "three_phase_unfilled.kicad_pcb").write_text(unfilled, encoding="utf-8")
+    web = HERE.parents[2] / "web" / "public" / "boards"
+    web.mkdir(exist_ok=True)
+    for where in (HERE, web):
+        (where / "drive_48v.kicad_pcb").write_text(kicad(drive(False), 20241229), encoding="utf-8")
+        (where / "drive_mains.xml").write_text(ipc2581(drive(True)), encoding="utf-8")
     (HERE / "unhelpful.kicad_pcb").write_text(kicad(unhelpful(), 20211014, old=True), encoding="utf-8")
 
 

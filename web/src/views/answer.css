@@ -1,0 +1,783 @@
+/* The answer at the user's pace, and its states never in colour alone.
+   Each state tints its whole box or row (a quiet wash of its colour over the surface, a border
+   of it) and says its word in its colour beside the reason in ink. Measured on the tints: the
+   words in --ok, --caution, --fail and ink are each over 7:1, the reason's --ink-2 over 8:1. */
+
+.answer-box,
+.state-row {
+  --state: var(--line);
+  --state-ink: var(--ink-2);
+  background: color-mix(in oklab, var(--state) 11%, var(--surface));
+  border: 1px solid color-mix(in oklab, var(--state) 45%, var(--line));
+  border-radius: var(--r);
+}
+.state-ok {
+  --state: var(--ok);
+  --state-ink: var(--ok);
+}
+.state-caution {
+  --state: var(--caution);
+  --state-ink: var(--caution);
+}
+.state-fail {
+  --state: var(--fail);
+  --state-ink: var(--fail);
+}
+.state-undecided {
+  --state: var(--ink-3);
+  --state-ink: var(--ink);
+}
+.state-working {
+  --state: var(--line);
+}
+/* An example's pass is tinted and said as one: "Example" before its word says whose pass it is. */
+
+/* Level 0: the box of the verdict, its word, its reason, its one figure, and the press under. */
+#panel .verdict-head.answer-box {
+  gap: var(--s2);
+  margin: var(--s3) 0 var(--s4);
+  padding: var(--s4) var(--s4) var(--s3);
+}
+#panel .answer-box .verdict-line {
+  min-height: 0;
+  margin: 0;
+}
+#panel .answer-box .verdict-line,
+#panel .answer-box .verdict-line .v-said,
+#panel .answer-box .verdict-line .v-said > .icon {
+  color: var(--state-ink);
+}
+#panel .answer-box .verdict-line .v-name {
+  color: var(--ink);
+}
+#panel .answer-box .first-line {
+  margin: 0;
+  color: var(--ink);
+}
+.hero-figure {
+  display: block;
+  margin: 0;
+  padding: var(--s3) 0 0;
+  border-top: 1px solid color-mix(in oklab, var(--state) 30%, var(--line));
+}
+.hero-figure .readout {
+  padding: 0;
+}
+/* The one figure's note says what it is in a line or two, and keeps no room it does not use: the
+   press sits right under it. */
+.hero-figure .readout .note {
+  min-height: 0;
+}
+.hero-figure .figure {
+  font-size: var(--t-figure);
+}
+/* The level-0 figure is the largest of the answer: what opens under it is set at 0.8 of it. */
+#answer-depth .figure,
+#unit-depth .figure {
+  font-size: calc(0.8 * var(--t-figure));
+}
+/* Held at the figure's and the press's size together, so nothing under the box moves as it lands. */
+.hero-held {
+  min-height: calc(var(--hero-figure-box) + var(--s2) + 40px);
+}
+#panel .answer-box .verdict-line.is-held,
+#panel .answer-box .verdict-line.is-held .v-said,
+#panel .answer-box .first-line.working-said {
+  color: var(--ink-2);
+}
+/* While working, the verdict's word has its place held, the width of a short word. */
+.word-held {
+  display: inline-block;
+  width: 5.5ch;
+  height: 0.7em;
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  vertical-align: baseline;
+}
+.level-press {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+  min-height: 40px;
+  padding: 0 var(--s3);
+  margin-left: calc(-1 * var(--s3));
+  border: 0;
+  border-radius: var(--r);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color var(--dur-1) var(--ease-out);
+}
+.level-press .icon {
+  width: 16px;
+  height: 16px;
+  transition: transform var(--dur-2) var(--ease-out);
+}
+.level-press[aria-expanded="true"] .icon {
+  transform: rotate(180deg);
+}
+@media (hover: hover) and (pointer: fine) {
+  .level-press:hover {
+    background: color-mix(in oklab, var(--ink) 7%, transparent);
+  }
+}
+.level-press:active {
+  transform: scale(0.97);
+}
+
+/* Levels 1 and 2: what opens comes in once, from just above where it lands. */
+.answer-depth {
+  display: grid;
+  gap: var(--s3);
+  margin-bottom: var(--s5);
+}
+.answer-depth[hidden],
+.answer-depth .tabs[hidden] {
+  display: none;
+}
+.answer-depth > .level-press {
+  margin-left: 0;
+  border: 1px solid var(--line);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .answer-depth.is-opening {
+    animation: depth-in var(--dur-2) var(--ease-ui) both;
+  }
+}
+@keyframes depth-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+/* A row of state: its word in its colour, then what it is of and its reason in ink. */
+.state-rows {
+  list-style: none;
+  display: grid;
+  gap: var(--s2);
+  margin: var(--s2) 0 0;
+  padding: 0;
+}
+.state-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--s1) var(--s3);
+  padding: var(--s2) var(--s3);
+  color: var(--ink-2);
+}
+.state-word {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s1);
+  flex: none;
+  min-width: 6.5em;
+  color: var(--state-ink);
+  font-weight: 600;
+  font-size: var(--t-small);
+  letter-spacing: 0.01em;
+}
+.state-word .icon {
+  width: 16px;
+  height: 16px;
+  align-self: center;
+}
+.state-said {
+  flex: 1 1 16em;
+  min-width: 0;
+  text-wrap: pretty;
+}
+.state-said b {
+  color: var(--ink);
+  font-weight: 500;
+}
+/* A finding and a check keep their own layout inside the tint. */
+.findings .state-row,
+.checks .state-row {
+  display: block;
+  padding: 0 var(--s3);
+}
+.findings {
+  display: grid;
+  gap: var(--s2);
+}
+.finding.state-row + .finding.state-row {
+  box-shadow: none;
+}
+.checks .state-row {
+  display: flex;
+  padding: var(--s2) var(--s3);
+}
+.f-head .state-word {
+  padding-top: 3px;
+}
+
+/* The journey's end: the bench and the Design Pack, each a place of its own. */
+.place {
+  display: grid;
+  gap: var(--s3);
+  margin: var(--s6) 0 0;
+  padding-top: var(--s5);
+  border-top: 1px solid var(--line);
+  scroll-margin-top: var(--s5);
+}
+.place:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 4px;
+  border-radius: var(--r);
+}
+.place h3 {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  margin: 0;
+  font-size: var(--t-title);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.place h3 .icon {
+  width: 20px;
+  height: 20px;
+  color: var(--ink-3);
+}
+.place-lead {
+  margin: 0;
+  color: var(--ink-2);
+  text-wrap: pretty;
+}
+.place-presses {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2) var(--s4);
+  margin: 0;
+}
+.bench-rows .state-said .link {
+  margin-right: var(--s3);
+  text-align: left;
+}
+.bench-why {
+  flex-basis: 100%;
+  margin-left: calc(6.5em + var(--s3));
+  font-size: var(--t-small);
+  color: var(--ink-2);
+}
+.bench-why summary {
+  width: fit-content;
+  min-height: 32px;
+  line-height: 32px;
+  cursor: pointer;
+  color: var(--ink-2);
+}
+/* The bench's figures, set in place: a box a pointer hits at 32 px. */
+.bench-place .bench-figure input {
+  min-height: 32px;
+}
+.bench-why p {
+  margin: var(--s1) 0 var(--s2);
+  text-wrap: pretty;
+}
+/* What the pack holds: one divided list, a row each (its name, what it is for, who works from it). */
+.pack-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--line);
+}
+.pack-row {
+  display: grid;
+  grid-template-columns: 9rem minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: var(--s1) var(--s4);
+  padding: var(--s2) 0;
+  border-bottom: 1px solid var(--line);
+  font-size: var(--t-small);
+  line-height: 1.4;
+}
+.pack-row b {
+  color: var(--ink);
+  font-size: var(--t-body);
+  font-weight: 600;
+}
+.pack-what {
+  color: var(--ink-2);
+  text-wrap: pretty;
+}
+.pack-who {
+  color: var(--ink);
+  font-weight: 500;
+  text-align: right;
+  white-space: nowrap;
+}
+#panel .pack-take {
+  justify-self: start;
+  min-height: 44px;
+  gap: var(--s2);
+}
+#panel .pack-take .design-pack-words {
+  position: static;
+  width: auto;
+  height: auto;
+  clip: auto;
+  overflow: visible;
+  white-space: nowrap;
+}
+
+@media (forced-colors: active) {
+  .answer-box,
+  .state-row {
+    border-color: CanvasText;
+  }
+}
+
+/* On a phone the lit drawing sits beside the verdict's first lines: the figure and the press
+   take the box's whole width under them, the press on one line. */
+@media (max-width: 900px) {
+  body[data-at="7"] #panel .verdict-head > .hero-figure,
+  body[data-at="7"] #panel .verdict-head > .level-press,
+  body[data-at="7"] #panel .verdict-head > .hero-held {
+    grid-column: 1 / -1;
+  }
+}
+.level-press {
+  white-space: nowrap;
+  text-align: left;
+}
+@media (max-width: 520px) {
+  .bench-why {
+    margin-left: 0;
+  }
+  /* The pack's rows stack: its name and for whom on one line, what it is for under them. */
+  .pack-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 2px var(--s3);
+  }
+  .pack-what {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}
+
+/* A finger's targets on the bench: 44 px each way on a phone. */
+@media (max-width: 900px) {
+  .bench-place .bench-figure input {
+    min-height: 44px;
+  }
+  .bench-why summary {
+    min-height: 44px;
+    line-height: 44px;
+  }
+  .bench-rows .state-said .link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+}
+
+/* On a phone the drawing comes straight after the verdict's box, before what the box opens: the
+   panel gives its two parts to the page's column, each a panel of its own (its padding, and the
+   width the panel's queries read), with the drawing between them. */
+@media (max-width: 900px) {
+  body[data-at="7"] #panel:has(> .answer-top) {
+    display: contents;
+  }
+  body[data-at="7"] #panel:has(> .answer-top) > * {
+    order: 2;
+    min-width: 0;
+    padding-inline: var(--s4);
+    overflow-x: clip;
+  }
+  body[data-at="7"] #panel > .answer-top,
+  body[data-at="7"] #panel > .answer-rest {
+    container: panel / inline-size;
+  }
+  body[data-at="7"] #panel > .answer-top {
+    padding-top: var(--s5);
+    border-top: 1px solid var(--line);
+  }
+  body[data-at="7"] #panel > .answer-rest {
+    order: 4;
+    padding-bottom: var(--s7);
+  }
+  /* The product model now follows the box, so the small drawing beside the verdict goes: the
+     verdict takes the box's whole width, and its lines keep their height as it lands. */
+  body[data-at="7"] #panel .verdict-head > .verdict-thumb {
+    display: none;
+  }
+  body[data-at="7"] #panel .verdict-head {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* The pack's press and, while the verdict is worked out, why it waits: on one line, so the line
+   keeps its height when the verdict comes. */
+.pack-row {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  margin: var(--s3) 0 0;
+}
+.pack-ready {
+  white-space: nowrap;
+}
+.pack-ready.is-done {
+  visibility: hidden;
+}
+
+/* What is being worked out, said under the held line: the seconds keep their place at its end. */
+#panel .answer-box .first-line.working-said .since-quiet {
+  grid-column: 3;
+  grid-row: 1;
+  white-space: nowrap;
+}
+/* The press's place, held while the answer is worked out. */
+.level-held {
+  min-height: 40px;
+}
+/* The one figure keeps its height from the first moment, filled or not. */
+#panel .answer-box .hero-figure.unit-hero {
+  block-size: var(--hero-figure-box);
+}
+
+/* On a phone every press of the answer is a whole touch target, and the places held for them
+   while the answer is worked out are held at that size. */
+@media (max-width: 600px) {
+  .level-press,
+  .level-held,
+  #panel .pwm-fold > summary {
+    min-height: 44px;
+  }
+  .hero-held {
+    min-height: calc(var(--hero-figure-box) + var(--s2) + 44px);
+  }
+}
+
+/* Under the verdict the three places stand as three full-width rows of one divided list: each its
+   name, then its one line and its one action (the lab's Why, the twin's bench day, the pack's
+   press); what is in it opens under its line, and no other row moves sideways. */
+.answer-places {
+  display: grid;
+  margin-top: var(--s5);
+  border-top: 1px solid var(--line);
+}
+.answer-places > .place {
+  grid-template-columns: 10rem minmax(0, 1fr);
+  align-items: start;
+  gap: var(--s1) var(--s4);
+  min-width: 0;
+  margin: 0;
+  padding: var(--s3) 0;
+  border-top: 0;
+  border-bottom: 1px solid var(--line);
+}
+.answer-places > .place > h3 {
+  grid-row: 1;
+  font-size: var(--t-body);
+  line-height: 1.6;
+}
+.answer-places > .place > :not(h3) {
+  grid-column: 2;
+}
+.answer-places .place-lead,
+.answer-places .place > p,
+.answer-places .place-now > p {
+  font-size: var(--t-small);
+  line-height: 1.45;
+}
+.place-more > summary {
+  width: fit-content;
+  min-height: 32px;
+  line-height: 32px;
+  font-size: var(--t-small);
+  color: var(--ink-2);
+  cursor: pointer;
+}
+@media (max-width: 600px) {
+  /* Stacked: its name over its line and its action. */
+  .answer-places > .place {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .answer-places > .place > h3 {
+    grid-row: auto;
+  }
+  .answer-places > .place > :not(h3) {
+    grid-column: 1;
+  }
+  .place-more > summary {
+    min-height: 44px;
+    line-height: 44px;
+  }
+}
+.answer-places > .pack-place > p.pack-row {
+  flex-wrap: wrap;
+  margin: var(--s1) 0 0;
+  padding: 0;
+  border: 0;
+}
+.answer-places .design-pack-said {
+  text-align: left;
+}
+/* The verdict's one figure: its press to the analysis, then the press for why, with no gap between
+   them but the box's own (the 50-70 px void under the figure). */
+#panel .verdict-head > .hero-figure {
+  margin-bottom: 0;
+}
+.answer-places .pack-place .pack-row b {
+  font-size: var(--t-small);
+}
+/* The bench day's count of seconds holds the room of its longest ("10 min 59 s") from the first
+   second, so the words around it wrap where they will stay: its card, and the comparison under
+   the row, do not move as "9 s" becomes "10 s" or "1 min 0 s" (the walk: 19 px). */
+.bench-place .waiting .since {
+  display: inline-block;
+  min-width: 11ch;
+}
+/* The bench day on its way: a thin bar filling towards the time it took last time here. */
+.bench-progress {
+  height: 3px;
+  border-radius: 2px;
+  background: var(--line);
+  overflow: hidden;
+}
+.bench-progress > span {
+  display: block;
+  height: 100%;
+  width: var(--from);
+  background: var(--ink-2);
+  animation: bench-fill var(--left) linear forwards;
+}
+@keyframes bench-fill {
+  to {
+    width: 95%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bench-progress > span {
+    animation: none;
+  }
+}
+
+/* A place brought into view from the drawing's strip lights its row once, so the press is seen to
+   land even where the place was in view already. Under reduced motion the row is lit, not eased. */
+.answer-places > .place.is-arrived {
+  animation: place-arrived 700ms ease-out 1;
+}
+@keyframes place-arrived {
+  0%,
+  40% {
+    box-shadow: inset 2px 0 0 var(--orange);
+  }
+  100% {
+    box-shadow: inset 2px 0 0 transparent;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .answer-places > .place.is-arrived {
+    animation: none;
+    box-shadow: inset 2px 0 0 var(--orange);
+  }
+}
+/* What the pack holds, opened under its line: a row each, its name, what it is, who works from it. */
+.answer-places .pack-list {
+  margin-top: var(--s2);
+}
+.answer-places .pack-list .pack-row {
+  display: grid;
+  grid-template-columns: 7rem minmax(0, 1fr) auto;
+  align-items: baseline;
+  margin: 0;
+}
+@media (max-width: 520px) {
+  .answer-places .pack-list .pack-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+}
+.pack-firmware {
+  margin: var(--s3) 0 0;
+  color: var(--ink-2);
+  text-wrap: pretty;
+}
+.next-action {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--s1) var(--s2);
+  margin: var(--s2) 0 0;
+}
+.next-action .icon {
+  align-self: center;
+  width: 16px;
+  height: 16px;
+}
+.figure-open {
+  display: inline-flex;
+  justify-self: start;
+  width: fit-content;
+  align-items: center;
+  gap: var(--s1);
+  margin-top: var(--s1);
+  font-size: var(--t-small);
+}
+.figure-open .icon {
+  width: 14px;
+  height: 14px;
+}
+.figure-open.is-held {
+  visibility: hidden;
+}
+.next-action.is-held,
+.verdict-head p.is-held {
+  visibility: hidden;
+  margin: 0;
+}
+
+/* The verdict worked out in stages, each ticked as it comes in: the one under way in ink. */
+.v-stage {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--ink-3);
+}
+.v-stage.is-on {
+  color: var(--ink);
+}
+.v-stage.is-done {
+  color: var(--ink-2);
+}
+.v-stage .icon {
+  width: 14px;
+  height: 14px;
+  color: var(--ok);
+}
+/* The verdict's box comes in once it is said, from a touch smaller (250 ms, eased out): the
+   answer is seen to land. Drawn again mid-entrance it carries on (`--landed-box`). */
+@media (prefers-reduced-motion: no-preference) {
+  #panel .verdict-head.box-enters {
+    transform-origin: 50% 0;
+    animation: box-in 250ms var(--ease-out) calc(0ms - var(--landed-box, 0ms)) both;
+  }
+}
+@keyframes box-in {
+  from {
+    opacity: 0.4;
+    transform: scale(0.95);
+  }
+}
+
+/* The Design Pack's finish, inside its press: a check drawn in (transitions.dev's success check,
+   its bob kept to the press's size), then the press again; its seven parts tick in one after
+   another (40 ms apart) in the lead. Under reduced motion the check is simply there. */
+.t-success-check {
+  display: inline-block;
+  transform-origin: center;
+  opacity: 0;
+  will-change: transform, opacity;
+  color: var(--ok);
+}
+.t-success-check svg {
+  display: block;
+  overflow: visible;
+}
+.t-success-check svg path {
+  stroke-dasharray: 22;
+  stroke-dashoffset: 22;
+}
+/* Done is shown, on the house curve and inside 450 ms end to end: the tick turns up and draws
+   itself. No blur and no overshoot: this is a tool. */
+.t-success-check[data-state="in"] {
+  animation:
+    t-check-fade var(--dur-2) var(--ease-out) forwards,
+    t-check-rotate var(--dur-3) var(--ease-out) forwards;
+}
+.t-success-check[data-state="in"] svg path {
+  animation: t-check-draw var(--dur-3) var(--ease-out) 80ms forwards;
+}
+@keyframes t-check-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes t-check-rotate {
+  from {
+    transform: rotate(80deg);
+  }
+  to {
+    transform: rotate(0deg);
+  }
+}
+@keyframes t-check-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+.place-lead.is-ticked .pack-part {
+  animation: part-ticked var(--dur-2) var(--ease-out) calc(var(--i) * 40ms) both;
+}
+@keyframes part-ticked {
+  from {
+    color: var(--ink-2);
+  }
+  30% {
+    color: var(--ok);
+  }
+  to {
+    color: var(--ink);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .t-success-check {
+    animation: none !important;
+    opacity: 1;
+  }
+  .t-success-check svg path {
+    animation: none !important;
+    stroke-dashoffset: 0 !important;
+  }
+  .place-lead.is-ticked .pack-part {
+    animation: none;
+    color: var(--ink);
+  }
+}
+
+/* ---------- The answer reads as the journey's peak ---------- */
+
+/* The verdict's one figure is the largest thing on the screen (the design tokens' Hero: 44 px): the
+   number the five steps were walked for, over its name and under it what limits it. The box
+   held for it while the answer is worked out is the same height. */
+#panel .verdict-head {
+  --hero-figure-box: 112px;
+}
+#panel .verdict-head > .hero-figure {
+  min-block-size: var(--hero-figure-box);
+  box-sizing: border-box;
+}
+#panel .verdict-head > .hero-figure .figure {
+  font-size: var(--t-hero-figure);
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+}
+@container panel (max-width: 400px) {
+  #panel .verdict-head > .hero-figure .figure {
+    font-size: var(--t-figure);
+  }
+}
+/* A place's lead names its thing at a name's weight (500), never bolder than the place's own
+   heading above it. */
+.answer-places .place-lead b,
+.answer-places .place > p b {
+  font-weight: 500;
+  color: var(--ink);
+}
+/* The drawing's row keeps the six blocks; the lab, the twin and the pack are said once, as the
+   panel's own places with their reasons. Undo: delete this rule. */
+body[data-at="7"] .model-doors > .model-end,
+body[data-at="7"] .model-doors > .model-sep:has(+ .model-end) {
+  display: none;
+}

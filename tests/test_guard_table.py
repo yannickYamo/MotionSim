@@ -193,7 +193,7 @@ def checks_for(case: dict) -> list[guard.Check]:
     device = case.pop("device", None) or part()
     op = case.pop("op", None) or point()
     result = case.pop("result", None) or solved()
-    return guard.check(device, op, result, case.pop("i_peak", 20.0), **case)
+    return guard.check(device, op, result, case.pop("i_peak", 20.0), drive=guard.DriveCurrent(**case))
 
 
 @pytest.mark.parametrize(("topic", "case", "expected"), CASES)

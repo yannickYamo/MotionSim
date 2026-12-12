@@ -327,3 +327,22 @@ def test_an_igbt_switches_in_its_usual_range_with_no_limit(ws) -> None:
     start["conditions"]["edge_limit"] = "none"
     body = _ask(ws, "/api/event", {**start, "device": "example", "devices": ["example"]})["body"]
     assert 5e9 <= max(abs(body["turn_on"]["dv_dt"]), abs(body["turn_off"]["dv_dt"])) <= 20e9
+
+
+def test_a_design_file_carries_the_application_and_its_requirements(ws, tmp_path) -> None:
+    """The page writes the application and what the product must do beside the load it built;
+    the file reads back with them, and a requirement that is not a figure is refused."""
+    import yaml
+
+    from motionsim import design
+
+    setup = {**design.starting_setup("example", ws), "application": "example"}
+    setup["requirements"] = {"washer.load_kg": 9, "washer.spin_rpm": 1400}
+    design.validate_setup(setup)
+    path = tmp_path / "design.yaml"
+    path.write_text(yaml.safe_dump(setup), encoding="utf-8")
+    assert design.load_setup(path, ws)["requirements"] == {"washer.load_kg": 9, "washer.spin_rpm": 1400}
+    with pytest.raises(Refusal):
+        design.validate_setup({**setup, "requirements": {"washer.load_kg": "nine"}})
+    with pytest.raises(Refusal):
+        design.validate_setup({**setup, "requirements": [9]})

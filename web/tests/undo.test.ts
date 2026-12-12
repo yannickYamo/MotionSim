@@ -39,7 +39,7 @@ beforeEach(() => {
   app.setup = structuredClone(setup);
   app.setup.devices.push({ ...setup.devices[1], id: "mine", name: "Part mine", example: false });
   app.state = initial(app.setup);
-  Object.assign(app.state, { devices: ["mine", "example"], added: ["mine"], focus: "mine", step: 0 });
+  Object.assign(app.state, { devices: ["mine", "example"], added: ["mine"], focus: "mine", step: 3 });
   res.blocked = res.fault = res.waiting = null;
   ui.forgotten = null;
   renderPanel();

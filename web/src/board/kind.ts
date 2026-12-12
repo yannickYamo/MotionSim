@@ -21,6 +21,9 @@ const PACKED_STARTS = [
   [0xd0, 0xcf, 0x11, 0xe0],
 ];
 
+/** A board's own file the reader takes, by its name: KiCad's or IPC-2581's. */
+export const isBoardFile = (name: string): boolean => /\.(kicad_pcb|xml|cvg)$/i.test(name);
+
 const startsWith = (head: Uint8Array, bytes: number[]) => bytes.every((b, k) => head[k] === b);
 
 /** What a file is, from its name and its first bytes. A file that is not text is a board's,
