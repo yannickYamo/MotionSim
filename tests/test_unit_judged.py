@@ -13,6 +13,9 @@ from motionsim.power import system
 from motionsim.service import unit
 from motionsim.service.unit.judged import _judge, taken
 
+# A unit judged through its whole day takes a minute a time on a small machine.
+pytestmark = pytest.mark.timeout(1800)
+
 
 @pytest.fixture(scope="module")
 def ws():
