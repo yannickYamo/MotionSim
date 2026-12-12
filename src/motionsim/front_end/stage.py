@@ -25,7 +25,7 @@ import numpy as np
 
 from motionsim.device.schema import Device
 from motionsim.engine import link as links
-from motionsim.engine.modulation import Pwm, Role, phase_leg_roles, waveform
+from motionsim.engine.modulation import Pwm, Role, bridge_roles, waveform
 from motionsim.engine.point import OperatingPoint, Result
 from motionsim.engine.solver import Span, solve_roles
 from motionsim.errors import Refusal
@@ -433,7 +433,7 @@ def _active(mains: Mains, v_dc: float, p_in: float, f_sw: float, device: Device,
     i_rms = p_in / (3 * mains.v_phase)
     index = 2 * np.sqrt(2) * mains.v_phase / v_dc
     # Power flows from the mains to the link: seen as an inverter, the current opposes the voltage.
-    roles = phase_leg_roles(waveform(i_rms, index, -1.0, SAMPLES, Pwm.space_vector), 6, Pwm.space_vector)
+    roles = bridge_roles(waveform(i_rms, index, -1.0, SAMPLES, Pwm.space_vector), 6, Pwm.space_vector)
     per_henry = links.phase_ripple(roles, v_dc, f_sw, 1.0)
     cap = links.capacitor_ripple(roles)
     assert per_henry is not None and cap is not None  # six alike legs: both are worked out
@@ -452,7 +452,7 @@ def _t_type(mains: Mains, v_dc: float, p_in: float, f_sw: float, device: Device,
     i_rms = p_in / (3 * mains.v_phase)
     index = 2 * np.sqrt(2) * mains.v_phase / v_dc
     wave = waveform(i_rms, index, -1.0, SAMPLES, Pwm.space_vector)
-    per_henry = links.phase_ripple(phase_leg_roles(wave, 6, Pwm.space_vector), v_dc, f_sw, 1.0)
+    per_henry = links.phase_ripple(bridge_roles(wave, 6, Pwm.space_vector), v_dc, f_sw, 1.0)
     assert per_henry is not None  # six alike legs: it is worked out
     worst = float(per_henry.max()) / 2
     i_peak = float(np.sqrt(2) * i_rms)

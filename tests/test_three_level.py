@@ -12,7 +12,7 @@ import numpy as np
 import pytest
 
 import motionsim
-from motionsim.engine.modulation import Pwm, phase_leg_role, waveform
+from motionsim.engine.modulation import Pwm, bridge_role, waveform
 from motionsim.engine.point import OperatingPoint
 from motionsim.engine.position import _position_losses
 from motionsim.engine.solver import solve as solve_inverter
@@ -125,7 +125,7 @@ def test_commutating_half_the_bus_halves_the_switching_energy_of_a_part_that_fol
     # Every edge a two-level leg makes, a three-level leg makes once, at half the voltage.
     assert not igbt.switch.e_on.v_values
     wave = waveform(8.0, 0.9, 0.8, 2048, Pwm.sine)
-    two = _position_losses(igbt, phase_leg_role(wave), replace(OP, v_dc=600, rth_sink=None), 100.0, 100.0)
+    two = _position_losses(igbt, bridge_role(wave), replace(OP, v_dc=600, rth_sink=None), 100.0, 100.0)
 
     def switched(loss) -> float:
         return loss[0].turn_on + loss[0].turn_off + loss[1].recovery

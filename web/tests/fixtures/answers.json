@@ -18,7 +18,7 @@
       "notes": [],
       "roles": [
         {
-          "name": "phase leg",
+          "name": "inverter bridge",
           "count": 6,
           "forward": 0.3350112670936311,
           "reverse": 0.1649887329063689,
@@ -87,7 +87,7 @@
           },
           "positions": [
             {
-              "name": "phase leg",
+              "name": "inverter bridge",
               "count": 6,
               "conduction": 0.47933368054446135,
               "turn_on": 0.12382883164959596,
@@ -172,7 +172,7 @@
           "e_on": 1.6102229949176456e-5,
           "e_off": 1.687031015775095e-5,
           "f_sw": 20000.0,
-          "position": "phase leg"
+          "position": "inverter bridge"
         },
         "link": { "capacitor_rms": 8.68024322231928, "ripple_pp": 2.52028620514312 }
       },
@@ -218,7 +218,7 @@
           },
           "positions": [
             {
-              "name": "phase leg",
+              "name": "inverter bridge",
               "count": 6,
               "conduction": 6.134460757877239,
               "turn_on": 0.45171471236207184,
@@ -294,7 +294,7 @@
           "e_on": 7.670248570895706e-5,
           "e_off": 6.127559585414346e-5,
           "f_sw": 20000.0,
-          "position": "phase leg"
+          "position": "inverter bridge"
         },
         "link": { "capacitor_rms": 8.68024322231928, "ripple_pp": 2.52028620514312 }
       }
@@ -521,7 +521,7 @@
       "swing_mean": 60.17906659457273,
       "swing_share": 0.0,
       "swings": 0,
-      "chip": "phase leg, switch",
+      "chip": "inverter bridge, switch",
       "within_turn": false
     },
     "inrush": null,

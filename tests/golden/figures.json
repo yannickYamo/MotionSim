@@ -601,7 +601,7 @@
     "i_rms": 2.7569613404160616
    },
    "life": {
-    "chip": "phase leg, switch",
+    "chip": "inverter bridge, switch",
     "extrapolated": true,
     "fitted": [
      30.0,
@@ -702,7 +702,7 @@
      "i_rms": 3.3011175429169914
     },
     "life": {
-     "chip": "phase leg, diode",
+     "chip": "inverter bridge, diode",
      "extrapolated": false,
      "fitted": [
       30.0,
@@ -802,7 +802,7 @@
      "i_rms": 2.7569613404160616
     },
     "life": {
-     "chip": "phase leg, switch",
+     "chip": "inverter bridge, switch",
      "extrapolated": true,
      "fitted": [
       30.0,
@@ -1536,7 +1536,7 @@
      {
       "count": 6,
       "forward": 0.41181775206080073,
-      "name": "phase leg",
+      "name": "inverter bridge",
       "reverse": 0.0881822479391992,
       "switching": 1.0
      }
@@ -1660,7 +1660,7 @@
       "e_on": 2.9570812545298196e-05,
       "f_sw": 20000.0,
       "p_on": 10.453103525193827,
-      "position": "phase leg"
+      "position": "inverter bridge"
      },
      "result": {
       "assumptions": [
@@ -1729,7 +1729,7 @@
         "dead_time": 0.210644705208116,
         "diode_conduction": 0.0,
         "diode_recovery": 0.0,
-        "name": "phase leg",
+        "name": "inverter bridge",
         "recovery": 0.0,
         "tj": 65.84595490821417,
         "tj_diode": 65.84595490821417,
@@ -1845,7 +1845,7 @@
       "e_on": 0.0002338048534723992,
       "f_sw": 20000.0,
       "p_on": 136.43054967045376,
-      "position": "phase leg"
+      "position": "inverter bridge"
      },
      "result": {
       "assumptions": [
@@ -1919,7 +1919,7 @@
         "dead_time": 0.0,
         "diode_conduction": 3.5197880729952784,
         "diode_recovery": 0.5252428750677469,
-        "name": "phase leg",
+        "name": "inverter bridge",
         "recovery": 0.0,
         "tj": 180.97654502826134,
         "tj_diode": 143.9025354989261,
@@ -2262,7 +2262,7 @@
     }
    ],
    "life": {
-    "chip": "phase leg, switch",
+    "chip": "inverter bridge, switch",
     "extrapolated": false,
     "fitted": [
      30.0,
@@ -2372,7 +2372,7 @@
      "e_on": 3.927956062033488e-05,
      "f_sw": 16000.0,
      "p_on": 5.9020529829541815,
-     "position": "phase leg"
+     "position": "inverter bridge"
     },
     "result": {
      "assumptions": [
@@ -2440,7 +2440,7 @@
        "dead_time": 0.16371617087234785,
        "diode_conduction": 0.0,
        "diode_recovery": 0.0,
-       "name": "phase leg",
+       "name": "inverter bridge",
        "recovery": 0.019201127534469117,
        "tj": 78.02953281601724,
        "tj_diode": 78.02953281601724,
@@ -2550,7 +2550,7 @@
      "e_on": 3.945821009094928e-05,
      "f_sw": 16000.0,
      "p_on": 5.997823764155576,
-     "position": "phase leg"
+     "position": "inverter bridge"
     },
     "result": {
      "assumptions": [
@@ -2618,7 +2618,7 @@
        "dead_time": 0.16371617087234785,
        "diode_conduction": 0.0,
        "diode_recovery": 0.0,
-       "name": "phase leg",
+       "name": "inverter bridge",
        "recovery": 0.019201127534469117,
        "tj": 85.25608976788496,
        "tj_diode": 85.25608976788496,
@@ -2728,7 +2728,7 @@
      "e_on": 0.00025196351043992564,
      "f_sw": 16000.0,
      "p_on": 12.35195867309476,
-     "position": "phase leg"
+     "position": "inverter bridge"
     },
     "result": {
      "assumptions": [
@@ -2784,7 +2784,7 @@
        "dead_time": 0.0,
        "diode_conduction": 0.5166804046930815,
        "diode_recovery": 0.41954267777929655,
-       "name": "phase leg",
+       "name": "inverter bridge",
        "recovery": 0.0,
        "tj": 89.85091120088866,
        "tj_diode": 84.56815900556398,
@@ -2884,7 +2884,7 @@
     "dead_time": 0.0,
     "diode_conduction": 1.0789820340019154,
     "diode_recovery": 0.285551106694733,
-    "name": "phase leg",
+    "name": "inverter bridge",
     "recovery": 0.0,
     "tj": 85.39570172579685,
     "tj_diode": 79.05220798651925,

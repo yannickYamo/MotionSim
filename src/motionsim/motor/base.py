@@ -9,7 +9,7 @@ from typing import ClassVar
 import numpy as np
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from motionsim.engine.modulation import Pwm, phase_leg_roles, waveform
+from motionsim.engine.modulation import Pwm, bridge_roles, waveform
 from motionsim.engine.notes import Code, Note, code_of
 from motionsim.errors import FigureError
 from motionsim.motor.stage import Stage
@@ -168,7 +168,7 @@ def _sinusoidal_stage(
         ("output frequency", f_out, "Hz"),
     ]
     return Stage(
-        roles=phase_leg_roles(wave, 2 * legs, pwm),
+        roles=bridge_roles(wave, 2 * legs, pwm),
         period=1.0 / abs(f_out) if f_out else float("inf"),
         stalled=f_out == 0,
         l_phase=winding.l_phase,

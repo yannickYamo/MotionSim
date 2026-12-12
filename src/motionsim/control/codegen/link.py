@@ -23,10 +23,8 @@ import signal
 import struct
 import subprocess
 import tempfile
-import termios
 import threading
 import time
-import tty
 from dataclasses import dataclass, field
 from importlib.resources import files
 from pathlib import Path
@@ -225,6 +223,10 @@ class Serial:
     baud rate, nothing else. Not run by the checks against a board yet: the first board will be."""
 
     def __init__(self, path: str, baud: int = 921600) -> None:
+        # Fetched here: a system with no terminal of this kind still loads the rest.
+        import termios
+        import tty
+
         self.fd = os.open(path, os.O_RDWR | os.O_NOCTTY)
         tty.setraw(self.fd)
         speed = getattr(termios, f"B{baud}", None)

@@ -1806,7 +1806,7 @@
       "swing_mean": 47.158,
       "swing_share": 0.15024,
       "swings": 4351,
-      "chip": "phase leg, switch",
+      "chip": "inverter bridge, switch",
       "within_turn": false
     },
     "inrush": null,

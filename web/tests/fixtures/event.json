@@ -1026,7 +1026,7 @@
     "gate_peak": 10.003847448697165,
     "gate_rating": null
   },
-  "position": "phase leg",
+  "position": "inverter bridge",
   "datasheet": null,
   "name": "made-up 100 V MOSFET"
 }

@@ -8,7 +8,7 @@ import numpy as np
 import pytest
 
 from motionsim.engine.link import capacitor_ripple, legs_of, phase_ripple
-from motionsim.engine.modulation import Pwm, Role, phase_leg_roles, waveform
+from motionsim.engine.modulation import Pwm, Role, bridge_roles, waveform
 
 
 @pytest.mark.parametrize("pwm", [Pwm.sine, Pwm.space_vector])
@@ -18,7 +18,7 @@ def test_capacitor_ripple_matches_the_closed_form(pwm: Pwm, m: float, pf: float)
     """Level A: Kolar and Round's expression for a three-phase inverter with sinusoidal currents.
     It does not depend on the zero-sequence a scheme adds, so it holds for both."""
     i_rms = 10.0
-    roles = phase_leg_roles(waveform(i_rms, m, pf, 2880, pwm), 6, pwm)
+    roles = bridge_roles(waveform(i_rms, m, pf, 2880, pwm), 6, pwm)
     found, mean = capacitor_ripple(roles)
     closed = i_rms * math.sqrt(2 * m * (math.sqrt(3) / (4 * math.pi) + pf**2 * (math.sqrt(3) / math.pi - 9 * m / 16)))
     assert found == pytest.approx(closed, rel=0.02)
@@ -55,9 +55,9 @@ def test_three_phase_ripple_stays_under_one_legs_bound_and_grows_as_inductance_f
     v_dc, f_sw, l_phase = 48.0, 20000.0, 120e-6
     for pwm in (Pwm.sine, Pwm.space_vector, Pwm.discontinuous):
         for m in (0.1, 0.5, 0.9):
-            pp = phase_ripple(phase_leg_roles(waveform(10.0, m, 0.9, 1440, pwm), 6, pwm), v_dc, f_sw, l_phase)
+            pp = phase_ripple(bridge_roles(waveform(10.0, m, 0.9, 1440, pwm), 6, pwm), v_dc, f_sw, l_phase)
             assert 0 <= float(pp.max()) <= v_dc / (4 * l_phase * f_sw) * 1.001
-    roles = phase_leg_roles(waveform(10.0, 0.6, 0.9, 1440, Pwm.space_vector), 6, Pwm.space_vector)
+    roles = bridge_roles(waveform(10.0, 0.6, 0.9, 1440, Pwm.space_vector), 6, Pwm.space_vector)
     assert phase_ripple(roles, v_dc, f_sw, 20e-6).max() == pytest.approx(
         6 * phase_ripple(roles, v_dc, f_sw, 120e-6).max()
     )
@@ -65,7 +65,7 @@ def test_three_phase_ripple_stays_under_one_legs_bound_and_grows_as_inductance_f
 
 def test_a_stage_whose_legs_cannot_be_told_apart_is_left_alone() -> None:
     one = np.ones(4)
-    assert legs_of([Role("phase leg", 8, one, one, one, one, one)]) is None
+    assert legs_of([Role("inverter bridge", 8, one, one, one, one, one)]) is None
 
 
 @pytest.mark.parametrize("from_d", [0.3, 1.2, 2.0])
@@ -76,7 +76,7 @@ def test_a_rotor_whose_axes_differ_ripples_between_its_two_inductances(from_d: f
     used to give: the first phase meets the d axis once in each half turn. The control lab's
     switched run holds it to the simulation (test_control_engine)."""
     v_dc, f_sw, ld, lq = 325.0, 10000.0, 8e-3, 16e-3
-    roles = phase_leg_roles(waveform(5.0, 0.7, 0.9, 1440, Pwm.space_vector), 6, Pwm.space_vector)
+    roles = bridge_roles(waveform(5.0, 0.7, 0.9, 1440, Pwm.space_vector), 6, Pwm.space_vector)
     alike = phase_ripple(roles, v_dc, f_sw, ld, (ld, ld, from_d))
     assert alike == pytest.approx(phase_ripple(roles, v_dc, f_sw, ld), rel=1e-12)
     salient = phase_ripple(roles, v_dc, f_sw, (ld + lq) / 2, (ld, lq, from_d))

@@ -23,7 +23,7 @@ from motionsim.device.schema import Device
 from motionsim.engine.caveats import _assumptions, _model_limits, _range_lead, _rating_warnings, collect_notes
 from motionsim.engine.doubt import _doubt, _outside, _validity
 from motionsim.engine.envelope import _envelope_notes
-from motionsim.engine.modulation import Role, phase_leg_roles, waveform
+from motionsim.engine.modulation import Role, bridge_roles, waveform
 from motionsim.engine.notes import Code, Note
 from motionsim.engine.paths import case_sink, shared_time, thermal_network
 from motionsim.engine.point import (
@@ -293,7 +293,7 @@ def solve(device: Device, op: OperatingPoint, **how: Any) -> Result:
     v_phase_rms = op.modulation_index * op.v_dc / (2 * np.sqrt(2))
     return solve_roles(
         device,
-        phase_leg_roles(wave, INVERTER_POSITIONS, op.pwm),
+        bridge_roles(wave, INVERTER_POSITIONS, op.pwm),
         op,
         Span(
             period=1.0 / abs(op.f_out) if op.f_out else float("inf"),

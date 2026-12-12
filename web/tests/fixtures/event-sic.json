@@ -505,7 +505,7 @@
     "gate_rating": null
   },
   "held": "Edge speed is limited to 5 V/ns, by the gate resistance chosen for that limit. The fastest edge here is 4.1 V/ns, at turn-on. Without the limit this SiC MOSFET could switch about 10\u00d7 faster: its driver's peak current and its channel would then set the pace",
-  "position": "phase leg",
+  "position": "inverter bridge",
   "datasheet": null,
   "name": "made-up 650 V SiC MOSFET"
 }

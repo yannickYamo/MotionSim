@@ -24,7 +24,7 @@ from motionsim.device import (
 )
 from motionsim.engine import OperatingPoint, Pwm, Role, Span, Validity, solve, solve_roles
 from motionsim.engine.limits import hottest, max_current
-from motionsim.engine.modulation import phase_leg_roles, waveform
+from motionsim.engine.modulation import bridge_roles, waveform
 from motionsim.engine.mosfet import charge_energies
 from motionsim.engine.point import ThermalRunaway
 from motionsim.engine.solver import switching_period
@@ -110,7 +110,7 @@ def position_loss(i_pk: float, m: float, pf: float, f_sw: float) -> tuple[float,
 
 def test_the_switching_period_shown_is_that_of_one_device_of_those_in_parallel() -> None:
     op = point(power_factor=1.0, parallel=2)
-    role = phase_leg_roles(waveform(op.i_rms, op.modulation_index, op.power_factor, op.n_steps), 6, Pwm.sine)[0]
+    role = bridge_roles(waveform(op.i_rms, op.modulation_index, op.power_factor, op.n_steps), 6, Pwm.sine)[0]
     shown = switching_period(igbt(), role, op, 25.0, 25.0)
     # At unity power factor the switch works hardest at the crest of the current, and carries half of it.
     i = math.sqrt(2) * 20.0 / 2
@@ -127,7 +127,7 @@ def test_the_switching_period_shown_is_where_the_switch_works_hardest_not_where_
     duty is largest: i = Ipk·sin(u) with duty (1 + m·sin(u + φ))/2, maximised here over a
     fine grid of its own."""
     op = point(power_factor=0.3)
-    role = phase_leg_roles(waveform(op.i_rms, op.modulation_index, op.power_factor, op.n_steps), 6, Pwm.sine)[0]
+    role = bridge_roles(waveform(op.i_rms, op.modulation_index, op.power_factor, op.n_steps), 6, Pwm.sine)[0]
     shown = switching_period(igbt(), role, op, 25.0, 25.0)
     u = np.linspace(0.0, np.pi, 200001)
     phi, i_pk, m = math.acos(0.3), math.sqrt(2) * 20.0, 0.8

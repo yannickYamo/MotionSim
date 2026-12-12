@@ -1,4 +1,4 @@
-"""Phase-leg duty cycle and current over one fundamental period."""
+"""An inverter leg's duty cycle and current over one fundamental period."""
 
 from __future__ import annotations
 
@@ -141,7 +141,7 @@ class Role:
     __hash__ = None  # type: ignore[assignment]
 
 
-def phase_leg_role(w: PhaseWaveform, count: int = 6, name: str = "phase leg") -> Role:
+def bridge_role(w: PhaseWaveform, count: int = 6, name: str = "inverter bridge") -> Role:
     """The role every position plays under sinusoidal operation.
 
     Seen from the high side: positive current flows through the switch for the
@@ -182,7 +182,7 @@ def low_side_role(w: PhaseWaveform, count: int, name: str = "low-side position")
     )
 
 
-def phase_leg_roles(w: PhaseWaveform, count: int, pwm: Pwm) -> list[Role]:
+def bridge_roles(w: PhaseWaveform, count: int, pwm: Pwm) -> list[Role]:
     """The roles of a stage of identical legs carrying sinusoidal current.
 
     Under most schemes the low side of a leg does, half a period later, exactly
@@ -192,5 +192,5 @@ def phase_leg_roles(w: PhaseWaveform, count: int, pwm: Pwm) -> list[Role]:
     solved as two roles.
     """
     if pwm in (Pwm.discontinuous_high, Pwm.discontinuous_low):
-        return [phase_leg_role(w, count // 2, "high-side position"), low_side_role(w, count // 2)]
-    return [phase_leg_role(w, count)]
+        return [bridge_role(w, count // 2, "high-side position"), low_side_role(w, count // 2)]
+    return [bridge_role(w, count)]
