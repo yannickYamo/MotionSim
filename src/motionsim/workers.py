@@ -37,6 +37,7 @@ _lock = threading.Lock()
 _pool: Executor | None = None
 _count = 0
 _warming: list[Future] = []
+_aside = 0  # pieces begun aside and not yet done: each holds a process for seconds
 
 
 def usual() -> int:
@@ -213,13 +214,15 @@ def each(
     the caller then does the work in place, which gives the same. `between` is called every
     LOOK seconds while the caller waits, as it is between the pieces of work done in place: it
     may wait, to give way, or raise, to stop; what was handed over and not begun is then
-    taken back."""
+    taken back. The processes a piece begun `aside` holds are not waited for: the items go to
+    the others, and are done in place where fewer than LEAST are left."""
     pool = _pool
-    if pool is None or len(items) < 2 * LEAST_EACH:
+    free = _count - _aside
+    if pool is None or len(items) < 2 * LEAST_EACH or free < LEAST:
         return None
     asked: list[Future] = []
     try:
-        asked = [pool.submit(_pieces, work, shared, part) for part in _parts(items, _count)]
+        asked = [pool.submit(_pieces, work, shared, part) for part in _parts(items, free)]
         _waited(asked, between)
         return [found for future in asked for found in future.result()]
     except Exception as exc:
@@ -242,6 +245,7 @@ def _one(work: Callable[..., Any], *args: Any) -> Any:
 def aside(work: Callable[..., Any], *args: Any) -> Callable[[], Any]:
     """`work(*args)` begun on a worker process while the caller goes on; the callable returned
     gives its result, worked out in place where there is no pool or the process failed."""
+    global _aside
     pool = _pool
     if pool is None:
         return lambda: work(*args)
@@ -249,6 +253,9 @@ def aside(work: Callable[..., Any], *args: Any) -> Callable[[], Any]:
         future = pool.submit(_one, work, *args)
     except Exception:  # a pool shut down meanwhile
         return lambda: work(*args)
+    with _lock:
+        _aside += 1
+    future.add_done_callback(_no_longer_aside)
 
     def result() -> Any:
         try:
@@ -260,6 +267,12 @@ def aside(work: Callable[..., Any], *args: Any) -> Callable[[], Any]:
         return work(*args)
 
     return result
+
+
+def _no_longer_aside(_: Future) -> None:
+    global _aside
+    with _lock:
+        _aside -= 1
 
 
 def _waited(asked: list[Future], between: Callable[[], None] | None) -> None:

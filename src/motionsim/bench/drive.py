@@ -13,7 +13,8 @@ from __future__ import annotations
 
 import math
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from typing import Protocol
 
 import numpy as np
 
@@ -24,7 +25,16 @@ from motionsim.bench.traces import LOGGER, band, chain, trace
 from motionsim.errors import Refusal
 from motionsim.text import written
 
-Ask = Callable[[str, dict], dict]
+Runs = Callable[[], list[dict]]
+
+
+class Ask(Protocol):
+    """The service's own answer to a request: given now, or begun now and read later."""
+
+    def __call__(self, route: str, data: dict) -> dict: ...
+
+    def begin(self, route: str, data: dict) -> Callable[[], dict]: ...
+
 
 # The motor's stated tolerances, as factors on the simulated motor (the controller keeps its
 # own figures): the corner that responds fastest and the one that responds slowest.
@@ -75,19 +85,36 @@ def proposed(f: Facts) -> list[eq.Item]:
     ]
 
 
-def _runs(ask: Ask, data: dict) -> list[dict]:
-    """The control lab's run of `data`, and at the motor's two corners."""
-    return [ask("/api/control/run", {**data, "mismatch": m} if m else data) for m in (None, *CORNERS)]
+def _runs(ask: Ask, data: dict, fallback: str | None = None) -> Runs:
+    """The control lab's run of `data`, and at the motor's two corners: the three begun
+    together, and read when their test is made. Where the design refuses the scheme asked,
+    the runs with `fallback`, the design's own scheme."""
+    begun = [ask.begin("/api/control/run", {**data, "mismatch": m} if m else data) for m in (None, *CORNERS)]
+
+    def read() -> list[dict]:
+        try:
+            return [run() for run in begun]
+        except Refusal:
+            if fallback is None:
+                raise
+            return _runs(ask, {**data, "scheme": fallback})()
+
+    return read
 
 
-def _scheme_runs(ask: Ask, data: dict, fallback: str | None) -> list[dict]:
-    """The runs with the scheme asked; where the design refuses it, the design's own scheme."""
-    try:
-        return _runs(ask, data)
-    except Refusal:
-        if fallback is None:
-            raise
-        return _runs(ask, {**data, "scheme": fallback})
+def _asked(f: Facts, items: list[eq.Item]) -> dict[str, dict]:
+    """What each test asks the control lab to run, by the test's kind."""
+    from motionsim.control.codegen.fw_project import BENCH_TORQUE
+
+    base = {**f.base, "shaft": _shaft(f, {it.id: it for it in items})}
+    step = {"kind": "torque_step", "from": 0.0, "to": BENCH_TORQUE * f.torque, "rpm": TEST_SPEED * f.rpm}
+    return {
+        "current_loop": {**base, "scheme": "foc_torque", "scenario": step},
+        "no_load": {**base, "scenario": {"kind": "start"}},
+        "locked_rotor": {**base, "scheme": "foc_torque",
+                         "scenario": {"kind": "stall", "torque": f.torque, "duration": STALL_TIME}},
+        "load_step": {**base, "scenario": {"kind": "load_step"}},
+    }  # fmt: skip
 
 
 def _wire(run: dict, wire: str, k: float = 1.0) -> tuple[list[float], list[float]]:
@@ -128,7 +155,7 @@ def _supply_holds(env: Envelope, f: Facts, peak: float, when: str) -> None:
     env.need("supply", "r_out", most, f"the link held within {round(100 * SAG)}% at {written(peak, 3)} A", most=True)
 
 
-def current_loop(f: Facts, items: list[eq.Item], ask: Ask) -> dict:
+def current_loop(f: Facts, items: list[eq.Item], runs: Runs) -> dict:
     from motionsim.control.codegen.fw_project import BENCH_TORQUE
 
     by = {it.id: it for it in items}
@@ -141,9 +168,7 @@ def current_loop(f: Facts, items: list[eq.Item], ask: Ask) -> dict:
          "connections": ["the current probe on phase a", "the motor coupled to the dyno"]},
     )  # fmt: skip
     test["serves"] = ["conduction"]
-    data = {**f.base, "scheme": "foc_torque", "shaft": _shaft(f, by),
-            "scenario": {"kind": "torque_step", "from": 0.0, "to": step, "rpm": rpm}}  # fmt: skip
-    ideal, bounds = _banded(_scheme_runs(ask, data, f.scheme), "plant.i_a")
+    ideal, bounds = _banded(runs(), "plant.i_a")
     test["trace"] = trace(
         ("phase a current through the step", "A", MOTOR_TOLERANCE), ideal, bounds, chain(by, "iprobe")
     )
@@ -156,7 +181,7 @@ def current_loop(f: Facts, items: list[eq.Item], ask: Ask) -> dict:
     return closed(test, env)
 
 
-def no_load(f: Facts, items: list[eq.Item], ask: Ask) -> dict:
+def no_load(f: Facts, items: list[eq.Item], runs: Runs) -> dict:
     by = {it.id: it for it in items}
     test = new_test(
         "drive", "no_load", "No load: the start to the design speed", "full",
@@ -164,8 +189,7 @@ def no_load(f: Facts, items: list[eq.Item], ask: Ask) -> dict:
          "settings": [f"the dyno coupled and free, the scheme starting to {written(f.rpm, 3)} rpm"],
          "connections": ["the current probe on the supply's positive lead"]},
     )  # fmt: skip
-    runs = _runs(ask, {**f.base, "shaft": _shaft(f, by), "scenario": {"kind": "start"}})
-    ideal, bounds = _link_banded(f, runs)
+    ideal, bounds = _link_banded(f, runs())
     test["trace"] = trace(
         ("supply current through the start", "A", MOTOR_TOLERANCE), ideal, bounds, chain(by, "iprobe")
     )
@@ -180,7 +204,7 @@ def no_load(f: Facts, items: list[eq.Item], ask: Ask) -> dict:
     return closed(test, env)
 
 
-def locked_rotor(f: Facts, items: list[eq.Item], ask: Ask) -> dict:
+def locked_rotor(f: Facts, items: list[eq.Item], runs: Runs) -> dict:
     by = {it.id: it for it in items}
     test = new_test(
         "drive", "locked_rotor", "Locked rotor at the design torque", "current",
@@ -189,9 +213,7 @@ def locked_rotor(f: Facts, items: list[eq.Item], ask: Ask) -> dict:
          "connections": ["the current probe on phase a"]},
     )  # fmt: skip
     test["serves"] = ["conduction", "thermal_path"]
-    data = {**f.base, "scheme": "foc_torque", "shaft": _shaft(f, by),
-            "scenario": {"kind": "stall", "torque": f.torque, "duration": STALL_TIME}}  # fmt: skip
-    ideal, bounds = _banded(_scheme_runs(ask, data, f.scheme), "plant.i_a")
+    ideal, bounds = _banded(runs(), "plant.i_a")
     test["trace"] = trace(("phase a current, rotor held", "A", MOTOR_TOLERANCE), ideal, bounds, chain(by, "iprobe"))
     env = Envelope(test["id"], items)
     env.need("dyno", "torque", f.torque, "holding the shaft against the design's torque")
@@ -203,9 +225,9 @@ def locked_rotor(f: Facts, items: list[eq.Item], ask: Ask) -> dict:
     return closed(test, env)
 
 
-def load_step(f: Facts, items: list[eq.Item], ask: Ask) -> dict:
+def load_step(f: Facts, items: list[eq.Item], begun: Runs) -> dict:
     by = {it.id: it for it in items}
-    runs = _runs(ask, {**f.base, "shaft": _shaft(f, by), "scenario": {"kind": "load_step"}})
+    runs = begun()
     torque = runs[0]["scenario"]["torque"]
     test = new_test(
         "drive", "load_step", "Load step at the design speed", "full",
@@ -304,12 +326,12 @@ def thermal(f: Facts, items: list[eq.Item]) -> dict:
     return closed(test, env)
 
 
-def _tried(make, f: Facts, items: list[eq.Item], ask: Ask, named: tuple[str, str, str]) -> dict:
+def _tried(make, f: Facts, items: list[eq.Item], runs: Runs, named: tuple[str, str, str]) -> dict:
     """A test the control lab runs; where the design's scheme cannot be given it (a torque
     scheme reads no speed to hold through a load step), it stands in its place untwinned, with
     the reason and what would let it be twinned, and the rest of the day is twinned still."""
     try:
-        return make(f, items, ask)
+        return make(f, items, runs)
     except Refusal as r:
         kind, title, mode = named
         said = [f"not twinned: {r.reason}"] + ([r.fix] if r.fix else [])
@@ -318,17 +340,25 @@ def _tried(make, f: Facts, items: list[eq.Item], ask: Ask, named: tuple[str, str
         return test
 
 
-def procedure(f: Facts, items: list[eq.Item], ask: Ask) -> list[dict]:
-    """The drive's tests in the order the bench runs them."""
+def procedure(f: Facts, items: list[eq.Item], ask: Ask, event: Callable[[], dict | None]) -> list[dict]:
+    """The drive's tests in the order the bench runs them. The control lab's runs, which are
+    most of the work and independent of one another, are all begun before the first is read;
+    `event` gives the switching event's answer, begun before them."""
     trickle = max(0.5, 0.02 * f.i_limit)
     limit = next(it for it in items if it.id == "supply")["i_limit"]
+    runs = {kind: _runs(ask, data, f.scheme if "scheme" in data else None) for kind, data in _asked(f, items).items()}
+    switched = replace(f.switched, event=event())
+
+    def lab(make, kind: str, title: str, mode: str) -> dict:
+        return _tried(make, f, items, runs[kind], (kind, title, mode))
+
     tests = [
-        double_pulse(f.switched, items),
-        pwm_test(f.switched, items, trickle),
-        _tried(current_loop, f, items, ask, ("current_loop", "Current loop: a torque step at a held speed", "current")),
-        _tried(no_load, f, items, ask, ("no_load", "No load: the start to the design speed", "full")),
-        _tried(locked_rotor, f, items, ask, ("locked_rotor", "Locked rotor at the design torque", "current")),
-        _tried(load_step, f, items, ask, ("load_step", "Load step at the design speed", "full")),
+        double_pulse(switched, items),
+        pwm_test(switched, items, trickle),
+        lab(current_loop, "current_loop", "Current loop: a torque step at a held speed", "current"),
+        lab(no_load, "no_load", "No load: the start to the design speed", "full"),
+        lab(locked_rotor, "locked_rotor", "Locked rotor at the design torque", "current"),
+        lab(load_step, "load_step", "Load step at the design speed", "full"),
         efficiency_map(f, items, ask),
         thermal(f, items),
     ]

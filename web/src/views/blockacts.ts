@@ -239,6 +239,8 @@ export interface Ours {
   why: string;
   /** What such products are usually built with: on the why line's title. */
   usual?: string;
+  /** Its "so what" on this design, as HTML (sowhat.ts): said in the why's place where there is one. */
+  soWhat?: string | null;
 }
 
 /** Ours in two lines, what then why, while it is in force (a block changed says so on its mark
@@ -250,7 +252,7 @@ function actTiles(id: BlockId, ours: Ours, said: { modify: string; import: strin
   const lines = m
     ? ""
     : `<div class="block-ours"><p class="ours-why small"${ours.usual ? ` title="${escape(ours.usual)}"` : ""}` +
-      `>${escape(ours.why)}</p></div>`;
+      `>${ours.soWhat || escape(ours.why)}</p></div>`;
   const other = (a: "modify" | "import", name: string, glyph: string, on: boolean) =>
     `<button type="button" class="block-act" data-block-act="${id}" data-act="${a}" aria-pressed="${on}" ` +
     `title="${escape(said[a])}">${icon(glyph)}${name}</button>`;

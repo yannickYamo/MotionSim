@@ -22,6 +22,7 @@ import { readTable } from "./blockimport";
 import type { BlockId, BlockRow } from "./blocks";
 import { drawnNow } from "../actions/path";
 import { mainsSaid } from "./frontblock";
+import { driveWhy, shaftW } from "./whyfigures";
 
 const stageOf = (a: PathAnswer | null, id: string): PathStage | undefined => a?.stages.find((s) => s.id === id);
 
@@ -32,12 +33,6 @@ function practiceWhy(name: string): { why: string; usual: string } | null {
   const row = setup.devices.find((d) => d.id === state.application)?.practice?.rows.find((r) => r.name === name);
   return row ? { why: `${sentence(row.why)}.`, usual: `Usual: ${sentence(row.what)}.` } : null;
 }
-
-/** The power the shaft gives at the design point, W. */
-const shaftW = (): number => {
-  const c = app.state.conditions;
-  return (Number(c.torque) * Number(c.rpm) * 2 * Math.PI) / 60;
-};
 
 /** The bus: its voltage, and the current the motion draws from it (or the design point's). On
  *  the mains the path's `drawn` is the mains' side, for its relay and its fuse (service/path.py):
@@ -84,6 +79,7 @@ export function budgetDoor(a: PathAnswer | null): string {
   const ours = {
     what: `${watts(shaftW())} at the shaft, on a ${short(b.v)} V bus`,
     why: `${asked ? `From ${asked}: it` : "It"} sets the switch's class and the bus.`,
+    soWhat: driveWhy("budget", a),
   };
   const said = {
     modify: "Set the bus and its DC-link capacitance, with the power it carries and its checks.",
@@ -185,7 +181,7 @@ export function switchDoor(a: PathAnswer | null): string {
       `against loss and room</summary>${trade}</details>`
     : "";
   const why = usual?.why ?? "Proposed for the budget: its voltage class and its current.";
-  const ours = { what: `${part} at ${kHz()}`, why, usual: usual?.usual };
+  const ours = { what: `${part} at ${kHz()}`, why, usual: usual?.usual, soWhat: driveWhy("switch", a) };
   const body = actsDoor("switch", ours, said, { keep: chart, import: dropFor("switch") });
   return body + (a ? movedNow(a) : "");
 }
@@ -219,7 +215,8 @@ export function motorDoor(a: PathAnswer | null): string {
     import: ACCEPTS.motor.said,
   };
   const what = `${setup.motors[state.kind]?.label ?? state.kind}, sized for ${point()}`;
-  const ours = { what, why: usual?.why ?? "Proposed for the load, sized to the part.", usual: usual?.usual };
+  const why = usual?.why ?? "Proposed for the load, sized to the part.";
+  const ours = { what, why, usual: usual?.usual, soWhat: driveWhy("motor", a) };
   const body = { keep: "", import: dropFor("motor", readTable("motor")) };
   return actsDoor("motor", ours, said, body) + (a ? movedNow(a) : "");
 }
@@ -242,14 +239,14 @@ const lab = (words: string): string =>
   `<p class="door-more"><button type="button" class="link" data-control-rail>${escape(words)}` +
   `${icon("arrow-right")}</button></p>`;
 
-export function controlDoor(): string {
+export function controlDoor(a: PathAnswer | null): string {
   const usual = practiceWhy("Control");
   const why = usual?.why ?? "Proposed for the load this product carries.";
   const said = {
     modify: "Compare schemes in the control lab, then tune its gains and limits against the plant.",
     import: ACCEPTS.control.said,
   };
-  const ours = { what: controlSaid(), why, usual: usual?.usual };
+  const ours = { what: controlSaid(), why, usual: usual?.usual, soWhat: driveWhy("control", a) };
   // Modify opens the lab itself: no second way to it in the door (D402).
   return actsDoor("control", ours, said, { keep: "", import: lab("Bring your C to the lab") });
 }

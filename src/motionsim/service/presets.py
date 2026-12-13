@@ -32,6 +32,7 @@ from motionsim.service.catalogue import (
 )
 from motionsim.service.practice import PRACTICE
 from motionsim.service.requirements import asked_of, supply_scale
+from motionsim.service.sowhat import said as so_what
 from motionsim.service.validate import _motor, _number, point
 from motionsim.service.workspace import USES, Use, Workspace
 from motionsim.text import rounded, whole, written
@@ -73,6 +74,8 @@ def setup(workspace: Workspace) -> dict:
         "load": yaml.safe_load(LOAD_TEMPLATE),
         "profile": yaml.safe_load(PROFILE_TEMPLATE),
         "devices": workspace.listing(),
+        # Each block's reason, by application, as a template the page fills from the design.
+        "so_what": so_what(),
         "typed": typed_form(),
         "can_read": _can_read(),
     }

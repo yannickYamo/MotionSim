@@ -26,14 +26,19 @@ export function hold(within: Element, view: string): void {
 }
 
 /** What a press deep in the page changed keeps its place on the screen through a redraw, where
- *  any of it was in view: the page is scrolled by as much as it would have moved. */
+ *  any of it was in view: what scrolls it is scrolled by as much as it would have moved, the
+ *  panel where it scrolls by itself (a desk), the page for the rest (a phone). */
 export function keepInView(within: Element, selector: string): () => void {
   const box = within.querySelector(selector)?.getBoundingClientRect();
   const was = box?.top ?? 0;
   const seen = !!box && box.top <= window.innerHeight && box.bottom >= 0;
   return () => {
     const now = within.querySelector(selector)?.getBoundingClientRect().top;
-    if (seen && now !== undefined && Math.abs(now - was) >= 1) window.scrollBy(0, now - was);
+    if (!seen || now === undefined || Math.abs(now - was) < 1) return;
+    const from = within.scrollTop;
+    if (within.scrollHeight > within.clientHeight) within.scrollTop = from + now - was;
+    const rest = now - was - (within.scrollTop - from);
+    if (Math.abs(rest) >= 1) window.scrollBy(0, rest);
   };
 }
 

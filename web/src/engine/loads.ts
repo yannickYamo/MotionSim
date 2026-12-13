@@ -177,11 +177,38 @@ export function proposeAgain(): void {
   if (usual) void propose(usual.id, applyPreset);
 }
 
+/** The askings for the loads on their way, and whether an answer was held back for them. */
+let asking = 0;
+let waited = false;
+
+/** The application's own load is still on its way for the design as it stands: the load on the
+ *  page is the one from before, and an answer asked on it would be another design's, shown and
+ *  then replaced. Who is told so is drawn again once the loads are in. */
+export function loadComing(): boolean {
+  const coming = asking > 0 && res.presets?.key !== presetKey();
+  waited ||= coming;
+  return coming;
+}
+
+/** The loads asked for (sized), and the panel drawn again for whoever waited for them. */
+export async function presetsFor(): Promise<void> {
+  asking++;
+  try {
+    await sized();
+  } finally {
+    asking--;
+    if (!asking && waited) {
+      waited = false;
+      draw.panel(true);
+    }
+  }
+}
+
 /** Fetch the loads usual for this motor at this design point. Until the user has picked or
  *  edited a load, the most usual one is theirs to start from. Asked once for a design
  *  point: an engine that fails is not asked again until something changes or the user
  *  comes back to the step. */
-export async function presetsFor(): Promise<void> {
+async function sized(): Promise<void> {
   const { state } = app;
   const c = state.conditions;
   const asked = latest("presets");

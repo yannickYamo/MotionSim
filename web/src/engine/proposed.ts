@@ -12,7 +12,6 @@ import { app, draw, focused, invalidate, pending, res, underTest } from "../stor
 import { refusalOf } from "../wording";
 import { deep } from "./deep";
 import { got, Line } from "../requests";
-import { searching } from "./searching";
 import type { Got } from "../requests";
 
 /** The proposal for one design: on its way with its probes so far, or come back. */
@@ -130,7 +129,6 @@ export async function propose(application: string, put: (p: LoadPreset) => void)
   if (proposed.now?.key === key && !(proposed.now.answer instanceof NotWorkedOut)) return;
   const job: Proposed = { key, application, at: startWaiting(), probes: [], answer: null };
   proposed.now = job;
-  searching.on = true;
   drawProposal.block();
   const searched = async (stop: AbortSignal): Promise<LoadProposal> => {
     // The verdict first: the search waits for it, and starts the moment it is in.
@@ -152,8 +150,6 @@ export async function propose(application: string, put: (p: LoadPreset) => void)
   } catch (e) {
     // An engine that could not work it out leaves the usual load standing, and says why.
     answer = refusalOf(e, (message) => new NotWorkedOut(message));
-  } finally {
-    if (proposed.now === job) searching.on = false;
   }
   if (!got(answer) || proposed.now !== job) return;
   job.answer = answer;

@@ -29,8 +29,17 @@ function designCycle(): unknown {
   return res.cycle;
 }
 
-/** The last current the design's motion drew, for the design it was drawn for. */
-let lastDrawn: { of: string; drawn: Drawn } | null = null;
+/** The last current the design's motion drew, for the design it was drawn for: kept through a
+ *  reload, so the path's figures are the ones that were on the page. */
+const DRAWN = "motionsim.drawn.v1";
+type LastDrawn = { of: string; drawn: Drawn } | null;
+// Where there is no page (a check of the code alone) nothing is kept past the run.
+const tab = (): Storage | undefined => (globalThis as { sessionStorage?: Storage }).sessionStorage;
+let lastDrawn = JSON.parse(tab()?.getItem(DRAWN) ?? "null") as LastDrawn;
+const keepDrawn = (kept: LastDrawn): void => {
+  lastDrawn = kept;
+  tab()?.setItem(DRAWN, JSON.stringify(kept));
+};
 
 /** The current the design's motion draws from the link, where it has been followed: the path's
  *  parts are judged on it, not on the design point's, whichever part is on the drawing. */
@@ -39,7 +48,7 @@ export function drawnNow(): Drawn | undefined {
   // The motion's answer carries it beside its traces (motion/follow.py `drawn`).
   const drawn = cycle && !(cycle instanceof Refused) ? (cycle as { drawn?: Drawn }).drawn : undefined;
   const of = `${underTest()}|${designNow()}`;
-  if (drawn) lastDrawn = { of, drawn };
+  if (drawn && (lastDrawn?.of !== of || lastDrawn.drawn !== drawn)) keepDrawn({ of, drawn });
   return drawn ?? (lastDrawn?.of === of ? lastDrawn.drawn : undefined);
 }
 
@@ -183,7 +192,7 @@ export function forgetPath(): void {
   res.path = null;
   kept.path = null;
   sent = "";
-  lastDrawn = null;
+  keepDrawn(null);
 }
 
 /** Open or shut the DC link's block on the line. */

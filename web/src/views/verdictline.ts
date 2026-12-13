@@ -266,12 +266,15 @@ function firstLine(c: Candidate): string {
 const head = (inner: string, assumed: string, under: string, tone = "") =>
   `<div class="verdict-head${tone ? ` answer-box state-${tone}` : ""}">${thumb()}${inner}${assumed}${under}</div>`;
 
-/** The one figure's place and the press under it, held while the answer is worked out. */
-// The figure's press to its analysis is held with it: it comes with the verdict, under its figure.
+/** The one figure's place and the press under it, held while the answer is worked out: the
+ *  figure's own shape, unseen (its name, its figure, its two lines and the press to its analysis),
+ *  so the box is as tall before the verdict as with it, at every width. */
 // A next action's line is not held: a pass has none (the foot leads on to the lab).
 const HELD =
-  '<div class="hero-held" aria-hidden="true"><span></span></div>' +
-  '<p class="is-held" aria-hidden="true"><span class="figure-open">Its operating limits</span></p>';
+  '<dl class="key-figures hero-figure is-held" aria-hidden="true"><div class="readout"><dt>&nbsp;</dt>' +
+  '<dd><span class="figure">&nbsp;</span><span class="note">&nbsp;</span>' +
+  '<button type="button" class="link figure-open" disabled>&nbsp;</button></dd></div></dl>' +
+  '<div class="level-held" aria-hidden="true"></div>';
 
 /** While the answer is on its way: no verdict word (a verdict that could still change is not
  *  given), the time it has taken so far, and the lines under it held at their size. */

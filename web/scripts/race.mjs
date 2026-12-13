@@ -1,5 +1,5 @@
 // Holds the page to its answers when things happen in an awkward order. Three families:
-//  - a second device is added and the user jumps to the results before the page has
+//  - a second device is added and the user jumps to the answer before the page has
 //    caught up; while it catches up no verdict of the inputs before is shown, the part
 //    added moves nothing of the design, and what is then shown is what a reload shows and
 //    what the same first part gives whenever the jump comes;
@@ -25,14 +25,37 @@
 //    on a phone the two edges stand one above the other and the page does not scroll sideways;
 //  - a plot of the event is pressed: it opens full screen at its zoom, zooms there, is saved
 //    as a PDF named for it, and Escape gives the keyboard back to it at the zoom reached;
-//  - the edge limit is raised from the event's line, which opens its fold on step 3: the event
-//    and the figures follow it.
-//  - the washing machine is chosen with the motor such products have: the Motion tab shows its
+//  - the edge limit is raised from the event's line, which opens its fold on the point and
+//    supply: the event and the figures follow it.
+//  - the washing machine is chosen, with the motor such products have: the Motion tab shows its
 //    wash, rinses and spin in minutes, and marks the start-up's junction peak.
+// A part of one's own is brought by "Start from a part" on the first screen and taken on its
+// own; a second one beside it, and the switch's figures, under the power switch's Modify.
 // Run against `motionsim serve` or the built page served as files:
-//   node scripts/race.mjs [url]
+//   node scripts/race.mjs [url]          RACE_ONLY=washer,event runs those families alone
 import { chromium } from "playwright";
-import { fresh, kept, parting, settled, shown, toStep, twoParts, walkToResults } from "./lib.mjs";
+import {
+  ANSWER_MS,
+  AT,
+  KEYS,
+  atPanel,
+  bringBeside,
+  chooseApplication,
+  done,
+  firstVisit,
+  fresh,
+  kept,
+  modify,
+  openTab,
+  parting,
+  settled,
+  shown,
+  startFromPart,
+  toStep,
+  twoParts,
+  walkToAnswer,
+  walkToResults,
+} from "./lib.mjs";
 
 const url = process.argv[2] ?? "http://127.0.0.1:4310/";
 const { low, high } = twoParts();
@@ -46,25 +69,30 @@ const point = (state) => JSON.stringify([state.kind, state.conditions, state.mot
 const type = async (page, path, text) => {
   await page.fill(`[data-bind="${path}"]`, text);
 };
-// The part is waited for by what the page shows, not by a clock: in the browser the engine
-// builds it while it is still busy with what came before, which can take minutes on a slow
-// machine. A refusal ends the wait at once, with its words.
-const bring = async (page, part) => {
-  // A first visit offers the file box behind its own part; step 1, with a part on it, in the
-  // fold that brings another.
-  if (!(await page.locator("#part-file, [data-part-file]").count()))
-    await page.click("#panel [data-first-own], #panel details.add-another:not([open]) > summary");
-  await page.setInputFiles("#part-file, [data-part-file]", part.path);
-  const handle = await page.waitForFunction(
-    (id) =>
-      document.querySelector(`[data-device="${id}"], [data-drop-device="${id}"]`)
-        ? "in"
-        : (document.querySelector("#panel .refusal")?.textContent ?? ""),
-    part.id,
-    { timeout: 300000 },
-  );
-  const got = await handle.jsonValue();
-  if (got !== "in") throw new Error(`${part.name} was not added: ${got}`);
+/** A second part beside the design's own: brought under the power switch's Modify, and back
+ *  on the design by Done. */
+const beside = async (page, part) => {
+  await bringBeside(page, part);
+  await done(page);
+};
+/** From a panel under the design, on to the answer by the press at its foot. */
+const seeAnswer = async (page) => {
+  await page.click(`#panel .actions [data-go][data-step="${AT.answer}"]`);
+  await atPanel(page, AT.answer);
+};
+/** The point and supply (the cooling, the gate drive and its edge limit), from the answer: the
+ *  Verdict tab's gate drive leads to it. */
+const toPointAndSupply = async (page) => {
+  if ((await page.evaluate(() => document.body.dataset.at)) !== String(AT.answer)) await toStep(page, AT.answer);
+  await settled(page);
+  await openTab(page, "proposal");
+  await page.waitForSelector("#tab-body [data-edge-limit-go]", { state: "attached", timeout: ANSWER_MS });
+  await page.evaluate(() => {
+    let fold = document.querySelector("#tab-body [data-edge-limit-go]")?.closest("details");
+    for (; fold; fold = fold.parentElement?.closest("details") ?? null) fold.open = true;
+  });
+  await page.click("#tab-body [data-edge-limit-go]");
+  await atPanel(page, AT.supply);
 };
 
 /** No verdict and no figure of an answer stand on the page while the answer for the inputs
@@ -73,27 +101,35 @@ const bring = async (page, part) => {
 const noOldVerdict = (page) =>
   page.evaluate(() => {
     if (!document.body.hasAttribute("data-pending")) return true;
-    const text = ["#verdict-strip", "#readouts", "#compare-table", "#switcher", "#tab-body", "#announce"]
+    const text = [
+      "#verdict-strip",
+      "#panel .verdict-line",
+      "#readouts",
+      "#compare-table",
+      "#switcher",
+      "#tab-body",
+      "#announce",
+    ]
       .map((s) => document.querySelector(s)?.textContent ?? "")
       .join(" ");
     return !/Passes|Fails|Cautions|Undecided|Ruled out|\d W\b|\d °C/.test(text);
   });
 
-/** One part, a speed typed, then the other part brought on the first step and the results
- *  opened `gap` ms later, before the page has had the time to follow. While the page is
- *  catching up, at 100 and 300 ms after the jump, it shows no verdict of the inputs before. */
+/** One part, a switching frequency typed under the power switch's Modify, then the other part
+ *  brought there and the answer opened `gap` ms later, before the page has had the time to
+ *  follow. While the page is catching up, at 100 and 300 ms after the jump, it shows no verdict
+ *  of the inputs before. */
 async function addThenJump(first, second, gap) {
   const page = await fresh(browser, url);
-  await bring(page, first);
+  await startFromPart(page, first);
   await walkToResults(page);
-  await toStep(page, 3);
-  await type(page, "conditions.rpm", "1500");
+  await modify(page, "switch");
+  await type(page, "conditions.f_khz", "25");
   await settled(page);
   page.before = point(await kept(page));
-  await toStep(page, 0);
-  await page.setInputFiles("#part-file, [data-part-file]", second.path);
+  await page.setInputFiles("#panel #part-file", second.path);
   await page.waitForTimeout(gap); // the race itself: how long after the file the jump comes
-  await toStep(page, 5);
+  await toStep(page, AT.answer);
   const jumped = Date.now();
   for (const after of [100, 300]) {
     await page.waitForTimeout(Math.max(0, jumped + after - Date.now()));
@@ -106,7 +142,7 @@ async function addThenJump(first, second, gap) {
     (n) => document.querySelectorAll("#compare-table th[data-col], .candidate").length >= n,
     2,
     {
-      timeout: 240000,
+      timeout: ANSWER_MS,
     },
   );
   await settled(page);
@@ -122,10 +158,10 @@ async function addDeviceThenJump() {
     [high, low],
   ]) {
     for (const gap of [0, 40, 400]) {
-      const how = `${first.name} then ${second.name}, results after ${gap} ms`;
+      const how = `${first.name} then ${second.name}, the answer after ${gap} ms`;
       const page = await addThenJump(first, second, gap);
       const state = await kept(page);
-      hold(state.conditions.rpm === 1500, `${how}: the speed that was typed is still 1500`);
+      hold(Number(state.conditions.f_khz) === 25, `${how}: the frequency that was typed is still 25 kHz`);
       hold(point(state) === page.before, `${how}: the part added to compare moved nothing of the design`);
       const now = await shown(page);
       await page.reload();
@@ -188,7 +224,8 @@ async function failThenStale(parts) {
   );
   if (!server) return console.log("skip the engine failing on a change: the engine is in the browser here");
   const how = `${parts.length} ${parts.length === 1 ? "part" : "parts"}`;
-  for (const part of parts) await bring(page, part);
+  await startFromPart(page, parts[0]);
+  for (const part of parts.slice(1)) await beside(page, part);
   await walkToResults(page);
   const before = await shown(page);
   hold(/\d\s*k?W\b/.test(before), `${how}: a loss is shown before the engine fails`);
@@ -201,9 +238,9 @@ async function failThenStale(parts) {
   // Away from the frequency the page holds: the server keeps the last session, so a fresh page
   // may open on what the step before this one typed.
   const held = Number((await kept(page)).conditions?.f_khz ?? 20);
-  await toStep(page, 3);
+  await modify(page, "switch");
   await type(page, "conditions.f_khz", String(held + 15));
-  await toStep(page, 5);
+  await toStep(page, AT.answer);
   await page.waitForSelector('#readouts[aria-busy="true"]', { state: "attached" });
   hold(true, `${how}: while the answer is on its way the figures are marked as waiting`);
   release();
@@ -219,14 +256,14 @@ async function failThenStale(parts) {
     `${how}: each report button points to the notice that says why`,
   );
   hold(
-    (await page.locator("#panel .verdict, #verdict-strip .verdict").count()) === 0,
+    (await page.locator("#panel .verdict-line .v-word, #verdict-strip .v-word").count()) === 0,
     `${how}: after the failure no verdict is shown`,
   );
   hold(/fell over/.test(await page.textContent("#panel")), `${how}: the failure is said, in the engine's words`);
   await page.unroute("**/api/stage");
-  await toStep(page, 3);
+  await modify(page, "switch");
   await type(page, "conditions.f_khz", String(held + 16));
-  await toStep(page, 5);
+  await toStep(page, AT.answer);
   await settled(page);
   const after = await shown(page);
   hold(/\d\s*k?W\b/.test(after) && after !== before, `${how}: the next answer is shown, and is a new one`);
@@ -252,12 +289,12 @@ async function swapWhileAsking() {
     for (const tab of ["limits", "motion"]) {
       const how = `the ${tab} tab, the other device ${gap} ms later`;
       const page = await fresh(browser, url);
-      await bring(page, low);
-      await bring(page, high);
+      await startFromPart(page, low);
+      await beside(page, high);
       await walkToResults(page);
       await page.click(`#switcher [data-focus="${low.id}"]`);
       await settled(page);
-      await page.click(`[data-tab="${tab}"]`);
+      await openTab(page, tab);
       await page.waitForTimeout(gap); // the race itself
       await page.click(`#switcher [data-focus="${high.id}"]`);
       await settled(page);
@@ -304,12 +341,15 @@ const fromAdd = async (page, item, clears) => {
 async function addEachKind() {
   const how = "the + Add menu";
   const page = await fresh(browser, url);
-  await bring(page, low);
+  await startFromPart(page, low);
   await walkToResults(page);
   // Another device, through the dialog of the three ways to bring one.
   await fromAdd(page, '[data-adding="device"]', false);
   await page.waitForSelector("#device-dialog[open]");
-  await bring(page, high);
+  await page.setInputFiles("#device-dialog #part-file, #device-dialog [data-part-file]", high.path);
+  await page.waitForSelector(`#device-dialog [data-device="${high.id}"], #device-dialog .refusal`, {
+    timeout: ANSWER_MS,
+  });
   await page.click("#device-dialog .dialog-actions [data-dialog-close]");
   const devices = await columnsOnceWorked(page, 2);
   hold(devices.includes(high.id), `${how}: a device brought in the dialog is a column`);
@@ -347,7 +387,7 @@ async function addEachKind() {
   // The load margin is searched for after the figures are in: it is waited for both times.
   const marginFound = () =>
     page.waitForFunction(
-      () => !/finding the load it carries/.test(document.querySelector("#tab-body")?.textContent ?? ""),
+      () => !/finding the load it carries/.test(document.querySelector("#panel")?.textContent ?? ""),
       null,
       {
         timeout: 300000,
@@ -386,11 +426,11 @@ async function cancelLargest() {
   await page.goto(url);
   await page.evaluate((keys) => keys.forEach((k) => localStorage.removeItem(k)), ["motionsim.bench.v11"]);
   await page.reload();
-  await page.waitForSelector("#panel h2");
+  await firstVisit(page);
   await settled(page);
-  await bring(page, low);
+  await startFromPart(page, low);
   await walkToResults(page);
-  await page.click('[data-tab="limits"]');
+  await openTab(page, "limits");
   await settled(page);
   const inBrowser = await page.evaluate(() => window.__fromEngine.length > 0);
   await page.click("[data-largest]");
@@ -447,12 +487,8 @@ async function cancelLargest() {
  *  energies left empty. Typed from the first moment, while the engine may be starting. */
 async function typedIgbt() {
   const page = await fresh(browser, url);
-  // A first visit types a part's figures under its own part; where the server already holds
-  // parts, step 1 is open and the same form is in its fold.
-  if (await page.locator("#panel [data-first-own]").count()) await page.click("#panel [data-first-own]");
-  else
-    for (const fold of ["#panel details.add-another", "#panel details.typed"])
-      if (!(await page.locator(`${fold}[open]`).count())) await page.click(`${fold} > summary`);
+  // A first visit types a part's figures under "Start from a part".
+  await page.click('#panel [data-way="part"]');
   await page.check('[data-typed-kind][value="igbt"]');
   await page.waitForSelector("#t-vce_sat");
   hold(
@@ -465,34 +501,41 @@ async function typedIgbt() {
     tj_max: "150", hot_tj: "150",
   }; // prettier-ignore
   for (const [key, value] of Object.entries(figures)) await page.fill(`#t-${key}`, value);
-  // The first visit's own button, or step 1's under its form.
-  await page.click("[data-quick-add], #panel details.typed [data-add-typed]");
+  await page.click("#panel [data-quick-add]");
+  // Built, it is ranked against the applications as any part brought first is.
   const handle = await page.waitForFunction(
     () =>
-      document.querySelector('[data-device^="typed-igbt-"]')
+      document.querySelector("#panel [data-part-app]")
         ? "in"
         : (document.querySelector("#panel .refusal, #panel .said-wrong")?.textContent ?? ""),
     null,
-    { timeout: 300000 },
+    { timeout: ANSWER_MS },
   );
   const got = await handle.jsonValue();
-  hold(got === "in", `a typed IGBT: it is built and named by its kind (${got})`);
+  const built = (await kept(page)).devices?.[0] ?? "";
+  hold(
+    got === "in" && built.startsWith("typed-igbt-"),
+    `a typed IGBT: it is built and named by its kind (${got === "in" ? built : got})`,
+  );
   if (got !== "in") return page.close();
+  await page.click('#panel [data-part-app=""]');
+  await atPanel(page, AT.requirements);
   await walkToResults(page);
-  const strip = (await page.textContent("#verdict-strip")) ?? "";
+  const strip = (await page.textContent("#panel .verdict-line")) ?? "";
   hold(/caution|note/i.test(strip), `a typed IGBT: the verdict carries what was taken (${strip.trim().slice(0, 60)})`);
   const ways = await page.$$eval("[data-to-figure]", (b) => b.map((x) => x.getAttribute("data-to-figure")));
   hold(
     ["v_ce0", "v_f0", "e_cold"].every((k) => ways.includes(k)),
     `a typed IGBT: each figure taken has the way to its box (${ways.join(", ")})`,
   );
-  // The way to a box stands with its finding, in a fold that starts shut.
+  // The way to a box stands with its finding, under the answer's reasons, in a fold that starts shut.
+  await openTab(page, "proposal");
   await page.evaluate(() => {
     let fold = document.querySelector('[data-to-figure="v_ce0"]')?.closest("details");
     for (; fold; fold = fold.parentElement?.closest("details") ?? null) fold.open = true;
   });
   await page.click('[data-to-figure="v_ce0"]');
-  await page.waitForFunction(() => document.body.dataset.at === "0");
+  await atPanel(page, AT.parts);
   hold(
     (await page.evaluate(() => document.activeElement?.id)) === "t-v_ce0",
     "a typed IGBT: the way back puts the keyboard in the knee's box",
@@ -505,8 +548,9 @@ async function typedIgbt() {
 /** A heatsink in air chosen with its box left empty, and the figure offered taken. */
 async function coolingOffer() {
   const page = await fresh(browser, url);
-  await bring(page, low);
-  await toStep(page, 3);
+  await startFromPart(page, low);
+  await walkToResults(page);
+  await toPointAndSupply(page);
   await page.selectOption('[data-bind="conditions.cooling"]', "heatsink");
   await page.waitForSelector("[data-use-sized]", { timeout: 300000 });
   const said = (await page.textContent(".cooling-offer")) ?? "";
@@ -522,14 +566,14 @@ async function coolingOffer() {
     /Sized for you/.test((await page.textContent('label[for="f-conditions-rth_sink"]')) ?? ""),
     "the cooling offer: the box says it was sized for you",
   );
-  await walkToResults(page);
+  await seeAnswer(page);
+  await settled(page);
+  await openTab(page, "proposal");
   const tab = (await page.textContent("#tab-body")) ?? "";
   hold(/was sized by the tool/.test(tab), "the cooling offer: the verdict says the cooling was sized by the tool");
-  hold(
-    !/^\s*Passes\s*$/.test((await page.textContent("#verdict-strip")) ?? ""),
-    "the cooling offer: never a clean pass",
-  );
-  await toStep(page, 3);
+  const says = ((await page.textContent("#panel .verdict-line .v-says")) ?? "").trim();
+  hold(!/^Passes$/.test(says) && /\b(note|caution)s?\b/.test(says), `the cooling offer: never a clean pass (${says})`);
+  await toPointAndSupply(page);
   await page.fill('[data-bind="conditions.rth_sink"]', "1.5");
   await page.waitForTimeout(300);
   hold(
@@ -555,12 +599,17 @@ const eventShown = (page) => page.waitForSelector("#pwm .ev-edges", { timeout: 3
 /** The switching event, opened from a spike of the loss chart and worked with. */
 async function switchingEvent() {
   const page = await fresh(browser, url);
-  await bring(page, low);
-  await bring(page, high);
+  await startFromPart(page, low);
+  await beside(page, high);
   await walkToResults(page);
   await page.click(`#switcher [data-focus="${low.id}"]`);
   await settled(page);
   hold((await page.$$("#pwm .ev-edge")).length === 0, "the event: nothing of it is drawn before it is asked for");
+  // The loss chart stands in a fold under the figures, shut until it is asked for.
+  await page.evaluate(() => {
+    let fold = document.querySelector("#pwm svg [data-event-show]")?.closest("details");
+    for (; fold; fold = fold.parentElement?.closest("details") ?? null) fold.open = true;
+  });
   await page.click('#pwm svg [data-event-show="off"] .spike-hit >> nth=1');
   await eventShown(page);
   hold(
@@ -734,8 +783,8 @@ async function savedPng(page, button) {
   return png && /^motionsim-[a-z0-9-]+\.png$/.test(download.suggestedFilename()) && bytes.readUInt32BE(16) >= 1200;
 }
 
-/** The edge limit raised from the event: the way to it on step 3, a press there, and the
- *  event and the figures worked out again for the faster edges. */
+/** The edge limit raised from the event: the way to it on the point and supply, a press
+ *  there, and the event and the figures worked out again for the faster edges. */
 async function edgeLimit(page) {
   const held = (await page.textContent("#pwm .ev-held").catch(() => "")) ?? "";
   hold(
@@ -752,15 +801,15 @@ async function edgeLimit(page) {
     `the edge limit: the line agrees with the plotted dv/dt (${rates.join(", ")} against ${plotted.join(", ")})`,
   );
   const before = await shown(page);
-  await page.click("[data-edge-limit-go]");
-  await page.waitForFunction(() => document.body.dataset.at === "3");
+  await page.click("#pwm [data-edge-limit-go]");
+  await atPanel(page, AT.supply);
   hold(
     await page.evaluate(() => document.activeElement?.matches?.('[data-edge-limit][value="cable"]')),
-    "the edge limit: raise the limit takes the keyboard to it on step 3",
+    "the edge limit: raise the limit takes the keyboard to it on the point and supply",
   );
   await page.check('[data-edge-limit][value="none"]');
   hold((await kept(page)).conditions?.edge_limit === "none", "the edge limit: the limit picked is kept");
-  await toStep(page, 5);
+  await seeAnswer(page);
   await settled(page);
   await eventShown(page);
   const after = (await page.textContent("#pwm .ev")) ?? "";
@@ -790,27 +839,26 @@ async function typedWhileAsked(page) {
   hold((await kept(page)).event?.l_cs_nh === "10", "the event: the figure typed is kept");
 }
 
-/** The washer on the motor it usually has, followed through its programme. */
+/** The washing machine, chosen as an application: it comes with the motor such products
+ *  have, and is followed through its programme. */
 async function washerDuty() {
   const page = await fresh(browser, url);
-  await bring(page, high);
-  await toStep(page, 4);
-  await page.waitForSelector('[data-load][value="drum"]', { timeout: 300000 });
-  await page.check('[data-load][value="drum"]');
-  // The motor such products have is offered under "About this load", a fold that starts shut.
-  await page.waitForSelector('[data-usual-motor="drum"]', { state: "attached", timeout: 300000 });
-  await page.evaluate(() => {
-    let fold = document.querySelector('[data-usual-motor="drum"]')?.closest("details");
-    for (; fold; fold = fold.parentElement?.closest("details") ?? null) fold.open = true;
-  });
-  await page.click('[data-usual-motor="drum"]');
-  await page.waitForFunction(() => document.querySelector("table.phases"), null, { timeout: 300000 });
-  const state = await kept(page);
-  hold(state.motors?.pmsm?.pole_pairs === 24, "the washer: its usual motor, 48 poles, is put in");
-  await toStep(page, 5);
-  await page.click('[data-tab="motion"]');
+  await chooseApplication(page, "example");
+  // The motor comes with the engine's answer for the application: in the browser, once it has started.
+  const usual = await page
+    .waitForFunction((key) => JSON.parse(localStorage.getItem(key) ?? "{}").motors?.pmsm?.pole_pairs === 24, KEYS[0], {
+      timeout: ANSWER_MS,
+    })
+    .then(
+      () => true,
+      () => false,
+    );
+  hold(usual, "the washer: its usual motor, 48 poles, is put in");
+  await walkToAnswer(page);
+  await openTab(page, "motion");
+  // The motion alone is waited for: the search for the load it carries goes on under it.
   await page.waitForSelector("#tab-body [data-motion-full]", { timeout: 600000 });
-  await settled(page);
+  await page.waitForFunction(() => !document.querySelector("#tab-body .waiting"), null, { timeout: ANSWER_MS });
   const tab = (await page.textContent("#tab-body"))?.replace(/\s+/g, " ") ?? "";
   for (const name of ["wash", "rinse", "spin"]) hold(tab.includes(name), `the washer: the ${name} phase is named`);
   hold(tab.includes("time, min"), "the washer: the run is drawn in minutes");
@@ -821,17 +869,22 @@ async function washerDuty() {
   await page.close();
 }
 
+// Every family, in the order they are run; RACE_ONLY names those to run alone (washer,event).
+const FAMILIES = {
+  washer: washerDuty,
+  event: switchingEvent,
+  add: addEachKind,
+  typed: typedIgbt,
+  cooling: coolingOffer,
+  largest: cancelLargest,
+  jump: addDeviceThenJump,
+  "fail-one": () => failThenStale([low]),
+  "fail-two": () => failThenStale([low, high]),
+  swap: swapWhileAsking,
+};
+const only = process.env.RACE_ONLY?.split(",");
 try {
-  await washerDuty();
-  await switchingEvent();
-  await addEachKind();
-  await typedIgbt();
-  await coolingOffer();
-  await cancelLargest();
-  await addDeviceThenJump();
-  await failThenStale([low]);
-  await failThenStale([low, high]);
-  await swapWhileAsking();
+  for (const [name, run] of Object.entries(FAMILIES)) if (!only || only.includes(name)) await run();
 } catch (e) {
   // What it stopped on, and what it was waiting for: the second says where.
   const lines = String(e.message ?? e).split("\n");

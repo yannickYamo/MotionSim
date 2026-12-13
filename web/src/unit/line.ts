@@ -20,7 +20,7 @@ export interface UnitBlock {
   why: string;
 }
 
-const CELLS: Record<string, string> = { lfp: "iron-phosphate", "li-ion": "lithium-ion" };
+export const CELLS: Record<string, string> = { lfp: "iron-phosphate", "li-ion": "lithium-ion" };
 const n = (v: unknown): string =>
   typeof v === "number" ? String(Number(v.toPrecision(4))) : typeof v === "string" ? v : "";
 
@@ -79,7 +79,8 @@ function loadsWhy(u: UnitFile): string {
   return `what it runs${motor}${back}`;
 }
 
-const MODULES: Record<string, string> = { roof_400: "400 W", field_550: "550 W", portable_100: "100 W" };
+/** Each module's power at its best, W. */
+export const MODULE_W: Record<string, number> = { roof_400: 400, field_550: 550, portable_100: 100 };
 
 /** What taps the run: the chargers into the pack, the 12 V supply off the bus, the bus resistor. */
 export function taps(u: UnitFile): UnitBlock[] {
@@ -90,7 +91,7 @@ export function taps(u: UnitFile): UnitBlock[] {
       id: "solar",
       symbol: "solar",
       name: "Solar array",
-      what: `${n(Number(s.series) * Number(s.strings))} × ${MODULES[String(s.module)] ?? ""} modules, onto the bus`,
+      what: `${n(Number(s.series) * Number(s.strings))} × ${MODULE_W[String(s.module)] ?? ""} W modules, onto the bus`,
       why: "its own stage holds the array at the voltage it gives most at, and steps that up to the bus",
     });
   const c = u.chargers;

@@ -3,7 +3,6 @@
 // part is for and who works from it, and the one press that takes it). Each is a place the
 // product model can bring the keyboard to: a heading, and focusable as a whole.
 
-import { searching } from "../engine/searching";
 import { drivePackRequest, packSaid } from "../actions/designpack";
 import type { BenchPlan, BenchTest } from "../api";
 import { equipmentLines, fixPress, testRow } from "../bench/view";
@@ -11,13 +10,12 @@ import { deep } from "../engine/deep";
 import { escape, sentence } from "../format";
 import { icon } from "../icons";
 import { app, res, ui } from "../store";
-import { waiting, whenAnswered } from "./html";
+import { whenAnswered } from "./html";
 import { stateRow } from "./statebox";
 import { labLead } from "./tabs/lab";
 
-const WAIT = "Rehearsing your first bench day.";
+const WAIT = "Rehearsing your first bench day: its tests run in simulation, side by side.";
 const READY = "Finds what would fail on your first bench day.";
-const QUEUED = "The bench day runs once the load margin is found.";
 
 /** A test whose every failure is cleared by a figure of the bench (a probe's bandwidth, a
  *  supply's limit): the bench is to be set, the design is not at fault. */
@@ -56,21 +54,32 @@ export function benchRows(plan: BenchPlan): string {
   return `<ul class="state-rows bench-rows">${rows}</ul>${rest}`;
 }
 
-/** The bench day in a line: how many of its tests would fail on this bench, and how many ask
+/** The bench day in a line: how many of its `n` tests would fail on this bench, and how many ask
  *  only that the bench be set first. */
-function benchLeadOf(plan: BenchPlan): string {
-  const n = plan.tests.length;
-  const set = plan.tests.filter(setFirst).length;
-  const failing = plan.tests.filter((t) => t.fails.length && !setFirst(t)).length;
+function leadSaid(n: number, failing: number, set: number): string {
   // A test fails where the bench falls short of it (a probe, a supply, a load), never the design:
   // said so, beside a verdict that the design holds.
   const fails = failing ? `${failing} of ${n} bench tests ask more than your bench has: each has its fix.` : "";
   const needs =
     set === 1 ? "needs your bench set first: its setting is below" : "need your bench set first: each setting is below";
   const sets = set ? `${failing ? `${set} more` : `${set} of ${n} bench tests`} ${needs}.` : "";
-  const said = failing || set ? [fails, sets].filter(Boolean).join(" ") : `All ${n} bench tests pass on this bench.`;
-  return `<p class="place-lead" data-key="bench-lead">${said}</p>`;
+  return failing || set ? [fails, sets].filter(Boolean).join(" ") : `All ${n} bench tests pass on this bench.`;
 }
+
+function benchLeadOf(plan: BenchPlan): string {
+  const set = plan.tests.filter(setFirst).length;
+  const failing = plan.tests.filter((t) => t.fails.length && !setFirst(t)).length;
+  return `<p class="place-lead" data-key="bench-lead">${leadSaid(plan.tests.length, failing, set)}</p>`;
+}
+
+/** The place's room, held at its fullest from the first frame: what it says now over an unseen
+ *  copy of the longest lead a bench day of under ten tests has, and the fold under it. Its line
+ *  before it is asked for, the wait and the day's own lead are one to two lines: each in turn
+ *  would move the Design Pack and the comparison under it. */
+const GHOST =
+  `<div class="place-ghost" aria-hidden="true" inert><p class="place-lead">${leadSaid(9, 9, 9)}</p>` +
+  `<div class="place-hold"><div class="place-more"><span class="summary-hold">The bench day</span></div></div></div>`;
+const room = (body: string): string => `<div class="place-room"><div class="place-now">${body}</div>${GHOST}</div>`;
 
 function benchDrawn(plan: BenchPlan): string {
   const more =
@@ -93,42 +102,8 @@ function benchDrawn(plan: BenchPlan): string {
   );
 }
 
-/** How long the bench day took last time on this machine, to say how far this one has come. */
-const TOOK = "motionsim.benchMs";
-// Before any run on this computer, the time the washing machine's bench day took on a desktop
-// (13 to 20 s measured): an order of size, replaced by this computer's own after its first run.
-const TYPICAL_MS = 20000;
-const tookBefore = (): number => Number(localStorage.getItem(TOOK)) || TYPICAL_MS;
-let timed = 0;
-
-/** The bench day once it has come: how long it took, kept for the next run's progress. */
-function noteTook(): void {
-  const t0 = res.started.get("benchplan");
-  if (!t0 || t0 === timed) return;
-  timed = t0;
-  localStorage.setItem(TOOK, String(Math.max(1000, Date.now() - t0)));
-}
-
-/** The bench day on its way: the seconds so far and, from the last run here (else a typical run), the time it takes,
- *  a bar filling towards it. The lab and the Design Pack beside it never wait for it. */
-function benchWaiting(): string {
-  if (searching.on) return `<p class="quiet" data-key="bench-queued">${QUEUED}</p>`;
-  const t0 = res.started.get("benchplan") ?? Date.now();
-  const ms = tookBefore();
-  const gone = Date.now() - t0;
-  const pct = Math.min(95, Math.round((100 * gone) / ms));
-  const about = `about ${Math.max(1, Math.round(ms / 1000))}\u00a0s`;
-  return (
-    `${waiting(`${WAIT} It takes ${about}; so far`, t0)}` +
-    `<div class="bench-progress" role="progressbar" aria-label="The bench day" aria-valuemin="0" ` +
-    `aria-valuemax="100" aria-valuenow="${pct}"><span style="--from: ${pct}%; --left: ${Math.max(0, ms - gone)}ms">` +
-    `</span></div>`
-  );
-}
-
 function benchBody(): string {
   if (!answered()) return `<p class="quiet">The bench plan comes with the answer.</p>`;
-  if (res.bench && !res.loading.has("benchplan")) noteTook();
   const was = res.benchWas;
   if (was && (res.loading.has("benchplan") || res.bench === null)) {
     // The last bench day stands in the stale tone, in its own shape: a waiting line above it would
@@ -136,9 +111,8 @@ function benchBody(): string {
     return `<div class="is-stale" aria-busy="true">${benchDrawn(was)}</div>`;
   }
   // Not yet asked for (the card not yet reached): said as it is, never as running.
-  if (res.bench === null && !res.loading.has("benchplan") && !ui.benchWanted)
-    return `<p class="quiet">${READY} About ${Math.max(1, Math.round(tookBefore() / 1000))} s.</p>`;
-  if (res.loading.has("benchplan") || res.bench === null) return benchWaiting();
+  if (res.bench === null && !res.loading.has("benchplan") && !ui.benchWanted) return `<p class="quiet">${READY}</p>`;
+  // On its way: what runs, and the seconds so far. No time is promised: a day's length is its design's.
   return whenAnswered<BenchPlan>("benchplan", res.bench, WAIT, benchDrawn);
 }
 
@@ -148,7 +122,7 @@ const answered = () => app.state.devices.length > 0 && !!res.proposal?.candidate
 export function benchPlace(): string {
   return (
     `<section id="bench-place" class="place bench-place" tabindex="-1" aria-labelledby="bench-place-head">` +
-    `<h3 id="bench-place-head">${icon("heart-rate-monitor")}Bench rehearsal</h3>${benchBody()}</section>`
+    `<h3 id="bench-place-head">${icon("heart-rate-monitor")}Bench rehearsal</h3>${room(benchBody())}</section>`
   );
 }
 

@@ -1,6 +1,7 @@
 // The shapes of what the engine answers, as the page reads them.
 
 import type { DutyAnswer, PresetDuty, Segment } from "./duty";
+import type { SoWhat } from "../sowhat";
 export type { Phase, Segment } from "./duty";
 
 /** undecided: what the data leaves out could change the answer; neither a pass nor a fail. */
@@ -59,6 +60,8 @@ export interface Setup {
   load: LoadFigures;
   profile: { name?: string; start_angle_deg?: number; segments: Segment[] };
   devices: DeviceSummary[];
+  /** Each block's reason by application, a template the page fills from the design (sowhat.ts). */
+  so_what?: SoWhat;
   can_read: boolean;
   typed: {
     technologies: string[];

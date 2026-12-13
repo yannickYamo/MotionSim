@@ -140,7 +140,7 @@ function whyOf(level: string, worst: Said | undefined, holds: string): string {
 const MOTOR_TOPICS: ReadonlySet<string> = new Set(["motion", "ripple", "trip"]);
 
 /** The part under test as judged at the design point, where it is the one on the drawing. */
-function judgedPart(): Candidate | null {
+export function judgedPart(): Candidate | null {
   const c = res.proposal?.candidates.find((x) => x.id === underTest());
   return c?.result && c.id === focused()?.id ? c : null;
 }

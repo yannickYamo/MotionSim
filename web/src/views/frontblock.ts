@@ -15,6 +15,7 @@ import { short } from "./pathline";
 import { stateOf } from "./doorsetup";
 import { ACCEPTS, actsDoor, dropFor } from "./blockacts";
 import type { BlockRow } from "./blocks";
+import { driveWhy, withOwn } from "./whyfigures";
 
 type Tone = NonNullable<BlockRow["tone"]>;
 const RANK: Tone[] = ["ok", "undecided", "caution", "fail"];
@@ -62,11 +63,14 @@ export function frontEndRow(a: PathAnswer | null): BlockRow {
 /** The door: what it is and why, in two lines (the engine's own reason, so the claim is the
  *  figures'), then Modify and Import. What it is built of stays folded under them; the link held
  *  lower is offered in Modify. */
-export function frontEndDoor(): string {
+export function frontEndDoor(path: PathAnswer | null): string {
   const a = solved();
+  const why = a?.why ? sentence(a.why) : `${sentence(mainsSaid())} in, the DC link out.`;
+  // The application's reason first, then the engine's own for this circuit over the others.
   const ours = {
     what: a ? `${a.result.name} · ${watts(a.result.loss)} lost` : "The stage proposed",
-    why: a?.why ? sentence(a.why) : `${sentence(mainsSaid())} in, the DC link out.`,
+    why,
+    soWhat: withOwn(driveWhy("front_end", path), a?.why ? why : ""),
   };
   const said = {
     modify: "Compare its circuits side by side with what each loses, then set its switching frequency and tie.",

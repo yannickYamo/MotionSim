@@ -211,7 +211,8 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 /* A figure an edit moved: lit once with its change, which then goes (600 ms). Under reduced motion
-   neither the light nor the change is shown: the figure is simply the new one. */
+   neither the light nor the change is shown: the figure is simply the new one. The change stands
+   on the figure's own line, so the tile is as tall with it as without. */
 .tile-delta {
   margin-left: var(--s2);
   font-size: var(--t-small);
@@ -268,6 +269,8 @@
   border-left: 2px solid var(--line);
 }
 .journey-tile dd {
+  display: flex;
+  align-items: baseline;
   color: var(--ink);
   font-size: var(--t-body);
   line-height: 1.35;
@@ -363,6 +366,22 @@
 .block-ours .ours-why {
   color: var(--ink-2);
   line-height: 1.4;
+  text-wrap: pretty;
+}
+/* A sentence whose figure is being worked out: its room held, unseen, so nothing moves when it comes. */
+.why-held {
+  visibility: hidden;
+}
+/* A power product's other stages, each with its reason, under the door's actions. */
+.stage-whys {
+  display: grid;
+  gap: var(--s2);
+  margin-top: var(--s3);
+  color: var(--ink-2);
+  line-height: 1.4;
+}
+.stage-whys p {
+  margin: 0;
   text-wrap: pretty;
 }
 .block-acts {
@@ -608,11 +627,13 @@
   flex: none;
   white-space: nowrap;
 }
+/* The part's name whole, on as many lines as it takes: its rating goes under it where they do not fit. */
+.part-locked {
+  flex-wrap: wrap;
+}
 .part-locked b {
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 /* The power the budget carries: one row a figure, its name left and its value right, digit under digit. */

@@ -114,7 +114,13 @@ function hosted(): string {
     `loss and Tj of the run, and C code for your microcontroller.</p>` +
     `<p class="fact">${icon("cpu")}<span><span class="tag">runs on your computer</span> ` +
     `It compiles and checks the C it writes, which a browser cannot do. One command starts the same page ` +
-    `there, with the lab:</span></p>` +
+    `there, with the lab:</span></p>${startBox()}`
+  );
+}
+
+/** The command in a box to copy from, its Copy press, and what came of the press. */
+export function startBox(): string {
+  return (
     `<div class="copyable"><input id="lab-start" readonly value="${START}" aria-label="The command that ` +
     `starts MotionSim on your computer" spellcheck="false"/>` +
     `<button type="button" class="ghost" data-lab-copy>${icon("copy")}Copy</button></div>` +

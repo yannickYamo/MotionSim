@@ -77,11 +77,19 @@ const LOST_IN: Record<string, string> = {
 /** A block's name inside a sentence: "DC link" keeps its capitals. */
 const lower = (name: string): string => (/^[A-Z]{2}/.test(name) ? name : name.toLowerCase());
 
+/** The blocks a loss is said for, in the tiles' one order. */
+const BLOCKS = [...new Set(Object.values(LOST_IN))];
+
+const lostIn = (name: string): string => `Lost in the ${lower(name)}`;
+
 /** The tiles held while the design is worked out: the front end's only on the mains. */
-const held = (): Tile[] =>
-  ["Source to shaft", ...new Set(Object.values(LOST_IN))]
-    .filter((name) => name !== "Front end" || app.state.supply === "mains")
-    .map((name, k) => ({ name: k ? `Lost in the ${lower(name)}` : name, said: "…" }));
+const held = (): Tile[] => [
+  { name: "Source to shaft", said: "…" },
+  ...BLOCKS.filter((name) => name !== "Front end" || app.state.supply === "mains").map((name) => ({
+    name: lostIn(name),
+    said: "…",
+  })),
+];
 
 /** The design as a system, beside its blocks: source to shaft, and what each block loses. */
 function systemTiles(): Tile[] {
@@ -93,9 +101,8 @@ function systemTiles(): Tile[] {
     const block = LOST_IN[k];
     if (block && (w ?? 0) > 0) lost[block] = (lost[block] ?? 0) + (w ?? 0);
   }
-  const each = Object.entries(lost)
-    .sort(([, x], [, y]) => y - x)
-    .map(([name, w]) => ({ name: `Lost in the ${lower(name)}`, said: watts(w) }));
+  // Each in the place held for it: a name never changes tiles when its figure comes.
+  const each = BLOCKS.filter((name) => name in lost).map((name) => ({ name: lostIn(name), said: watts(lost[name]) }));
   return [{ name: "Source to shaft", said: `${(100 * a.efficiency).toFixed(1)} %` }, ...each];
 }
 

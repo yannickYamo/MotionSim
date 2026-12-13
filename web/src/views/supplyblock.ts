@@ -12,6 +12,7 @@ import { movedLine } from "./supplies";
 import { supplyRails } from "./supplyrails";
 import { ACCEPTS, actsDoor, dropFor } from "./blockacts";
 import { readTable } from "./blockimport";
+import { driveWhy } from "./whyfigures";
 
 /** The blocks of the design, in their set order. */
 export type BlockId = "budget" | "switch" | "motor" | "supply" | "controller" | "control";
@@ -123,6 +124,7 @@ export function supplyDoor(): string {
   const ours = {
     what: row.said || "The supplies proposed for this design",
     why: "The control supplies off the bus: the gates' rail, the logic's, and how the high sides are driven.",
+    soWhat: driveWhy("supply", answerNow()),
   };
   const said = {
     modify: "Compare each rail's circuits, then set its figures; the DC link's parts under them.",

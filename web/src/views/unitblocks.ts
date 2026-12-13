@@ -5,13 +5,14 @@
 // then the controller and the control, which the
 // unit exports as C with its answer.
 
-import { escape } from "../format";
+import { escape, sentence } from "../format";
 import { DEVICE } from "../steps";
 import { app } from "../store";
 import { held, unitFinal } from "../unit/journey";
 import { absorberChoice, boostChoice, dutyFields } from "../unit/fields";
 import { mainRun, taps, unitLine } from "../unit/line";
 import type { UnitAnswer, UnitFile } from "../unit/types";
+import { packOf, unitWhy } from "../unit/why";
 import { fullSetup } from "./blocks";
 import { actsDoor } from "./blockacts";
 import type { BlockId, BlockRow } from "./blocks";
@@ -36,10 +37,6 @@ function stateOf(ids: string[]): Pick<BlockRow, "tone" | "why" | "stateWord"> {
   return { tone: worst.level, why };
 }
 
-/** The pack's energy, kWh, from its cells. */
-const kwh = (u: UnitFile): number =>
-  (Number(u.pack.series) * (u.pack.chemistry === "lfp" ? 3.2 : 3.6) * (Number(u.pack.capacity) || 50)) / 1000;
-
 const busV = (u: UnitFile): number => u.boost?.v_bus ?? Number(u.pack.series) * 3.6;
 
 export function unitRows(): Partial<Record<BlockId, BlockRow>> {
@@ -47,7 +44,7 @@ export function unitRows(): Partial<Record<BlockId, BlockRow>> {
   const stages = [...mainRun(u), ...taps(u)].map((b) => b.id).filter((id) => id !== "pack" && id !== "aux");
   return {
     budget: {
-      said: `${short(u.output.rated_kva)} kVA at ${short(u.output.v_ll)} V · ${short(kwh(u))} kWh`,
+      said: `${short(u.output.rated_kva)} kVA at ${short(u.output.v_ll)} V · ${short(packOf(u).kwh)} kWh`,
       ...stateOf(["pack"]),
       takes: [],
       gives: [
@@ -85,8 +82,26 @@ const said = (words: string): string => `<p class="small door-said">${escape(wor
  *  place (unitModify), what Import takes. */
 function unitActs(id: BlockId, why: string, keep: string, take: string): string {
   const said = { modify: "Compare and set its figures here, filled with ours, nothing folded.", import: take };
-  const ours = { what: unitRows()[id]?.said ?? "Proposed for this product", why };
-  return actsDoor(id, ours, said, { keep, import: take ? keepImport(take) : "" });
+  const [first, ...rest] = stageWhys(id);
+  const ours = { what: unitRows()[id]?.said ?? "Proposed for this product", why, soWhat: first };
+  const others = rest.length ? `<div class="stage-whys small">${rest.map((r) => `<p>${r}</p>`).join("")}</div>` : "";
+  return actsDoor(id, ours, said, { keep: keep + others, import: take ? keepImport(take) : "" });
+}
+
+/** The stages each block holds, as the unit's line names them. */
+const HOLDS: Partial<Record<BlockId, string[]>> = {
+  budget: ["pack", "loads"],
+  switch: ["boost", "inverter", "solar", "charger", "resistor"],
+  supply: ["aux"],
+};
+
+/** Each stage the block holds on this unit, named, with its "so what" (or its line's own reason):
+ *  the first is said over the door's actions, the others under them. */
+function stageWhys(id: BlockId): string[] {
+  const u = app.state.unit!;
+  return [...mainRun(u), ...taps(u)]
+    .filter((b) => HOLDS[id]?.includes(b.id))
+    .map((b) => `<b>${escape(b.name)}.</b> ${unitWhy(u, b.id) ?? escape(`${sentence(b.why)}.`)}`);
 }
 
 const keepImport = (take: string): string => `${said(take)}${fullSetup(DEVICE, "Each stage's parts")}`;

@@ -280,6 +280,9 @@ BESIDE = frozenset(
         "/api/unit/judged",
         # The bus capacitors that hold the stages on one bus, where they do not: after the answer.
         "/api/unit/bank",
+        # The bench day rehearsed, further down the answer: its simulations go to the worker
+        # processes, and the search for the load margin goes on beside it.
+        "/api/bench/plan",
     }
 )
 

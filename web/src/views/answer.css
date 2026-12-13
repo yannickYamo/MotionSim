@@ -76,9 +76,9 @@
 #unit-depth .figure {
   font-size: calc(0.8 * var(--t-figure));
 }
-/* Held at the figure's and the press's size together, so nothing under the box moves as it lands. */
-.hero-held {
-  min-height: calc(var(--hero-figure-box) + var(--s2) + 40px);
+/* The figure's place, held unseen in its own shape while the answer is worked out. */
+.hero-figure.is-held {
+  visibility: hidden;
 }
 #panel .answer-box .verdict-line.is-held,
 #panel .answer-box .verdict-line.is-held .v-said,
@@ -339,7 +339,7 @@
 @media (max-width: 900px) {
   body[data-at="7"] #panel .verdict-head > .hero-figure,
   body[data-at="7"] #panel .verdict-head > .level-press,
-  body[data-at="7"] #panel .verdict-head > .hero-held {
+  body[data-at="7"] #panel .verdict-head > .level-held {
     grid-column: 1 / -1;
   }
 }
@@ -451,9 +451,6 @@
   #panel .pwm-fold > summary {
     min-height: 44px;
   }
-  .hero-held {
-    min-height: calc(var(--hero-figure-box) + var(--s2) + 44px);
-  }
 }
 
 /* Under the verdict the three places stand as three full-width rows of one divided list: each its
@@ -536,31 +533,10 @@
   display: inline-block;
   min-width: 11ch;
 }
-/* The bench day on its way: a thin bar filling towards the time it took last time here. */
-.bench-progress {
-  height: 3px;
-  border-radius: 2px;
-  background: var(--line);
-  overflow: hidden;
+/* The wait is a line of the place's own room, with no room of its own around it. */
+.bench-place .waiting {
+  margin: 0;
 }
-.bench-progress > span {
-  display: block;
-  height: 100%;
-  width: var(--from);
-  background: var(--ink-2);
-  animation: bench-fill var(--left) linear forwards;
-}
-@keyframes bench-fill {
-  to {
-    width: 95%;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .bench-progress > span {
-    animation: none;
-  }
-}
-
 /* A place brought into view from the drawing's strip lights its row once, so the press is seen to
    land even where the place was in view already. Under reduced motion the row is lit, not eased. */
 .answer-places > .place.is-arrived {
@@ -629,16 +605,17 @@
 .figure-open.is-held {
   visibility: hidden;
 }
-.next-action.is-held,
-.verdict-head p.is-held {
+.next-action.is-held {
   visibility: hidden;
   margin: 0;
 }
 
 /* The verdict worked out in stages, each ticked as it comes in: the one under way in ink. */
+/* Each stands on the line's own baseline, its tick with it: a ticked stage makes its line no
+   taller, so nothing under the box moves as the ticks come. */
 .v-stage {
   display: inline-flex;
-  align-items: center;
+  align-items: baseline;
   gap: 2px;
   color: var(--ink-3);
 }
@@ -651,6 +628,8 @@
 .v-stage .icon {
   width: 14px;
   height: 14px;
+  margin-top: 0;
+  translate: 0 2px;
   color: var(--ok);
 }
 /* The verdict's box comes in once it is said, from a touch smaller (250 ms, eased out): the

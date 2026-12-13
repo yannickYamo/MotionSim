@@ -117,6 +117,8 @@ const labPress = (final: boolean, coming: boolean, held: string): string =>
 
 const tryAgain = `${icon("rotate-clockwise")}Try again`;
 
+const ANSWER_H2 = `<h2 tabindex="-1">The answer</h2>`;
+
 function resultsPanel(): string {
   const { state } = app;
   // The results' own code comes apart from the page's: where it has not come yet, the panel
@@ -127,8 +129,7 @@ function resultsPanel(): string {
       "<p><b>The results could not be fetched.</b> Their part of the page did not come; " +
       "check the connection, then try again.</p>";
     const again = `<button type="button" class="ghost" data-retry-results>${tryAgain}</button>`;
-    const note = `<div class="fault" role="alert">${icon("info-circle")}<div>${said}<p>${again}</p></div></div>`;
-    return `<h2 tabindex="-1">The answer</h2>${note}`;
+    return `${ANSWER_H2}<div class="fault" role="alert">${icon("info-circle")}<div>${said}<p>${again}</p></div></div>`;
   }
   if (!results) {
     const redraw = () => {
@@ -142,7 +143,8 @@ function resultsPanel(): string {
       ui.resultsFailed = true;
       redraw();
     });
-    return `<h2 tabindex="-1">The answer</h2>${waiting("Opening the answer.")}`;
+    // The verdict's box holds its room from this first frame: on a phone the drawing stands under it.
+    return `<div class="answer-top">${ANSWER_H2}${verdictHead()}</div>${waiting("Opening the answer.")}`;
   }
   // An answer for inputs that have since moved is not shown under them, on any tab.
   // With no answer from the engine, no verdict stands: the figures from before stay beside
@@ -182,7 +184,7 @@ function resultsPanel(): string {
   // The verdict's box apart from what follows it: on a phone the drawing comes between the two.
   // Under the verdict and its depth, the three places in order; the comparison comes after them.
   const places = has ? `<div class="answer-places">${controlEntry()}${bench}${pack}</div>` : "";
-  return `<div class="answer-top"><h2 tabindex="-1">The answer</h2>${head}</div><div class="answer-rest">${depth}
+  return `<div class="answer-top">${ANSWER_H2}${head}</div><div class="answer-rest">${depth}
 ${places}${results.compareArea()}${resultsActions()}${fault}</div>`;
 }
 

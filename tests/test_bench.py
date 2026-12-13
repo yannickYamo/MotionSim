@@ -139,6 +139,37 @@ def test_a_test_the_scheme_cannot_be_given_stands_untwinned_and_the_rest_are_twi
     assert "load_step: left out of this run, not twinned" in text and '"id": "load_step"' not in text
 
 
+def test_every_simulation_of_the_day_is_begun_before_the_first_is_read(design, drive, ws, monkeypatch) -> None:
+    from motionsim import workers
+
+    said: list[tuple[str, str]] = []
+
+    def aside(work, route: str, *rest):
+        said.append(("begun", route))
+
+        def read():
+            said.append(("read", route))
+            return work(route, *rest)
+
+        return read
+
+    monkeypatch.setattr(workers, "aside", aside)
+    assert planned(design, ws) == drive
+    first = next(k for k, (what, _) in enumerate(said) if what == "read")
+    # The switching event, then the four control lab tests at the design and its two corners.
+    assert [route for _, route in said[:first]] == ["/api/event"] + 12 * ["/api/control/run"]
+
+
+def test_the_day_run_on_the_worker_processes_is_the_same_to_the_last_bit(design, drive, ws) -> None:
+    from motionsim import workers
+
+    assert workers.start(2) == 2
+    try:
+        assert planned(design, ws) == drive
+    finally:
+        workers.stop()
+
+
 def test_each_trace_lies_in_its_band_and_the_scope_shows_it_beside_the_ideal(drive) -> None:
     for t in drive["tests"]:
         tr = t["trace"]

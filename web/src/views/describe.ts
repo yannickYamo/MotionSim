@@ -3,6 +3,8 @@
 // Each figure is said with where it came from: "from your words" with the words it was read from,
 // else "proposed". Build it takes the product and those figures to "What it must do".
 
+import { api } from "../api";
+import { startBox } from "../control/entry";
 import { escape, sentence } from "../format";
 import { icon } from "../icons";
 import { ui } from "../store";
@@ -37,8 +39,20 @@ function draftCard(d: DescribeDraft): string {
   );
 }
 
+/** Where the engine runs in the browser there is no model to ask: said in place of the box, with
+ *  the one command that starts the same page on the user's computer. */
+function hosted(): string {
+  return (
+    `<section class="path describe"><p class="fact">${icon("cpu")}<span>` +
+    `<span class="tag">runs on your computer</span> A draft is written by a language model, asked with ` +
+    `your own API key, which this page does not hold. One command starts the same page there, with ` +
+    `Describe it:</span></p>${startBox()}</section>`
+  );
+}
+
 /** Describe it's body: the box, the press that drafts, and the draft or why none came. */
 export function describeBody(): string {
+  if (api.mode() === "browser") return hosted();
   const busy = ui.drafting;
   const box =
     `<label class="sr" for="describe-box">What it must do, in a few sentences</label>` +

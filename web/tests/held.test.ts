@@ -84,6 +84,22 @@ describe("what a press deep in the page moved", () => {
     by.mockRestore();
   });
 
+  it("scrolls the panel, not the page, where the panel scrolls by itself (a desk)", () => {
+    line(500);
+    const desk = panel() as HTMLElement;
+    Object.defineProperty(desk, "scrollHeight", { value: 2000, configurable: true });
+    Object.defineProperty(desk, "clientHeight", { value: 700, configurable: true });
+    desk.scrollTop = 300;
+    const back = keepInView(desk, ".path-moved");
+    line(447);
+    const by = vi.spyOn(window, "scrollBy").mockImplementation(() => undefined);
+    back();
+    expect(desk.scrollTop).toBe(247);
+    expect(by).not.toHaveBeenCalled();
+    by.mockRestore();
+    desk.remove();
+  });
+
   it("leaves the page where it is when the line was out of view, or is gone", () => {
     const by = vi.spyOn(window, "scrollBy").mockImplementation(() => undefined);
     line(-300);

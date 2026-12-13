@@ -74,3 +74,7 @@ dialog.control-lab > .fault {
   visibility: hidden;
   pointer-events: none;
 }
+/* A scheme with a long name takes its lead to three lines: the lab's room is held that tall. */
+.control-entry .place-ghost .place-lead {
+  min-height: 3lh;
+}

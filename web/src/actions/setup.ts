@@ -17,6 +17,9 @@ import { DEVICES_KEY, holdSaving, initial, KEY, save, STALE_KEYS } from "../stat
 import type { State } from "../state";
 import { DESIGN, MOTOR, WALK } from "../steps";
 import { app, draw, invalidate, res, ui } from "../store";
+import { marks } from "../views/blockacts";
+import { forgetController } from "../views/controllerask";
+import type { BlockId } from "../views/blocks";
 import { $, say } from "../views/html";
 import { download, partsMoved } from "./reports";
 import { forgetPath } from "./path";
@@ -102,6 +105,10 @@ export function clearEverything(): void {
     /* a private window: nothing was kept */
   }
   ui.setupNote = null;
+  // No block is said to be modified, or made from a file, of a design that is gone; nor its
+  // controller judged as the last design's was.
+  for (const id of Object.keys(marks) as BlockId[]) delete marks[id];
+  forgetController();
   // The control lab starts again too: its scheme, edits and test are of what was cleared.
   carry.clear();
   // Cleared is new: the page asks the application again, as a first visit does, with no reload.

@@ -100,7 +100,9 @@ def _held_note(gate, device, asked, out: dict) -> str | None:
 
 
 def event(data: dict, workspace: Workspace) -> dict:
-    """The switching event of the device's hottest switch at the design point."""
+    """The switching event of the device's hottest switch at the design point. Beside it, the
+    event worked out again in the datasheet's own test, which is as much work again: left out
+    for whoever reads the edges alone and asks with "event": {"datasheet": false}."""
     from motionsim.drivers import at_speed_and_torque
     from motionsim.event import Counted, event_out, switching_event
     from motionsim.event.check import against_datasheet
@@ -132,6 +134,7 @@ def event(data: dict, workspace: Workspace) -> dict:
     out["assumed"] += _chosen_resistors(gate, ev.used, op)
     out["held"] = _held_note(gate, device, op, out)
     out["position"] = period["position"]
-    out["datasheet"] = against_datasheet(device, given)
+    beside = (data.get("event") or {}).get("datasheet") is not False
+    out["datasheet"] = against_datasheet(device, given) if beside else None
     out["name"] = f"{device.vendor} {device.part_number}"
     return out

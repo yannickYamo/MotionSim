@@ -9,23 +9,53 @@ with the bench's equipment where the user has their own: {"supply": {"i_limit": 
 
 from __future__ import annotations
 
+from collections.abc import Callable
+from dataclasses import dataclass
 from typing import Any
 
+from motionsim import workers
 from motionsim.errors import Refusal
 from motionsim.service.workspace import Workspace
 
 DESIGN = ("motor", "conditions", "device", "supply", "load", "application")
 
 
-def _asker(workspace: Workspace):
-    """The service's own answer to a request, its refusal raised. Run inside this answer's own
-    turn: a route that waits for answers to finish (routes.BESIDE) would wait for this one."""
+def _answered(route: str, data: dict, workspace: Workspace) -> dict | Refusal:
+    """The service's own answer to a request, or the refusal it ended in: handed back, for
+    it is worked out on a worker process and the refusal is raised where the answer is read."""
     from motionsim.service.routes import run
 
-    def ask(route: str, data: dict) -> dict:
+    try:
         return run(route, data, workspace)
+    except Refusal as refused:
+        return refused
 
-    return ask
+
+@dataclass(frozen=True)
+class _Asker:
+    """The service's own answer to a request, its refusal raised. Run inside the bench's own
+    turn, not as a request of its own: nothing it asks waits for another answer to finish."""
+
+    workspace: Workspace
+
+    def __call__(self, route: str, data: dict) -> dict:
+        from motionsim.service.routes import run
+
+        return run(route, data, self.workspace)
+
+    def begin(self, route: str, data: dict) -> Callable[[], dict]:
+        """The answer begun on a worker process, where the server has them, while the bench
+        day goes on: its simulations are independent of one another, and the server's own
+        thread is left to whatever else is asked of it. Read by calling what is returned."""
+        later = workers.aside(_answered, route, data, self.workspace)
+
+        def read() -> dict:
+            found = later()
+            if isinstance(found, Refusal):
+                raise found
+            return found
+
+        return read
 
 
 def _design(data: dict) -> dict:
@@ -44,15 +74,11 @@ def _drive_facts(base: dict, ask) -> Any:
 
     design = ask("/api/control/presets", base)
     point = ask("/api/point", base)
-    try:
-        event = ask("/api/event", base)
-    except Refusal:
-        event = None  # a switch that does not switch at its hardest instant: no double pulse to trace
     c, d, result = design["design"], point["device"], point["result"]
     v_dc = c["v_dc"]
     switched = Switched(
-        "drive", "the drive", v_dc, point["stage"]["i_peak"], d["v_max"], c["f_sw"], point["gate"]["t_dead"], event
-    )
+        "drive", "the drive", v_dc, point["stage"]["i_peak"], d["v_max"], c["f_sw"], point["gate"]["t_dead"], None
+    )  # its switching event is read where the tests are made: it is on its way meanwhile
     cond = base["conditions"]
     held = cond.get("cooling") == "held"
     load = base.get("load") or {}
@@ -69,10 +95,19 @@ def _drive_facts(base: dict, ask) -> Any:
 def _drive(data: dict, workspace: Workspace) -> tuple[list, list[dict]]:
     from motionsim.bench import drive, edited
 
-    ask = _asker(workspace)
-    facts = _drive_facts(_design(data), ask)
+    ask, base = _Asker(workspace), _design(data)
+    # The double pulse and the PWM test read the event's two edges, not its datasheet check.
+    begun = ask.begin("/api/event", {**base, "event": {"datasheet": False}})
+
+    def event() -> dict | None:
+        try:
+            return begun()
+        except Refusal:
+            return None  # a switch that does not switch at its hardest instant: no double pulse to trace
+
+    facts = _drive_facts(base, ask)
     items = edited(drive.proposed(facts), data.get("equipment"))
-    return items, drive.procedure(facts, items, ask)
+    return items, drive.procedure(facts, items, ask, event)
 
 
 def _unit(data: dict, workspace: Workspace) -> tuple[list, list[dict]]:
@@ -81,7 +116,7 @@ def _unit(data: dict, workspace: Workspace) -> tuple[list, list[dict]]:
 
     asked = data["unit"] if isinstance(data["unit"], dict) else {}
     made, _ = unit_of(asked, workspace)
-    ran = _asker(workspace)("/api/unit/control", asked)
+    ran = _Asker(workspace)("/api/unit/control", asked)
     facts = unit.facts(made, ran)
     items = edited(unit.proposed(facts), data.get("equipment"))
     return items, unit.procedure(facts, items)

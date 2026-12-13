@@ -1,16 +1,17 @@
 // The route the budgets walk takes (budgets.mjs): the seven drives and the four energy products,
 // through every station, with the swaps. Each drive: tile -> practice (the product drawn) -> Use
-// -> what it must do -> Keep these and design it -> the design with each of its six blocks
-// opened (the supply's DC link with a part taken out and put back; the switch's other ways)
-// -> the answer -> its three places (the control lab, the twin, the Design Pack); on the mains
-// drives the supply set to the mains, the front end's part swapped and the answer again; on the
-// robot joint a part of one's own beside the proposed one. The battery power unit: what it must
-// do, its design with the boost taken out and put back, its set-ups, the answer, every stage's
-// parts and the 12 V side's part swapped; the three solar and portable products: tile to answer
-// through their design.
+// -> what it must do -> Keep these and design it -> the design with each of its blocks opened
+// (under the switch's Modify the parts compared; under the supply's the DC link with a part
+// taken out and put back) -> the answer, read down its two levels -> its three places (the
+// control lab, the twin, the Design Pack); on the mains drives the supply on the mains, the
+// front end's circuits, its part swapped and the answer again; on the robot joint a part of
+// one's own beside the proposed one. The battery power unit: what it must do, its design, the
+// answer, its loads and battery, the boost taken out and put back, every stage's parts and the
+// 12 V side's part swapped; the three solar and portable products: tile to answer through
+// their design.
 //
 // A drive's first answer is held to the budget of a first answer; its answer after a change
-// (the heatsink 5 K warmer) to the budget of an answer after a change.
+// (the hottest air 5 K warmer) to the budget of an answer after a change.
 //
 // It is called with { page, check, press, clock, ownPart }:
 //   check(name)        records the state reached (layout shift since the last state, axe, timings);
@@ -36,12 +37,22 @@ export const SUNS = [
   ["power station", "power_station"],
 ];
 
-/** The panels, as the page numbers them (src/steps.ts). */
-const AT = { requirements: "1", design: "2", parts: "3", motor: "4", supply: "5", load: "6", answer: "7" };
+/** The panels the walk stands on, as the page numbers them (src/steps.ts). */
+const AT = { requirements: "1", design: "2", parts: "3", answer: "7" };
 /** The rail's stations. */
 const STATION = { application: 0, requirements: 1, design: 2, answer: 3 };
-/** The design's six blocks, in their set order. */
-const BLOCKS = ["budget", "switch", "motor", "supply", "controller", "control"];
+/** The design's blocks, in their set order: a drive on the mains has its front end among them. */
+const blocksOf = (supply) => [
+  "budget",
+  ...(supply === "mains" ? ["front_end"] : []),
+  "switch",
+  "motor",
+  "supply",
+  "controller",
+  "control",
+];
+/** A block's name in a state's name. */
+const said = (id) => id.replace("_", " ");
 
 /** How long a step may take before the walk calls it stuck. Far above any budget: these bound
  *  the walk, the budgets judge it. */
@@ -128,10 +139,14 @@ async function next(page, press, words) {
   await settle(page);
 }
 
-/** The design drawn, its blocks worked out: nothing on the panel waiting. */
+/** The panel worked out: nothing on it waiting. */
+const worked = (page) =>
+  page.waitForFunction(() => !document.querySelector("#panel .waiting"), null, { timeout: STEP_MS });
+
+/** The design drawn, its blocks worked out. */
 async function designReady(page) {
   await page.locator("#panel [data-block-door]").first().waitFor({ timeout: STEP_MS });
-  await page.waitForFunction(() => !document.querySelector("#panel .waiting"), null, { timeout: STEP_MS });
+  await worked(page);
 }
 
 const atPanel = (page, at) => page.waitForFunction((n) => document.body.dataset.at === n, at, { timeout: STEP_MS });
@@ -149,11 +164,31 @@ async function openBlock(page, press, id) {
   await settle(page);
 }
 
-/** A block's full set-up, from its open door: the panel it leads to. */
-async function fullSetup(page, press, id, at) {
+/** A block's Modify, from its open door: its full panel under Modify's header, on the step it
+ *  is shown on (the parts' for a drive's switch, else the design's). */
+async function modify(page, press, id, at = AT.design) {
   await openBlock(page, press, id);
-  await press(page.locator(`#panel #block-${id} .door-more [data-step="${at}"]`).first());
+  await press(page.locator(`#panel [data-block-act="${id}"][data-act="modify"]`));
   await atPanel(page, at);
+  await page.locator(`#panel .modify-head [data-modify-to="${id}"][aria-current="true"]`).waitFor({ timeout: STEP_MS });
+  await settle(page);
+}
+
+/** Modify left open by a walk that went on by the rail: closed from the design, so that the
+ *  next application starts with none open. */
+async function closeModify(page, press) {
+  await station(page, press, STATION.design);
+  await atPanel(page, AT.design);
+  if (await page.locator("#panel [data-modify-done]").count()) await done(page, press);
+}
+
+/** Done, Modify's one way out: back on the design, its blocks worked out. */
+async function done(page, press) {
+  await press(page.locator("#panel [data-modify-done]"));
+  await atPanel(page, AT.design);
+  await page.locator("#panel .modify-head").waitFor({ state: "detached", timeout: STEP_MS });
+  await designReady(page);
+  await settle(page);
 }
 
 /** Opening an application: from the tile to its first answer, the practice, with nothing waiting. */
@@ -167,36 +202,40 @@ async function openApp(page, press, clock, tile) {
   t.stop();
 }
 
-/** On the mains: the supply set to the mains on its full set-up, and the design with its front
- *  end in the supply's door. */
+/** What it must do, from the rail, with what the drive runs from read. */
+async function whatItRunsFrom(page, press) {
+  await station(page, press, STATION.requirements);
+  await atPanel(page, AT.requirements);
+  await page.locator("#panel .needs-supply input[name='supply-kind']").first().waitFor({ timeout: STEP_MS });
+}
+
+/** On the mains: the supply set to the mains where it is asked, on what it must do, and the
+ *  design with the front end's circuits side by side under its Modify. */
 async function onTheMains(page, { check, press }, name) {
-  await station(page, press, STATION.design);
-  await designReady(page);
-  await fullSetup(page, press, "motor", AT.motor);
-  await press(page.locator(`#panel .duty-switch [data-duty="${AT.supply}"]`));
-  await press(page.locator('#panel input[name="supply-kind"][value="mains"]'), "check");
+  await whatItRunsFrom(page, press);
+  await press(page.locator('#panel .needs-supply input[name="supply-kind"][value="mains"]'), "check");
   await settle(page);
-  await station(page, press, STATION.design);
+  await next(page, press, "Keep these and design it");
   await designReady(page);
-  await openBlock(page, press, "supply");
-  // The circuits come with the front end's own answer; the row says it is working until then.
-  const circuits = page.locator('#panel #block-supply .path-front input[data-bind="conditions.front_end"]');
+  await modify(page, press, "front_end");
+  // The circuits come with the front end's own answer; the panel says it is working until then.
+  const circuits = page.locator('#panel input[data-bind="conditions.front_end"]');
   await circuits
     .first()
     .waitFor({ timeout: STEP_MS })
     .catch(() => undefined);
-  if (!(await circuits.count())) throw new Error(`${name}: no front-end circuits in the supply's door on the mains`);
+  if (!(await circuits.count())) throw new Error(`${name}: no front-end circuits under its Modify on the mains`);
   await check(`${name}: design on the mains`);
 }
 
-/** On the mains: the front end's part pressed in the supply's door, its chip on Parts, another
+/** On the mains: the front end's part pressed under its Modify, its chip on Parts, another
  *  part used, and the answer worked out again: a swap, timed from the press to the re-judged answer. */
 async function frontEndSwap(page, { check, press, clock }, name) {
-  await press(page.locator('#panel #block-supply [data-parts-stage="front_end"]'));
+  await press(page.locator('#panel button[data-parts-stage="front_end"]'));
   await atPanel(page, AT.parts);
   await ranked(page, "front_end");
   const on = await page.locator(".stage-chips .is-on").getAttribute("data-parts-stage");
-  if (on !== "front_end") throw new Error(`${name}: the front end block opened ${on}`);
+  if (on !== "front_end") throw new Error(`${name}: the front end's part opened ${on}`);
   await check(`${name}: parts, front end`);
   const pick = await otherPart(page, "front_end");
   if (!pick) throw new Error(`${name}: no other front-end part to use`);
@@ -209,17 +248,15 @@ async function frontEndSwap(page, { check, press, clock }, name) {
   await answerFinal(page);
   t.stop();
   await check(`${name}: answer, front end swapped`);
+  await closeModify(page, press);
 }
 
-/** A part of one's own brought beside the proposed one, the proposed unticked, and the answer
- *  worked out again: a swap, timed from the untick to the re-judged answer. */
+/** A part of one's own brought beside the proposed one under the switch's Modify, the proposed
+ *  unticked, and the answer worked out again: a swap, timed from the untick to the re-judged answer. */
 async function inverterSwap(page, { check, press, clock, ownPart }, name, proposed) {
   await station(page, press, STATION.design);
   await designReady(page);
-  await openBlock(page, press, "switch");
-  await press(page.locator('#panel input[name="switch-way"][value="bring"]'), "check");
-  await press(page.locator(`#panel #block-switch [data-step="${AT.parts}"]`));
-  await atPanel(page, AT.parts);
+  await modify(page, press, "switch", AT.parts);
   const fold = page.locator('details[data-fold="add-another"]');
   if (!(await fold.evaluate((d) => d.open))) await press(fold.locator(":scope > summary"));
   await page.locator("#part-file").setInputFiles(ownPart);
@@ -232,42 +269,49 @@ async function inverterSwap(page, { check, press, clock, ownPart }, name, propos
   await answerFinal(page);
   t.stop();
   await check(`${name}: answer, own inverter part`);
+  await closeModify(page, press);
 }
 
-/** The design's six blocks, each opened in their set order: the supply's DC link with a part
- *  taken out and put back, the switch's other ways shown. */
-async function theBlocks(page, { check, press }, name) {
-  for (const id of BLOCKS) {
+/** The design's blocks, each opened in their set order: under the switch's Modify its other
+ *  ways (the parts compared, one of one's own, its figures), under the supply's the DC link with
+ *  a part taken out and put back. */
+async function theBlocks(page, { check, press }, name, supply) {
+  const blocks = blocksOf(supply);
+  const doors = await page.locator("#panel [data-block-door]").evaluateAll((d) => d.map((x) => x.dataset.blockDoor));
+  if (doors.join() !== blocks.join()) throw new Error(`${name}: the design's blocks are ${doors}`);
+  for (const id of blocks) {
     await openBlock(page, press, id);
-    await check(`${name}: design, ${id} open`);
+    await check(`${name}: design, ${said(id)} open`);
     if (id === "supply") await theLink(page, { check, press }, name);
     if (id === "switch") {
-      await press(page.locator('#panel input[name="switch-way"][value="another"]'), "check");
-      await settle(page);
+      await modify(page, press, "switch", AT.parts);
+      await page.locator("#panel input[data-device]").first().waitFor({ timeout: STEP_MS });
       await check(`${name}: design, the switch's other ways`);
-      await press(page.locator('#panel input[name="switch-way"][value="keep"]'), "check");
+      await done(page, press);
     }
   }
 }
 
-/** The DC link's parts in the supply's door: one taken out and put back. */
+/** The DC link's parts under the supply's Modify: one taken out and put back. */
 async function theLink(page, { check, press }, name) {
-  await openBlock(page, press, "supply");
+  await modify(page, press, "supply");
   await page.locator("#panel #link-parts").waitFor({ timeout: STEP_MS });
   const part = name === "electric car" ? "contactor" : "fuse";
-  await press(page.locator(`#panel [data-link-part="${part}"][data-link-set="off"]`));
-  await page.waitForFunction(
-    (p) => document.querySelector(`#panel [data-link-part="${p}"][data-link-set="off"]`)?.checked === true,
-    part,
-    { timeout: STEP_MS },
-  );
-  await designReady(page);
+  const flip = (to) => page.locator(`#panel [data-link-part="${part}"][data-link-set="${to}"]`);
+  // "Take it out" stands with the part's figures, under its fold.
+  const fold = page.locator(`#panel details[data-fold="link-${part}"]`);
+  if (!(await fold.evaluate((d) => d.open))) await press(fold.locator(":scope > summary"));
+  await press(flip("off"));
+  await flip("on").waitFor({ timeout: STEP_MS });
+  await worked(page);
   await check(`${name}: design, ${part} out`);
-  await press(page.locator(`#panel [data-link-part="${part}"][data-link-set="on"]`));
-  await designReady(page);
+  await press(flip("on"));
+  await flip("off").waitFor({ state: "attached", timeout: STEP_MS });
+  await done(page, press);
 }
 
-/** The answer's three places, each brought into view from the model's strip. */
+/** The answer's three places, each brought into view: from the model's strip where it shows
+ *  them, else where they stand under the answer. */
 async function thePlaces(page, { check, press }, name) {
   for (const [id, words] of [
     ["lab-place", "control lab"],
@@ -275,7 +319,7 @@ async function thePlaces(page, { check, press }, name) {
     ["pack-place", "Design Pack"],
   ]) {
     const end = page.locator(`#model [data-model-place="${id}"]`);
-    if (await end.count()) await press(end);
+    if (await end.isVisible()) await press(end);
     else await page.locator(`#${id}`).scrollIntoViewIfNeeded();
     await settle(page);
     await check(`${name}: answer, the ${words}`);
@@ -295,8 +339,9 @@ async function drive(page, ctx, [name, id, supply]) {
   await next(page, press, "Keep these and design it");
   await designReady(page);
   await check(`${name}: design`);
-  await theBlocks(page, ctx, name);
+  await theBlocks(page, ctx, name, supply);
   await theAnswer(page, ctx, name);
+  await theLevels(page, ctx, name);
   await thePlaces(page, ctx, name);
   await changedAnswer(page, ctx, name);
   if (name === "robot joint" && ctx.ownPart) await inverterSwap(page, ctx, name, id);
@@ -306,19 +351,14 @@ async function drive(page, ctx, [name, id, supply]) {
   }
 }
 
-/** A change to the design already open, and its answer again: the heatsink (or the air, where
- *  the stage is cooled to it) 5 K warmer, which asks every instant of the motion again. Timed
- *  from the press that goes back to the answer to the final answer. */
+/** A change to what the drive must do, and its answer again: the hottest air it works in 5 K
+ *  warmer, on what it must do, which asks every instant of the motion again. Timed from the
+ *  press that goes back to the answer to the final answer. */
 async function changedAnswer(page, { check, press, clock }, name) {
-  await station(page, press, STATION.design);
-  await designReady(page);
-  await fullSetup(page, press, "motor", AT.motor);
-  await press(page.locator(`#panel .duty-switch [data-duty="${AT.supply}"]`));
-  await settle(page);
-  const held = page.locator('#panel [data-bind="conditions.t_sink"]');
-  const field = (await held.count()) ? held : page.locator('#panel [data-bind="conditions.t_ambient"]');
+  await whatItRunsFrom(page, press);
+  const field = page.locator('#panel .needs-supply [data-bind="conditions.t_ambient"]');
   const now = Number(await field.inputValue());
-  if (!Number.isFinite(now)) throw new Error(`${name}: no temperature to change on the duty`);
+  if (!Number.isFinite(now)) throw new Error(`${name}: no air temperature to change on what it must do`);
   await field.fill(String(now + 5));
   await field.blur();
   await settle(page);
@@ -342,19 +382,36 @@ async function theAnswer(page, { check, press, clock }, name) {
   await check(`${name}: answer`);
 }
 
-/** The unit's Parts: every chip, the 12 V side's part swapped, and the answer again. */
 /** The answer opened past its box: the walk reads what is under "Why, and what changes it". */
 async function openDepth(page, press) {
   const more = page.locator('#panel [data-answer-level="1"][aria-expanded="false"]');
   if (await more.count()) await press(more.first());
 }
 
+/** A drive's answer read down its two levels: why, and what changes it; then the losses, the
+ *  motion and the limits, whose tabs the second level shows. Both are closed again after: the
+ *  page keeps them as they were left, and the next application's answer is read from its box. */
+async function theLevels(page, { check, press }, name) {
+  const level = (k, open) => page.locator(`#panel [data-answer-level="${k}"][aria-expanded="${open}"]`).first();
+  await press(level(1, false));
+  await settle(page);
+  await check(`${name}: answer, why and what changes it`);
+  await press(level(2, false));
+  await page.locator("#panel .tabs [data-tab]").first().waitFor({ timeout: STEP_MS });
+  await settle(page);
+  await check(`${name}: answer, losses, motion and limits`);
+  await press(level(2, true));
+  await press(level(1, true));
+  await level(1, false).waitFor({ timeout: STEP_MS });
+  await settle(page);
+}
+
+/** The unit's Parts: every chip, the 12 V side's part swapped, and the answer again. */
 async function unitParts(page, { check, press, clock }) {
   await station(page, press, STATION.design);
   await designReady(page);
-  await openBlock(page, press, "switch");
-  await press(page.locator('#panel input[name="switch-way"][value="another"]'), "check");
-  await press(page.locator(`#panel #block-switch [data-step="${AT.parts}"]`));
+  await modify(page, press, "switch");
+  await press(page.locator(`#panel button[data-step="${AT.parts}"]`));
   await atPanel(page, AT.parts);
   const chips = await page
     .locator(".stage-chips [data-parts-stage]")
@@ -430,10 +487,32 @@ async function unitBridges(page, { check, press, clock }) {
     },
   );
   await check("unit: answer, the boost back");
+  await closeModify(page, press);
 }
 
-/** The battery power unit: tile, card, Use, its path with the boost out and back, parts, the
- *  duty's three panels, the answer cold (headline and final timed), and its parts. */
+/** The unit's own figures, on its design after the cold answer: its loads and its battery
+ *  under the budget's Modify, then among the stages' own under the switch's the boost taken out
+ *  and put back (either press has the unit worked out again). */
+async function unitFigures(page, { check, press }) {
+  await modify(page, press, "budget");
+  await page.locator("#panel #unit-load-kw").waitFor({ timeout: STEP_MS });
+  await check("unit: duty, loads and battery");
+  await done(page, press);
+  await modify(page, press, "switch");
+  const boost = (to, checked = "") => page.locator(`#panel input[name="boost"][value="${to}"]${checked}`);
+  await press(boost("off"), "check");
+  await boost("off", ":checked").waitFor({ timeout: STEP_MS });
+  await worked(page);
+  await settle(page);
+  await check("unit: boost removed");
+  await press(boost("on"), "check");
+  await boost("on", ":checked").waitFor({ timeout: STEP_MS });
+  await done(page, press);
+}
+
+/** The battery power unit: tile, card, Use, its design, the answer cold (headline and final
+ *  timed), each block of its design opened, its loads and battery, the boost out and back, and
+ *  its parts. */
 async function theUnit(page, ctx) {
   const { check, press, clock } = ctx;
   await reset(page, press);
@@ -445,27 +524,7 @@ async function theUnit(page, ctx) {
   await next(page, press, "Keep these and design it");
   await designReady(page);
   await check("unit: design");
-  for (const id of ["budget", "switch", "supply", "controller", "control"]) {
-    await openBlock(page, press, id);
-    await check(`unit: design, ${id} open`);
-  }
-  await openBlock(page, press, "switch");
-  await press(page.locator('#panel input[name="boost"][value="off"]'), "check");
-  await page.waitForFunction(() => !document.querySelector('#panel input[name="boost"][value="on"]:checked'), null, {
-    timeout: STEP_MS,
-  });
-  await settle(page);
-  await check("unit: boost removed");
-  await press(page.locator('#panel input[name="boost"][value="on"]'), "check");
-  await settle(page);
-  await fullSetup(page, press, "budget", AT.motor);
-  await check("unit: duty, loads");
-  await press(page.locator(`#panel .duty-switch [data-duty="${AT.supply}"]`));
-  await settle(page);
-  await check("unit: duty, battery");
-  await press(page.locator(`#panel .duty-switch [data-duty="${AT.load}"]`));
-  await settle(page);
-  await check("unit: duty, air");
+  // The answer first: the switch's door draws the stages with their answer, and asks for it.
   const final = clock("time:unit-final");
   const head = clock("time:unit-headline");
   await next(page, press, "See the answer");
@@ -483,7 +542,10 @@ async function theUnit(page, ctx) {
     )
     .finally(() => head.stop())
     .catch(() => undefined);
-  await page.locator("#panel :is(.verdict-line.working, .verdict-line.is-held)").waitFor({ timeout: STEP_MS });
+  // The line while it works holds its room and may show nothing yet: there, not seen.
+  await page
+    .locator("#panel :is(.verdict-line.working, .verdict-line.is-held)")
+    .waitFor({ state: "attached", timeout: STEP_MS });
   await check("unit: answer working", { working: true });
   await page.waitForFunction(
     () => !document.querySelector("#panel :is(.verdict-line.working, .verdict-line.is-held)"),
@@ -496,6 +558,13 @@ async function theUnit(page, ctx) {
   final.stop();
   await headline;
   await check("unit: answer");
+  await station(page, press, STATION.design);
+  await designReady(page);
+  for (const id of ["budget", "switch", "supply", "controller", "control"]) {
+    await openBlock(page, press, id);
+    await check(`unit: design, ${id} open`);
+  }
+  await unitFigures(page, ctx);
   await unitParts(page, ctx);
 }
 

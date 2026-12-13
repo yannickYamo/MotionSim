@@ -185,7 +185,7 @@ describe("a drive fed from the mains", () => {
     renderPanel();
     await settle();
     const door = document.createElement("div");
-    door.innerHTML = frontEndDoor();
+    door.innerHTML = frontEndDoor(null);
     const lines = [...door.querySelectorAll(".block-ours p")].map((p) => p.textContent);
     expect(lines).toEqual([
       "The least loss of the stages that shape the current: 16.6 W lost against 24.5 W for a boost PFC.",

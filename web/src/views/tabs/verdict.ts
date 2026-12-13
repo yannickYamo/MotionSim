@@ -236,7 +236,8 @@ function marginFinding(tried: number, at: number): string {
     `<span class="spinner" aria-hidden="true"></span></span>` +
     `<span class="note">${said} <span class="quiet" aria-hidden="true">${since(at)}</span></span>` +
     // The press to its limits keeps its room while the margin is found: nothing under it moves when it comes.
-    `<span class="figure-open is-held" aria-hidden="true">${FIGURE_OPENS.margin[1]}</span></dd></div>`
+    `<button type="button" class="link figure-open is-held" aria-hidden="true" disabled>` +
+    `${FIGURE_OPENS.margin[1]}${icon("arrow-right")}</button></dd></div>`
   );
 }
 

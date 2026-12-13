@@ -8,7 +8,7 @@ import { readFileSync, writeFileSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { failures, keepShotsIn, measure, visited } from "./checks.mjs";
-import { KEYS, waitingOn } from "./lib.mjs";
+import { KEYS, firstVisit, startFromPart, walkToAnswer, waitingOn } from "./lib.mjs";
 if (process.env.SHOTS) keepShotsIn(process.env.SHOTS);
 
 const url = process.argv[2] ?? "http://127.0.0.1:4310/";
@@ -34,7 +34,7 @@ const parts = ["First Maker FM-600-30", "Second Maker With A Longer Name SM-600-
       .replace(/^part_number:.*$/m, `part_number: ${rest[rest.length - 1]}`)
       .replace(/tj_max: .*/, `tj_max: ${k ? 125 : 150}`),
   );
-  return file;
+  return { path: file, name };
 });
 
 /** Everything a user could press right now, as a description and a way to do it. */
@@ -52,7 +52,13 @@ async function moves(page) {
     const add = (kind, selector, text) => out.push({ kind, selector, text });
     document
       .querySelectorAll(
-        "[data-tab],#rail [data-step],[data-zoom],[data-metric],[data-map-at],[data-show-map],[data-largest],[data-resize-load],#switcher [data-focus],[data-switch-yes],[data-switch-no],[data-undo-column]",
+        "[data-tab],#rail [data-step],[data-zoom],[data-metric],[data-map-at],[data-show-map],[data-largest],[data-resize-load],#switcher [data-focus],[data-switch-yes],[data-switch-no],[data-undo-column]," +
+          // The journey's own presses: the answer's levels, the way on and back at a panel's foot,
+          // the design's doors, and a block's Modify with its way among the blocks and out. The
+          // control's Modify opens the control lab, a page of its own that this walk does not walk.
+          "[data-answer-level],#panel .actions [data-step],#panel [data-block-door],[data-duty]," +
+          '#panel [data-block-act][data-act="modify"]:not([data-block-act="control"]),' +
+          '[data-modify-to]:not([data-modify-to="control"]),[data-modify-done]',
       )
       .forEach((el, k) => {
         if (!seen(el) || el.disabled) return;
@@ -94,7 +100,8 @@ const shown = (page) =>
     Object.fromEntries(
       ["#readouts", "#compare-table", "#tab-body", "#plate", "#switcher"].map((s) => {
         const el = document.querySelector(s)?.cloneNode(true);
-        el?.querySelectorAll("[data-asked]").forEach((x) => x.remove());
+        // What was asked, and the flash of how an edit moved a figure, are of the moment.
+        el?.querySelectorAll("[data-asked], .tile-delta").forEach((x) => x.remove());
         return [s, (el?.textContent ?? "").replace(/\s+/g, " ").trim()];
       }),
     ),
@@ -106,6 +113,7 @@ const settle = (page) =>
         !document.body.dataset.busy &&
         !document.body.hasAttribute("data-stale") &&
         !document.querySelector(".waiting, .readout[aria-busy='true']") &&
+        !document.querySelector("#engine-status:not([hidden])") &&
         !document.querySelector("#readouts")?.textContent?.includes("Starting the engine") &&
         ![...document.querySelectorAll("#compare-table td")].some((c) => c.textContent === "…"),
       null,
@@ -146,8 +154,12 @@ async function sameAfterReload(page, where, trail) {
 async function variant(page, move) {
   await page.click(move.opener, { timeout: 8000 });
   await page.click(move.selector, { timeout: 8000 });
-  if (await page.$("#confirm")) await page.click("[data-switch-yes]", { timeout: 8000 });
-  await page.waitForSelector("#variant-dialog[open]", { timeout: 8000 });
+  // The question is answered where this press asked it: one left open by an earlier press stays
+  // on the page under the dialog, and is not this press's to answer.
+  const dialog = () => page.waitForSelector("#variant-dialog[open]", { timeout: 8000 });
+  const opened = await page.waitForSelector("#variant-dialog[open]", { timeout: 1500 }).catch(() => null);
+  if (!opened && (await page.$("#confirm"))) await page.click("[data-switch-yes]", { timeout: 8000 });
+  if (!opened) await dialog();
   if (move.text.startsWith("add sweep")) {
     await page.selectOption('#variant-dialog [data-variant="sweep.key"]', pick(["f_khz", "v_dc", "t_sink"]));
     const values = { f_khz: "8; 16; 32", v_dc: "300; 400", t_sink: "40; 60; 80" };
@@ -173,27 +185,17 @@ for (let walk = 0; walk < walks; walk++) {
   await page.goto(url);
   await page.evaluate((keys) => keys.forEach((k) => localStorage.removeItem(k)), KEYS);
   await page.reload();
-  await page.waitForSelector("#panel h2", { timeout: 120000 });
+  // A first visit: a part of one's own brought by "Start from a part", taken on its own, and
+  // walked through what it must do and the design to the answer. In the browser the engine
+  // may still be starting when the part is brought: it is waited for until it is in, or refused.
+  await firstVisit(page);
   await settle(page);
-  // A first visit offers the file box behind its own part; step 1, with a part on it, in the
-  // fold that brings another.
-  if (!(await page.locator("#part-file").count()))
-    await page.click("#panel [data-first-own], #panel details.add-another:not([open]) > summary");
-  await page.setInputFiles("#part-file", parts[0]);
-  // In the browser the engine may still be starting when the part is brought: it is waited
-  // for until it is in, or refused, on a budget a slow machine keeps to.
-  await page.waitForSelector(".read-result, #panel .refusal", { timeout: 300000 });
-  if (!(await page.$(".read-result")))
-    throw new Error(`the first part was refused: ${await page.textContent("#panel .refusal")}`);
-  for (const step of [1, 2, 7]) {
-    await page.click(`#panel .actions [data-step="${step}"]`);
-    await page.waitForFunction((n) => document.body.dataset.at === String(n), step);
-  }
-  await page.waitForSelector(".candidate", { timeout: 300000 });
+  await startFromPart(page, parts[0]);
+  await walkToAnswer(page);
   if (random() < 0.5) {
     await page.click("#add-button");
     await page.click('#add-menu [data-adding="device"]');
-    await page.setInputFiles("#device-dialog #part-file, #device-dialog [data-part-file]", parts[1]);
+    await page.setInputFiles("#device-dialog #part-file, #device-dialog [data-part-file]", parts[1].path);
     await page.waitForSelector("#compare-table table", { timeout: 300000 });
     await page.click("#device-dialog .dialog-actions [data-dialog-close]");
     trail.push("second device");

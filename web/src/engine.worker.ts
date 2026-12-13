@@ -61,6 +61,10 @@ async function start({ engineUrl, runtimeUrl, parts }: Start): Promise<void> {
   say("Loading the engine", 3);
   const archive = await (await fetch(engineUrl)).arrayBuffer();
   py.unpackArchive(new Uint8Array(archive), "zip", { extractDir: "/engine" });
+  // The C sources and the firmware project the Design Pack writes out, beside the package they
+  // belong to: the engine reads them as files.
+  const written = await (await fetch(engineUrl.replace(/[^/]*$/, "written.zip"))).arrayBuffer();
+  py.unpackArchive(new Uint8Array(written), "zip", { extractDir: "/engine" });
   py.runPython(`
 import sys
 sys.path.insert(0, "/engine")

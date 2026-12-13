@@ -70,12 +70,12 @@ export const rowsNow = (a: PathAnswer | null): Partial<Record<BlockId, BlockRow>
 function doorOf(id: BlockId, a: PathAnswer | null): string {
   if (unitOn()) return unitDoor(id);
   if (id === "budget") return budgetDoor(a);
-  if (id === "front_end") return frontEndDoor();
+  if (id === "front_end") return frontEndDoor(a);
   if (id === "switch") return switchDoor(a);
   if (id === "motor") return motorDoor(a);
   if (id === "supply") return supplyDoor();
   if (id === "controller") return controllerDoor();
-  return controlDoor();
+  return controlDoor(a);
 }
 
 /** What the design is made of, to tell a change from an answer landing. */
@@ -293,6 +293,8 @@ export function blockPress(el: HTMLElement): void {
   draw.panel(true);
   draw.stage();
   document.querySelector<HTMLElement>(`#panel [data-block="${id}"] .block-press`)?.focus({ preventScroll: true });
+  // A door opened low on the board comes into sight whole, its reason and its actions with it.
+  if (board.open === id) document.querySelector(`#panel [data-block="${id}"]`)?.scrollIntoView?.({ block: "nearest" });
 }
 
 /** Open a block's door from anywhere on the page (a takes/gives press, the model's "Set it up", a

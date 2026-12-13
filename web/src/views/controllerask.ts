@@ -6,6 +6,7 @@
 import { send } from "../api/transport";
 import { Refused } from "../api";
 import { designOfPage } from "../control/entry";
+import { loadComing } from "../engine/loads";
 import { got, Line } from "../requests";
 import { draw } from "../store";
 import { MADE_UP_FAST, proposal } from "../controllerstate";
@@ -104,6 +105,8 @@ const held = {
 
 /** The answer for the design as it stands, or null while it is on its way (asked here, once). */
 export function controllerAnswer(): { answer: Answer | null; refused: string } {
+  // Asked on the design's own load: while that is on its way, what is held stands.
+  if (loadComing()) return { answer: held.answer, refused: held.refused };
   const { key, body } = designOfPage();
   if (key !== held.key) {
     held.key = key;

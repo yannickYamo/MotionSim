@@ -28,8 +28,15 @@ export async function measure(page, name) {
     // Shown to the user: not hidden, not transparent, not inside a closed disclosure.
     // With a dialog open over the page, only the dialog is in front of the user.
     const modal = document.querySelector("dialog[open]");
+    // The product's line model is laid over the schematic's plate, in the same box and on an
+    // opaque ground: while it is shown, nothing of the plate under it is on screen.
+    const covered = (el) => {
+      const plate = el.closest("#plate");
+      return !!plate && !!plate.parentElement?.querySelector(":scope > #model:not([hidden])");
+    };
     const visible = (el) => {
       if (modal && !modal.contains(el)) return false;
+      if (covered(el)) return false;
       const r = el.getBoundingClientRect();
       const s = getComputedStyle(el);
       return (
@@ -177,9 +184,16 @@ export async function measure(page, name) {
     for (const el of document.querySelectorAll(".tag, .chip, button")) {
       if (!visible(el)) continue;
       const box = el.getBoundingClientRect();
-      const range = document.createRange();
-      range.selectNodeContents(el);
-      for (const r of range.getClientRects()) {
+      // The text painted in it: words kept for a screen reader alone take no room in the box.
+      const rects = [];
+      const inside = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      for (let n = inside.nextNode(); n; n = inside.nextNode()) {
+        if (!n.textContent.trim() || n.parentElement.closest(".sr, .sr-only")) continue;
+        const range = document.createRange();
+        range.selectNodeContents(n);
+        rects.push(...range.getClientRects());
+      }
+      for (const r of rects) {
         // Inside it, and for a bordered pill not hard against its sides either.
         const edge = el.matches(".tag, .chip") ? 3 : -1;
         if (

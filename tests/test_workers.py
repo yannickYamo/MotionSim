@@ -110,6 +110,18 @@ def test_one_piece_aside_is_done_on_a_process_or_in_place(pool) -> None:
     assert workers.aside(os.getpid)() != os.getpid()  # done elsewhere while the caller went on
 
 
+def test_pieces_are_not_queued_behind_work_begun_aside_which_holds_the_processes(pool) -> None:
+    items, add = list(range(8)), workers.Shared.of(1)
+    held = [workers.aside(time.sleep, 0.5) for _ in range(2)]
+    assert workers.each(operator.add, add, items) is None  # left to the caller, not waited for
+    for done in held:
+        done()
+    deadline = time.perf_counter() + 5.0
+    while workers.each(operator.add, add, items) is None and time.perf_counter() < deadline:
+        time.sleep(0.01)  # the processes are let go a moment after their work is read
+    assert workers.each(operator.add, add, items) == list(range(1, 9))
+
+
 def test_one_piece_aside_with_no_processes_is_done_in_place() -> None:
     assert workers.count() == 0
     assert workers.aside(operator.add, 2, 3)() == 5

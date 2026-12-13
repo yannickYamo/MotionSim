@@ -223,6 +223,10 @@ def test_the_streamed_run_says_how_far_it_is_and_ends_on_the_same_answer(ws, bas
     assert "current.v_d" in sent and "current.err_q" not in sent and "current.limited" not in sent
     assert probes[-1]["series"]["t"][-1] > probes[0]["series"]["t"][-1]
     assert lines[-1] == {"status": 200, "body": dispatch("/api/control/run", request, ws)[1]}
+    # Asked whole, nobody draws the run on its way: none of its traces so far are made.
+    from motionsim.service.control import run_steps
+
+    assert list(run_steps(request, ws, watched=False)) == []
     # A request refused ends at once, as the plain address ends it.
     refused = list(routes.stream("/api/control/run", {**request, "fidelity": "exact"}, ws))
     assert len(refused) == 1 and refused[0]["status"] == 422 and refused[0]["body"]["field"] == "fidelity"

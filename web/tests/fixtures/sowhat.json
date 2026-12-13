@@ -1,0 +1,2083 @@
+{
+  "text": {
+    "example-gan": {
+      "budget": {
+        "holds": {
+          "supply": ["battery"]
+        },
+        "lines": [
+          {
+            "text": "{shaft_w} from {cells} cells means about {i_peak} peak in the motor on a {bus_v} bus.",
+            "when": {}
+          },
+          {
+            "text": "That low voltage is what makes the current, not the switching, the cost: every milliohm in the switch and the wiring is run time lost.",
+            "when": {
+              "lead": "conduction"
+            }
+          },
+          {
+            "text": "Every watt lost in the switch and the wiring is run time lost.",
+            "when": {
+              "lead": "switching"
+            }
+          },
+          {
+            "text": "Every watt lost in the switch and the wiring is run time lost.",
+            "when": {
+              "lead": "even"
+            }
+          },
+          {
+            "text": "One more cell would cut the current by about {cell_cut} but adds a cell to the handle.",
+            "when": {}
+          }
+        ]
+      },
+      "switch": {
+        "holds": {
+          "part": ["ours"]
+        },
+        "lines": [
+          {
+            "text": "A {v_class} GaN part on a {bus_v} bus.",
+            "when": {}
+          },
+          {
+            "text": "At {rpm} the motor's inductance is so low that a slow carrier leaves a rough current, and GaN switches at {khz} for {sw_w}, a little over half of what an 80 V silicon part pays.",
+            "when": {}
+          },
+          {
+            "text": "It is the dearer choice: at this carrier silicon still does the job, and GaN earns its price as the carrier climbs.",
+            "when": {}
+          }
+        ]
+      },
+      "motor": {
+        "holds": {
+          "kind": ["pmsm"],
+          "magnets": ["surface"]
+        },
+        "lines": [
+          {
+            "text": "{poles}-pole permanent-magnet at {rpm} and {torque}.",
+            "when": {}
+          },
+          {
+            "text": "Suction comes from tip speed, so a fan this small has to spin this fast.",
+            "when": {}
+          },
+          {
+            "text": "The price is a {f_el} electrical frequency, which is what forces the fast carrier and the fast control loop.",
+            "when": {}
+          }
+        ]
+      },
+      "supply": {
+        "holds": {
+          "supply": ["battery"]
+        },
+        "lines": [
+          {
+            "text": "The gates, the sensing and the controller take {supply_w} straight from the {bus_v} battery, for the whole of the run time.",
+            "when": {}
+          },
+          {
+            "text": "The high sides are bootstrapped from the {gate_v} rail, which costs almost nothing and holds because the motor never stands still under load.",
+            "when": {
+              "gate": "bootstrap"
+            }
+          },
+          {
+            "text": "Each high side has its own isolated bias: more parts, and it holds at any duty.",
+            "when": {
+              "gate": "isolated"
+            }
+          },
+          {
+            "text": "What would make it bad is the gates coming up before the logic: the rails are brought up in order.",
+            "when": {}
+          }
+        ]
+      },
+      "controller": {
+        "holds": {
+          "controller": ["standard"]
+        },
+        "lines": [
+          {
+            "text": "The current turns at {f_el}, so the control has only {steps_turn} steps in each turn of it.",
+            "when": {}
+          },
+          {
+            "text": "It runs every carrier period, {control_khz}, and that takes {cpu_load} of the processor.",
+            "when": {}
+          },
+          {
+            "text": "A slower chip would force a slower loop, and the estimator would lose the rotor at full speed.",
+            "when": {}
+          }
+        ]
+      },
+      "control": {
+        "holds": {
+          "scheme": ["sensorless_emf"]
+        },
+        "lines": [
+          {
+            "text": "Sensorless, from the back-EMF.",
+            "when": {}
+          },
+          {
+            "text": "No sensor survives or fits at this speed, and a fan is light at the start, so the blind start is short.",
+            "when": {}
+          },
+          {
+            "text": "The risk is a blocked inlet: the load changes suddenly, and the estimator must hold through it.",
+            "when": {}
+          }
+        ]
+      }
+    },
+    "example": {
+      "budget": {
+        "holds": {
+          "supply": ["mains"]
+        },
+        "lines": [
+          {
+            "text": "The drum needs {torque} at {rpm} in the spin, about {shaft_w}, from a {bus_v} link held by its PFC stage.",
+            "when": {
+              "front": "pfc"
+            }
+          },
+          {
+            "text": "The drum needs {torque} at {rpm} in the spin, about {shaft_w}, from a {bus_v} rectified mains link.",
+            "when": {
+              "front": "rectifier"
+            }
+          },
+          {
+            "text": "At that voltage the current is only {i_peak} peak, so the switches lose only {loss_w}.",
+            "when": {}
+          },
+          {
+            "text": "The budget is set by voltage: the spin's back-EMF climbs to {emf_v}, above the link, and that decides the {v_class} class.",
+            "when": {
+              "emf": "above"
+            }
+          },
+          {
+            "text": "The budget is set by voltage: the link and its overshoot, not the current, decide the {v_class} class.",
+            "when": {
+              "emf": "below"
+            }
+          }
+        ]
+      },
+      "front_end": {
+        "holds": {
+          "supply": ["mains"]
+        },
+        "lines": [
+          {
+            "text": "It shapes the mains current to a power factor of {pf} and holds the link at {bus_v}, which leaves the spin less field to weaken.",
+            "when": {
+              "front": "pfc"
+            }
+          },
+          {
+            "text": "It costs {fe_loss} and an inductor, in a machine sold on its price.",
+            "when": {
+              "front": "pfc"
+            }
+          },
+          {
+            "text": "A rectifier and a capacitor: the cheapest front end, with the link left to follow the mains near {bus_v}.",
+            "when": {
+              "front": "rectifier"
+            }
+          },
+          {
+            "text": "It draws its current in short peaks, at a power factor of {pf}; a PFC stage would shape it and hold the link higher for the spin.",
+            "when": {
+              "front": "rectifier"
+            }
+          }
+        ]
+      },
+      "switch": {
+        "holds": {
+          "part": ["ours"]
+        },
+        "lines": [
+          {
+            "text": "A {v_class} IGBT module with six switches and their driver in one package.",
+            "when": {}
+          },
+          {
+            "text": "At {i_peak} and {khz} its loss is small and split evenly between conduction and switching, and one module is the cheapest board.",
+            "when": {
+              "lead": "even"
+            }
+          },
+          {
+            "text": "At {i_peak} and {khz} its loss is small, about {lead_share} of it conduction, and one module is the cheapest board.",
+            "when": {
+              "lead": "conduction"
+            }
+          },
+          {
+            "text": "At {i_peak} and {khz} its loss is small, about {lead_share} of it switching, and one module is the cheapest board.",
+            "when": {
+              "lead": "switching"
+            }
+          },
+          {
+            "text": "A MOSFET would lose less at light load, which matters little in a product that runs an hour a day.",
+            "when": {}
+          }
+        ]
+      },
+      "motor": {
+        "holds": {
+          "kind": ["pmsm"],
+          "magnets": ["surface"]
+        },
+        "lines": [
+          {
+            "text": "Direct-drive permanent-magnet with {poles} poles.",
+            "when": {}
+          },
+          {
+            "text": "Many poles give the torque to tumble a wet load with no belt or gearbox to wear or make noise.",
+            "when": {}
+          },
+          {
+            "text": "The cost is a spin far above base speed: the field must be weakened, and if control is lost there the motor's voltage exceeds the link.",
+            "when": {
+              "emf": "above"
+            }
+          },
+          {
+            "text": "At this spin speed its voltage stays under the link, so no field is weakened and a lost control does the switches no harm.",
+            "when": {
+              "emf": "below"
+            }
+          }
+        ]
+      },
+      "supply": {
+        "holds": {
+          "supply": ["mains"],
+          "rail": ["flyback"]
+        },
+        "lines": [
+          {
+            "text": "A flyback steps the {bus_v} link down to {gate_v} for the gates and the relay and to the logic's rails: {supply_w}, whenever the machine is awake.",
+            "when": {}
+          },
+          {
+            "text": "The high sides are bootstrapped, the fewest parts on a board built to a price; each is charged again whenever its leg switches.",
+            "when": {
+              "gate": "bootstrap"
+            }
+          },
+          {
+            "text": "Each high side has its own isolated bias: more parts, and it holds at any duty.",
+            "when": {
+              "gate": "isolated"
+            }
+          }
+        ]
+      },
+      "controller": {
+        "holds": {
+          "controller": ["standard"]
+        },
+        "lines": [
+          {
+            "text": "The control step runs at {control_khz} and takes {cpu_load} of the processor, so a chip of the common class is enough for a washer.",
+            "when": {}
+          },
+          {
+            "text": "What it must have is a break input that stops the stage in hardware, for the spin, where the motor's voltage can pass the link.",
+            "when": {}
+          }
+        ]
+      },
+      "control": {
+        "holds": {
+          "scheme": ["foc_servo", "foc_high_speed"]
+        },
+        "lines": [
+          {
+            "text": "Field-oriented with a speed loop and field weakening.",
+            "when": {}
+          },
+          {
+            "text": "The same drive must reverse the drum gently at {req.wash} and hold {rpm} with an unbalanced load.",
+            "when": {}
+          },
+          {
+            "text": "Weakening is what reaches the spin; its limit is what protects the switches if the mains drops mid-spin.",
+            "when": {
+              "emf": "above"
+            }
+          }
+        ]
+      }
+    },
+    "example-mosfet": {
+      "budget": {
+        "holds": {
+          "supply": ["battery"]
+        },
+        "lines": [
+          {
+            "text": "{torque} at {rpm} is {shaft_w} at the motor from a {bus_v} bus, so {i_peak} peak.",
+            "when": {}
+          },
+          {
+            "text": "Staying under 60 V keeps the robot touch-safe, and the price is that current.",
+            "when": {
+              "touch": "safe"
+            }
+          },
+          {
+            "text": "Conduction is about {lead_share} of the {loss_w} lost, and the bus must also absorb what a braking joint returns.",
+            "when": {
+              "lead": "conduction"
+            }
+          },
+          {
+            "text": "The bus must also absorb what a braking joint returns.",
+            "when": {
+              "lead": "switching"
+            }
+          },
+          {
+            "text": "The bus must also absorb what a braking joint returns.",
+            "when": {
+              "lead": "even"
+            }
+          }
+        ]
+      },
+      "switch": {
+        "holds": {
+          "part": ["ours"]
+        },
+        "lines": [
+          {
+            "text": "{v_class} silicon MOSFETs, six discretes.",
+            "when": {}
+          },
+          {
+            "text": "{class_x} the bus voltage leaves room for the overshoot at {i_peak} and for the bus rising when the joint brakes.",
+            "when": {}
+          },
+          {
+            "text": "A 60 V part would conduct better but leaves almost no margin over the {v_charged} of a full battery.",
+            "when": {
+              "sixty": "tight"
+            }
+          }
+        ]
+      },
+      "motor": {
+        "holds": {
+          "kind": ["pmsm"],
+          "magnets": ["surface"]
+        },
+        "lines": [
+          {
+            "text": "Permanent-magnet servo through a gear.",
+            "when": {}
+          },
+          {
+            "text": "It gives the most torque for its mass, and the gear trades the motor's {rpm} for the joint's {req.torque}.",
+            "when": {}
+          },
+          {
+            "text": "The gear also multiplies the rotor's inertia at the joint, which limits how fast the arm can reverse.",
+            "when": {}
+          }
+        ]
+      },
+      "supply": {
+        "holds": {
+          "supply": ["battery"]
+        },
+        "lines": [
+          {
+            "text": "{supply_w} from the {bus_v} bus feeds the gates at {gate_v}, the encoder and the controller.",
+            "when": {}
+          },
+          {
+            "text": "The bus rises when the joint brakes, so the first converter is sized for the bus at its highest, not at its nominal.",
+            "when": {}
+          },
+          {
+            "text": "Bootstrapped high sides hold here because the stage keeps switching while the joint stands still.",
+            "when": {
+              "gate": "bootstrap"
+            }
+          },
+          {
+            "text": "Each high side has its own isolated bias: more parts, and it holds at any duty.",
+            "when": {
+              "gate": "isolated"
+            }
+          }
+        ]
+      },
+      "controller": {
+        "holds": {
+          "controller": ["standard"]
+        },
+        "lines": [
+          {
+            "text": "The joint's stiffness is the current loop's speed, so the step runs every carrier period, {control_khz}, and takes {cpu_load} of the processor.",
+            "when": {}
+          },
+          {
+            "text": "The room left is what the trajectory and the link to the robot's main computer run in; a chip with none makes a joint that lags its command.",
+            "when": {}
+          }
+        ]
+      },
+      "control": {
+        "holds": {
+          "scheme": ["servo_joint", "foc_servo"]
+        },
+        "lines": [
+          {
+            "text": "Field-oriented with an encoder: position, speed and current loops.",
+            "when": {}
+          },
+          {
+            "text": "The joint holds a load against gravity at standstill, which a sensorless scheme cannot do.",
+            "when": {}
+          },
+          {
+            "text": "Stiffness comes from the current loop's bandwidth, so the {khz} carrier sets how firm the joint feels.",
+            "when": {}
+          }
+        ]
+      }
+    },
+    "example-mosfet-40v": {
+      "budget": {
+        "holds": {
+          "supply": ["battery"]
+        },
+        "lines": [
+          {
+            "text": "{cells} cells give {bus_v} nominal and {v_charged} charged, and the pack sags under load.",
+            "when": {}
+          },
+          {
+            "text": "{torque} at {rpm} already takes {i_peak} peak, and a jammed bit is held at the motor's {i_limit} limit.",
+            "when": {}
+          },
+          {
+            "text": "The whole budget is current: the tool's power is what the pack and the switches can carry without overheating in the hand.",
+            "when": {}
+          }
+        ]
+      },
+      "switch": {
+        "holds": {
+          "part": ["ours"]
+        },
+        "lines": [
+          {
+            "text": "A {v_class} silicon MOSFET of very low on-resistance.",
+            "when": {}
+          },
+          {
+            "text": "Conduction is about {lead_share} of the {loss_w} lost, so on-resistance is the figure that matters, and {v_class} on a {v_charged} pack leaves room for the overshoot at stall current.",
+            "when": {
+              "lead": "conduction"
+            }
+          },
+          {
+            "text": "{v_class} on a {v_charged} pack leaves room for the overshoot at stall current.",
+            "when": {
+              "lead": "switching"
+            }
+          },
+          {
+            "text": "{v_class} on a {v_charged} pack leaves room for the overshoot at stall current.",
+            "when": {
+              "lead": "even"
+            }
+          },
+          {
+            "text": "A higher voltage class would only add resistance.",
+            "when": {}
+          }
+        ]
+      },
+      "motor": {
+        "holds": {
+          "kind": ["pmsm"],
+          "magnets": ["surface"]
+        },
+        "lines": [
+          {
+            "text": "Brushless permanent-magnet with Hall sensors.",
+            "when": {}
+          },
+          {
+            "text": "It starts straight into the work and runs near a stall, where there is no back-EMF to read.",
+            "when": {}
+          },
+          {
+            "text": "The sensors add three wires and a board, the price of a start that never fails.",
+            "when": {}
+          }
+        ]
+      },
+      "supply": {
+        "holds": {
+          "supply": ["battery"]
+        },
+        "lines": [
+          {
+            "text": "The pack sags at a stall and the gates still need their full {gate_v}, so the supply is sized for the pack at its lowest.",
+            "when": {}
+          },
+          {
+            "text": "It takes {supply_w}, nothing beside the motor; a gate driven low at stall current is how a tool's switches burn.",
+            "when": {}
+          },
+          {
+            "text": "The high sides are bootstrapped: the fewest parts in a handle with no room.",
+            "when": {
+              "gate": "bootstrap"
+            }
+          },
+          {
+            "text": "Each high side has its own isolated bias: more parts, and it holds at any duty.",
+            "when": {
+              "gate": "isolated"
+            }
+          }
+        ]
+      },
+      "controller": {
+        "holds": {
+          "controller": ["standard"]
+        },
+        "lines": [
+          {
+            "text": "Torque control on the Hall sensors is light work: {cpu_load} of the processor at {control_khz}.",
+            "when": {}
+          },
+          {
+            "text": "What matters is its break input, which cuts the current in hardware within a period when the bit jams, before the code has seen it.",
+            "when": {}
+          }
+        ]
+      },
+      "control": {
+        "holds": {
+          "scheme": ["foc_torque"]
+        },
+        "lines": [
+          {
+            "text": "Torque control on the Hall sensors.",
+            "when": {}
+          },
+          {
+            "text": "The trigger asks a torque and the work sets the speed.",
+            "when": {}
+          },
+          {
+            "text": "The current limit is the real design choice: it decides both the tool's punch and whether the pack and the switches survive a jammed bit.",
+            "when": {}
+          }
+        ]
+      }
+    },
+    "example-mosfet-80v": {
+      "budget": {
+        "holds": {
+          "supply": ["battery"]
+        },
+        "lines": [
+          {
+            "text": "{cells} cells give {bus_v}: the highest voltage the airframe carries, to keep current and wire weight down.",
+            "when": {}
+          },
+          {
+            "text": "{torque} at {rpm} is about {shaft_w} per motor at {i_peak} peak.",
+            "when": {}
+          },
+          {
+            "text": "Every watt lost is flight time, and every gram of heatsink is payload.",
+            "when": {}
+          }
+        ]
+      },
+      "switch": {
+        "holds": {
+          "part": ["ours"]
+        },
+        "lines": [
+          {
+            "text": "{v_class} silicon MOSFETs at {khz}.",
+            "when": {}
+          },
+          {
+            "text": "The motor's inductance is only {l_motor}, so a slow carrier would leave a rough current and hot magnets.",
+            "when": {}
+          },
+          {
+            "text": "The fast carrier makes switching about {lead_share} of the {loss_w} lost, which is the case for GaN if weight allows the cost.",
+            "when": {
+              "lead": "switching"
+            }
+          },
+          {
+            "text": "The fast carrier makes switching as large as conduction in the {loss_w} lost, which is the case for GaN if weight allows the cost.",
+            "when": {
+              "lead": "even"
+            }
+          },
+          {
+            "text": "Even so, conduction is about {lead_share} of the {loss_w} lost, so on-resistance still counts for more than switching speed.",
+            "when": {
+              "lead": "conduction"
+            }
+          }
+        ]
+      },
+      "motor": {
+        "holds": {
+          "kind": ["pmsm"],
+          "magnets": ["surface"]
+        },
+        "lines": [
+          {
+            "text": "Brushless permanent-magnet with surface magnets and {poles} poles.",
+            "when": {}
+          },
+          {
+            "text": "It gives the highest power for its mass.",
+            "when": {}
+          },
+          {
+            "text": "The low inductance that makes it light is also what demands the fast carrier and a fast current loop.",
+            "when": {}
+          }
+        ]
+      },
+      "supply": {
+        "holds": {
+          "supply": ["battery"]
+        },
+        "lines": [
+          {
+            "text": "Each motor's drive takes {supply_w} from the {bus_v} battery for its gates, its sensing and its controller: flight time, like every other watt.",
+            "when": {}
+          },
+          {
+            "text": "The high sides are bootstrapped, because every part here is weight.",
+            "when": {
+              "gate": "bootstrap"
+            }
+          },
+          {
+            "text": "Each high side has its own isolated bias: more parts and more weight, and it holds at any duty.",
+            "when": {
+              "gate": "isolated"
+            }
+          },
+          {
+            "text": "The battery falls through the flight, so the gates' {gate_v} must hold with the pack nearly empty.",
+            "when": {}
+          }
+        ]
+      },
+      "controller": {
+        "holds": {
+          "controller": ["standard"]
+        },
+        "lines": [
+          {
+            "text": "At {f_el} electrical the sensorless loop runs every carrier period, {control_khz}, and takes {cpu_load} of the processor.",
+            "when": {}
+          },
+          {
+            "text": "A chip that cannot finish its step in a period delays the thrust, and the airframe's stability rests on how fast thrust follows the command.",
+            "when": {}
+          }
+        ]
+      },
+      "control": {
+        "holds": {
+          "scheme": ["sensorless_emf"]
+        },
+        "lines": [
+          {
+            "text": "Sensorless, from the back-EMF.",
+            "when": {}
+          },
+          {
+            "text": "No sensor to weigh or fail, and a propeller is light at the start.",
+            "when": {}
+          },
+          {
+            "text": "What matters in flight is how fast thrust follows the command, so the loop's bandwidth is a flight-stability figure, not only an efficiency one.",
+            "when": {}
+          }
+        ]
+      }
+    },
+    "example-sic": {
+      "budget": {
+        "holds": {
+          "supply": ["mains"]
+        },
+        "lines": [
+          {
+            "text": "The compressor takes {torque} at {rpm}, about {shaft_w}, from a {bus_v} link at {i_peak} peak.",
+            "when": {}
+          },
+          {
+            "text": "It runs for hours at part load, so seasonal efficiency counts more than the peak.",
+            "when": {}
+          },
+          {
+            "text": "Drawing {mains_w} from the mains for hours, it shapes its current with a PFC stage, which holds the link at {bus_v}.",
+            "when": {
+              "front": "pfc"
+            }
+          },
+          {
+            "text": "A unit that draws this from the mains for hours is usually given a PFC stage, which would lift the link and hold it.",
+            "when": {
+              "front": "rectifier"
+            }
+          }
+        ]
+      },
+      "front_end": {
+        "holds": {
+          "supply": ["mains"]
+        },
+        "lines": [
+          {
+            "text": "The compressor draws {mains_w} for hours, so its mains current is shaped, here to a power factor of {pf}.",
+            "when": {
+              "front": "pfc"
+            }
+          },
+          {
+            "text": "It holds the link at {bus_v} whatever the mains does, and its {fe_loss} counts in the season's efficiency beside the inverter's {loss_w}.",
+            "when": {
+              "front": "pfc"
+            }
+          },
+          {
+            "text": "A rectifier and a capacitor: nothing switches, and the link follows the mains near {bus_v}.",
+            "when": {
+              "front": "rectifier"
+            }
+          },
+          {
+            "text": "Its current comes in short peaks, at a power factor of {pf}, which a unit running for hours is usually not allowed.",
+            "when": {
+              "front": "rectifier"
+            }
+          }
+        ]
+      },
+      "switch": {
+        "holds": {
+          "part": ["ours"]
+        },
+        "lines": [
+          {
+            "text": "A {v_class} SiC MOSFET where most units use a 600 V IGBT module.",
+            "when": {}
+          },
+          {
+            "text": "At part load a MOSFET conducts with no fixed voltage drop, so it loses less across the season.",
+            "when": {}
+          },
+          {
+            "text": "Here switching is {sw_w} of the {loss_w} lost, so the carrier frequency is the lever: lower it and the loss falls, at the price of noise.",
+            "when": {
+              "lead": "switching"
+            }
+          },
+          {
+            "text": "Here conduction is {cond_w} of the {loss_w} lost, so on-resistance is the lever, more than the carrier frequency.",
+            "when": {
+              "lead": "conduction"
+            }
+          },
+          {
+            "text": "Here the {loss_w} lost is split evenly between conduction and switching, so the carrier frequency and on-resistance count alike.",
+            "when": {
+              "lead": "even"
+            }
+          }
+        ]
+      },
+      "motor": {
+        "holds": {
+          "kind": ["pmsm"],
+          "magnets": ["interior"]
+        },
+        "lines": [
+          {
+            "text": "Permanent-magnet with buried magnets, sealed in the compressor.",
+            "when": {}
+          },
+          {
+            "text": "It gives the best efficiency over the wide speed range a variable-speed unit uses.",
+            "when": {}
+          },
+          {
+            "text": "Sealed in refrigerant it can carry no sensor and cannot be serviced, so it must be protected from demagnetising at a hot stall.",
+            "when": {}
+          }
+        ]
+      },
+      "supply": {
+        "holds": {
+          "supply": ["mains"],
+          "rail": ["flyback"]
+        },
+        "lines": [
+          {
+            "text": "A flyback off the {bus_v} link makes {gate_v} for the gates and the relay and the logic's rails: {supply_w}, drawn for every hour the unit runs.",
+            "when": {}
+          },
+          {
+            "text": "Each high side has its own isolated bias with a negative turn-off voltage, which a fast switch needs to stay off through its own edges.",
+            "when": {
+              "gate": "isolated"
+            }
+          },
+          {
+            "text": "The high sides are bootstrapped: the fewest parts, with no negative voltage to hold a fast switch off.",
+            "when": {
+              "gate": "bootstrap"
+            }
+          }
+        ]
+      },
+      "controller": {
+        "holds": {
+          "controller": ["fast"]
+        },
+        "lines": [
+          {
+            "text": "The compressor runs for hours at a steady speed, so its loop gains nothing from hurry: it runs at {control_khz}.",
+            "when": {}
+          },
+          {
+            "text": "The faster class is here for the arithmetic of a buried-magnet motor run with no sensor, which takes about {cpu_load} of its period.",
+            "when": {}
+          }
+        ]
+      },
+      "control": {
+        "holds": {
+          "scheme": ["sensorless_emf"]
+        },
+        "lines": [
+          {
+            "text": "Sensorless field-oriented, started open loop.",
+            "when": {}
+          },
+          {
+            "text": "The start is the weak point: the compressor may start against pressure, and a failed start must be detected and retried.",
+            "when": {}
+          },
+          {
+            "text": "Once running, the estimator holds from low speed to the top.",
+            "when": {}
+          }
+        ]
+      }
+    },
+    "example-sic-module": {
+      "budget": {
+        "holds": {
+          "supply": ["battery"]
+        },
+        "lines": [
+          {
+            "text": "{torque} at {rpm} is {shaft_w} from a battery of {bus_v}, at {i_peak} peak.",
+            "when": {}
+          },
+          {
+            "text": "{bus_v} halves the current of a 400 V car for the same power, which halves the cable and speeds charging.",
+            "when": {
+              "traction": "high"
+            }
+          },
+          {
+            "text": "The price is a {v_class} switch class and more demanding insulation.",
+            "when": {
+              "traction": "high"
+            }
+          },
+          {
+            "text": "At {bus_v} the current is twice that of an 800 V car for the same power: a heavier cable and slower charging, for a lower switch class and easier insulation.",
+            "when": {
+              "traction": "low"
+            }
+          }
+        ]
+      },
+      "switch": {
+        "holds": {
+          "part": ["ours"]
+        },
+        "lines": [
+          {
+            "text": "A {v_class} SiC module.",
+            "when": {}
+          },
+          {
+            "text": "Most driving is at part load, where SiC loses far less than an IGBT, and that is range.",
+            "when": {}
+          },
+          {
+            "text": "Switching is {sw_w} of the {loss_w} lost, so the modulation scheme is worth as much as the part: clamping the legs cuts it by about half.",
+            "when": {
+              "lead": "switching",
+              "pwm": "continuous"
+            }
+          },
+          {
+            "text": "The {loss_w} lost is split evenly between conduction and switching, so the modulation scheme still counts: clamping the legs cuts the switching by about half.",
+            "when": {
+              "lead": "even",
+              "pwm": "continuous"
+            }
+          },
+          {
+            "text": "Conduction is {cond_w} of the {loss_w} lost, so the part's on-resistance is worth more than the modulation scheme.",
+            "when": {
+              "lead": "conduction",
+              "pwm": "continuous"
+            }
+          },
+          {
+            "text": "The legs are clamped in turn, which cuts the switching by about half: it is {sw_w} of the {loss_w} lost.",
+            "when": {
+              "pwm": "clamped"
+            }
+          }
+        ]
+      },
+      "motor": {
+        "holds": {
+          "kind": ["pmsm"],
+          "magnets": ["interior"]
+        },
+        "lines": [
+          {
+            "text": "Permanent-magnet with buried magnets and {poles} poles.",
+            "when": {}
+          },
+          {
+            "text": "It gives the highest torque and efficiency for its size, with a wide field-weakening range for motorway speed.",
+            "when": {}
+          },
+          {
+            "text": "The magnets keep generating when the inverter is off, which makes a fault at speed the case the design must survive.",
+            "when": {}
+          }
+        ]
+      },
+      "supply": {
+        "holds": {
+          "supply": ["battery"],
+          "rail": ["flyback"]
+        },
+        "lines": [
+          {
+            "text": "The control supplies come off the {bus_v} battery through a flyback, {supply_w} in all.",
+            "when": {}
+          },
+          {
+            "text": "Each high side has its own isolated bias, which a module at this voltage needs: its gate is held off with a negative voltage.",
+            "when": {
+              "gate": "isolated"
+            }
+          },
+          {
+            "text": "The high sides are bootstrapped: the fewest parts, with no negative voltage to hold the gates off.",
+            "when": {
+              "gate": "bootstrap"
+            }
+          },
+          {
+            "text": "A drive that loses this supply at speed loses control of a motor that is still generating, so it is the one supply that must hold through a fault.",
+            "when": {}
+          }
+        ]
+      },
+      "controller": {
+        "holds": {
+          "controller": ["standard"]
+        },
+        "lines": [
+          {
+            "text": "Torque control deep in field weakening runs every carrier period, {control_khz}, and takes {cpu_load} of the processor.",
+            "when": {}
+          },
+          {
+            "text": "In a car the controller is also a safety part: its break input opens the stage in hardware, without waiting for the code.",
+            "when": {}
+          }
+        ]
+      },
+      "control": {
+        "holds": {
+          "scheme": ["foc_torque"]
+        },
+        "lines": [
+          {
+            "text": "Field-oriented torque control with a resolver, deep into field weakening.",
+            "when": {}
+          },
+          {
+            "text": "The pedal asks a torque and the road sets the speed.",
+            "when": {}
+          },
+          {
+            "text": "Torque accuracy at high speed depends on knowing the rotor angle well, hence the resolver.",
+            "when": {}
+          }
+        ]
+      }
+    },
+    "unit": {
+      "pack": {
+        "holds": {},
+        "lines": [
+          {
+            "text": "{cells} {chem} cells make about {pack_v} and hold {kwh}: {run_h} at the {load_kw} the loads take.",
+            "when": {}
+          },
+          {
+            "text": "It gives up to {i_out}, about {pack_kw}, which is what carries a motor's start.",
+            "when": {}
+          },
+          {
+            "text": "Cold or full it takes back less than its {i_in}, and that is when power coming back needs somewhere else to go.",
+            "when": {}
+          }
+        ]
+      },
+      "boost": {
+        "holds": {},
+        "lines": [
+          {
+            "text": "The pack sits near {pack_v} and falls as it empties, and {v_ll} line to line needs {need_v} on the bus at the least.",
+            "when": {}
+          },
+          {
+            "text": "The boost holds {bus_v} whatever the charge, so the inverter never runs short of voltage.",
+            "when": {}
+          },
+          {
+            "text": "Every kilowatt-hour the unit delivers passes through it, so its loss is paid on all of them.",
+            "when": {}
+          }
+        ]
+      },
+      "inverter": {
+        "holds": {},
+        "lines": [
+          {
+            "text": "It makes {v_ll}, {hz} three-phase for the outlets, rated {kva}.",
+            "when": {}
+          },
+          {
+            "text": "The rating must cover more than the {load_kw} drawn: at a power factor of {pf} the loads take {load_kva}, and a {motor_kw} motor started across the line asks several times its own rating for a moment.",
+            "when": {
+              "motor": "yes"
+            }
+          },
+          {
+            "text": "The rating must cover more than the {load_kw} drawn: at a power factor of {pf} the loads take {load_kva}.",
+            "when": {
+              "motor": "no"
+            }
+          },
+          {
+            "text": "What would make it bad is one heavily loaded phase, which heats one leg while the rating looks unused.",
+            "when": {}
+          }
+        ]
+      },
+      "loads": {
+        "holds": {},
+        "lines": [
+          {
+            "text": "{load_kw} at a power factor of {pf} is what the unit is sized to run.",
+            "when": {}
+          },
+          {
+            "text": "The {motor_kw} motor started across the line sets the surge the inverter must carry.",
+            "when": {
+              "motor": "yes"
+            }
+          },
+          {
+            "text": "Its power factor counts as much as its kilowatts, since the inverter is rated in kVA.",
+            "when": {
+              "motor": "no"
+            }
+          },
+          {
+            "text": "The {back_kw} coming back from the loads sets what the pack, or the bus resistor, must take.",
+            "when": {
+              "back": "yes"
+            }
+          }
+        ]
+      },
+      "charger": {
+        "holds": {},
+        "lines": [
+          {
+            "text": "{chargers} chargers of {charger_kw} share a {inlet_kw} AC point: slow, and found on any site.",
+            "when": {}
+          },
+          {
+            "text": "The {fast_kw} DC fast inlet goes straight onto the pack, where the cells' {i_in}, not the inlet, decides how fast it fills.",
+            "when": {
+              "fast": "cells"
+            }
+          },
+          {
+            "text": "The {fast_kw} DC fast inlet goes straight onto the pack, inside the {i_in} the cells accept.",
+            "when": {
+              "fast": "inlet"
+            }
+          },
+          {
+            "text": "Cold cells accept less still, so a winter fill takes longer than the figures on the inlet say.",
+            "when": {}
+          }
+        ]
+      },
+      "aux": {
+        "holds": {},
+        "lines": [
+          {
+            "text": "{aux_w} off the bus runs the unit's own fans and controller.",
+            "when": {}
+          },
+          {
+            "text": "Its {aux_ah} 12 V battery is what wakes the unit after it has stood asleep, so the sleep drain decides how long it can be left.",
+            "when": {}
+          },
+          {
+            "text": "If this supply fails, every other stage is blind.",
+            "when": {}
+          }
+        ]
+      },
+      "resistor": {
+        "holds": {},
+        "lines": [
+          {
+            "text": "When the loads send power back and the cells are cold or full, the bus has nowhere to put it and rises.",
+            "when": {}
+          },
+          {
+            "text": "The resistor burns that power, up to the {back_kw} the loads return.",
+            "when": {
+              "back": "yes"
+            }
+          },
+          {
+            "text": "Without it the unit trips off in the middle of a braking load.",
+            "when": {}
+          }
+        ]
+      }
+    },
+    "home_battery": {
+      "pack": {
+        "holds": {},
+        "lines": [
+          {
+            "text": "{cells} {chem} cells make about {pack_v} and hold {kwh}, against the {home_kwh} the home takes in a day.",
+            "when": {}
+          },
+          {
+            "text": "It moves the roof's noon surplus to the evening, and gives up to {i_out}, about {pack_kw}.",
+            "when": {}
+          },
+          {
+            "text": "What wears it is cycling: a full cycle a day is what its life is counted in.",
+            "when": {}
+          }
+        ]
+      },
+      "boost": {
+        "holds": {},
+        "lines": [
+          {
+            "text": "The pack sits near {pack_v}; a {v_ll} grid needs {need_v} and more on the bus.",
+            "when": {}
+          },
+          {
+            "text": "The boost holds {bus_v}, {boost_x} the pack's voltage, and carries the battery's power both ways: out in the evening, in when the roof gives more than the home takes.",
+            "when": {}
+          },
+          {
+            "text": "A step that steep costs efficiency, and it is paid twice on every stored kilowatt-hour.",
+            "when": {}
+          }
+        ]
+      },
+      "inverter": {
+        "holds": {},
+        "lines": [
+          {
+            "text": "{kva} on the grid at {v_ll}, {hz}.",
+            "when": {}
+          },
+          {
+            "text": "It sets how much the home draws from sun and battery at once, and how much it may send out: up to {export_kw}.",
+            "when": {
+              "grid": "yes"
+            }
+          },
+          {
+            "text": "With the grid gone it carries the {backup_kw} of backup loads alone, holding the voltage itself: the harder duty.",
+            "when": {
+              "grid": "yes"
+            }
+          },
+          {
+            "text": "No grid stands behind it, so it alone holds the voltage for every load.",
+            "when": {
+              "grid": "no"
+            }
+          }
+        ]
+      },
+      "loads": {
+        "holds": {},
+        "lines": [
+          {
+            "text": "The home takes {home_kwh} a day, up to {load_kw} at once.",
+            "when": {}
+          },
+          {
+            "text": "What the roof gives beyond that goes to the pack, then to the grid, up to {export_kw}.",
+            "when": {
+              "grid": "yes"
+            }
+          },
+          {
+            "text": "Through a cut, {backup_kw} of backup loads run for {outage_h} on what the pack holds.",
+            "when": {
+              "grid": "yes"
+            }
+          },
+          {
+            "text": "With no grid, what the sun does not give comes from the pack.",
+            "when": {
+              "grid": "no"
+            }
+          }
+        ]
+      },
+      "solar": {
+        "holds": {},
+        "lines": [
+          {
+            "text": "{modules} modules of {module_w} in {strings}: {array_kw} at their best.",
+            "when": {}
+          },
+          {
+            "text": "Their own stage holds the array at the voltage it gives most at, and steps that up to the {bus_v} bus.",
+            "when": {}
+          },
+          {
+            "text": "The string's length is the risk: on the coldest morning its voltage must stay under what the stage stands, and on the hottest day above what it needs to track.",
+            "when": {}
+          }
+        ]
+      }
+    },
+    "string_inverter": {
+      "pack": {
+        "holds": {},
+        "lines": [
+          {
+            "text": "{cells} {chem} cells make about {pack_v} and hold {kwh}, against {home_kwh} a day for the site.",
+            "when": {}
+          },
+          {
+            "text": "It takes up to {i_in} from the array at noon and gives up to {i_out} in the evening.",
+            "when": {}
+          },
+          {
+            "text": "A pack small beside the array fills early, and the rest of the day's sun goes to the grid or is turned away.",
+            "when": {}
+          }
+        ]
+      },
+      "boost": {
+        "holds": {},
+        "lines": [
+          {
+            "text": "It lifts the pack's {pack_v} to the {bus_v} bus the array and the inverter share.",
+            "when": {}
+          },
+          {
+            "text": "The battery's power crosses it both ways, in at noon and out in the evening, so its loss is paid twice on every stored kilowatt-hour.",
+            "when": {}
+          },
+          {
+            "text": "It runs in {phases} phases to share the current and smooth what the cells see.",
+            "when": {}
+          }
+        ]
+      },
+      "inverter": {
+        "holds": {},
+        "lines": [
+          {
+            "text": "{kva} on the grid at {v_ll}, {hz}: it must pass the array's {array_kw} at noon and the site's {load_kw} peak.",
+            "when": {}
+          },
+          {
+            "text": "What it may send out is held to {export_kw}; sun beyond that is stored or turned away.",
+            "when": {
+              "grid": "yes"
+            }
+          },
+          {
+            "text": "With the grid gone it carries {backup_kw} of backup loads alone.",
+            "when": {
+              "grid": "yes"
+            }
+          },
+          {
+            "text": "No grid stands behind it, so it alone holds the voltage for every load.",
+            "when": {
+              "grid": "no"
+            }
+          }
+        ]
+      },
+      "loads": {
+        "holds": {},
+        "lines": [
+          {
+            "text": "The site takes {home_kwh} a day, up to {load_kw} at once.",
+            "when": {}
+          },
+          {
+            "text": "The array feeds it first, then the pack, then the grid, up to {export_kw} sent out.",
+            "when": {
+              "grid": "yes"
+            }
+          },
+          {
+            "text": "Through a cut, {backup_kw} of backup loads run for {outage_h} on what the pack holds.",
+            "when": {
+              "grid": "yes"
+            }
+          },
+          {
+            "text": "With no grid, what the sun does not give comes from the pack.",
+            "when": {
+              "grid": "no"
+            }
+          }
+        ]
+      },
+      "solar": {
+        "holds": {},
+        "lines": [
+          {
+            "text": "{modules} modules of {module_w} in {strings}: {array_kw} at their best, the source the product is built around.",
+            "when": {}
+          },
+          {
+            "text": "Its tracking stage holds each string at the voltage it gives most at and steps it up to the {bus_v} bus.",
+            "when": {}
+          },
+          {
+            "text": "The string's length is the risk: on the coldest morning its voltage must stay under what the stage stands, and on the hottest day above what it needs to track.",
+            "when": {}
+          }
+        ]
+      }
+    },
+    "power_station": {
+      "pack": {
+        "holds": {},
+        "lines": [
+          {
+            "text": "{cells} {chem} cells make only {pack_v} and hold {kwh}: {run_h} at {load_kw}.",
+            "when": {}
+          },
+          {
+            "text": "At that voltage the {kva} outlet draws about {i_full} from the cells, against the {i_out} they give.",
+            "when": {}
+          },
+          {
+            "text": "Current, not energy, is what a larger outlet would run out of first.",
+            "when": {}
+          }
+        ]
+      },
+      "boost": {
+        "holds": {},
+        "lines": [
+          {
+            "text": "{pack_v} must become {bus_v} for a {v_ll} outlet: a step of {boost_x}.",
+            "when": {}
+          },
+          {
+            "text": "It runs in {phases} phases to share the cells' current.",
+            "when": {}
+          },
+          {
+            "text": "Its loss comes straight out of a small pack, so its efficiency is run time.",
+            "when": {}
+          }
+        ]
+      },
+      "inverter": {
+        "holds": {},
+        "lines": [
+          {
+            "text": "{kva} at {v_ll}, {hz}: a household outlet's worth.",
+            "when": {}
+          },
+          {
+            "text": "No grid stands behind it, so it alone holds the voltage when a load switches on.",
+            "when": {}
+          },
+          {
+            "text": "Its limit is the surge: a tool or a compressor asks several times its rating to start.",
+            "when": {}
+          }
+        ]
+      },
+      "loads": {
+        "holds": {},
+        "lines": [
+          {
+            "text": "{load_kw} at a power factor of {pf} is what the outlet is sized to run.",
+            "when": {}
+          },
+          {
+            "text": "There is no grid behind it: what the sun does not give comes from the pack.",
+            "when": {}
+          },
+          {
+            "text": "A load larger than this empties the pack sooner than its {run_h}, before it trips anything.",
+            "when": {}
+          }
+        ]
+      },
+      "solar": {
+        "holds": {},
+        "lines": [
+          {
+            "text": "{modules} panels of {module_w} in series, {array_kw} at their best, on the station's solar input.",
+            "when": {}
+          },
+          {
+            "text": "Its stage holds the panels at the voltage they give most at, and steps that up to the {bus_v} bus.",
+            "when": {}
+          },
+          {
+            "text": "Against {kwh} in the pack, {array_kw} of panels decides how many hours of sun a refill takes.",
+            "when": {}
+          }
+        ]
+      }
+    }
+  },
+  "designs": {
+    "example": {
+      "part": {
+        "id": "example",
+        "name": "made-up 600 V IGBT",
+        "technology": "Si IGBT",
+        "v_max": 600.0
+      },
+      "supply": "mains",
+      "motor": {
+        "magnets": "surface",
+        "pole_pairs": 24,
+        "kv": 3.077,
+        "l": 0.03,
+        "rs": 4,
+        "i_max": 8.5
+      },
+      "conditions": {
+        "v_dc": 390,
+        "rpm": 1400,
+        "torque": 2.76,
+        "f_khz": 16.0
+      },
+      "requirements": [
+        {
+          "key": "drum.load",
+          "value": 8,
+          "unit": "kg dry"
+        },
+        {
+          "key": "drum.spin",
+          "value": 1400,
+          "unit": "rpm"
+        },
+        {
+          "key": "drum.wash",
+          "value": 45,
+          "unit": "rpm"
+        },
+        {
+          "key": "drum.mains",
+          "value": 230,
+          "unit": "V"
+        }
+      ],
+      "candidate": {
+        "i_peak": 1.359,
+        "result": {
+          "loss": 4.943,
+          "conduction": 2.372,
+          "switching": 2.571
+        }
+      },
+      "aux": {
+        "drawn": 2.846,
+        "gate": "bootstrap",
+        "rails": [
+          {
+            "kind": "flyback",
+            "v_out": 15
+          }
+        ]
+      },
+      "controller": {
+        "chosen": {
+          "id": "made_up",
+          "step": {
+            "load": 0.3511
+          }
+        },
+        "scheme": {
+          "id": "foc_high_speed",
+          "f_control": 32000
+        }
+      },
+      "front": {
+        "chosen": "boost",
+        "choices": [
+          {
+            "id": "rectifier",
+            "shapes": false
+          },
+          {
+            "id": "boost",
+            "shapes": true
+          },
+          {
+            "id": "interleaved",
+            "shapes": true
+          },
+          {
+            "id": "totem_pole",
+            "shapes": true
+          }
+        ],
+        "result": {
+          "p_in": 432.7,
+          "loss": 12.03,
+          "power_factor": 1.0
+        }
+      }
+    },
+    "example-mosfet": {
+      "part": {
+        "id": "example-mosfet",
+        "name": "made-up 100 V MOSFET",
+        "technology": "Si MOSFET",
+        "v_max": 100.0
+      },
+      "supply": "battery",
+      "motor": {
+        "magnets": "surface",
+        "pole_pairs": 7,
+        "kv": 78.12,
+        "l": 7.071e-5,
+        "rs": 0.02525,
+        "i_max": 63.36
+      },
+      "conditions": {
+        "v_dc": 48,
+        "rpm": 3000,
+        "torque": 4.74,
+        "f_khz": 20.0
+      },
+      "requirements": [
+        {
+          "key": "joint.torque",
+          "value": 151,
+          "unit": "N·m"
+        },
+        {
+          "key": "joint.speed",
+          "value": 20,
+          "unit": "rpm"
+        },
+        {
+          "key": "joint.hold",
+          "value": 2,
+          "unit": "s"
+        }
+      ],
+      "candidate": {
+        "i_peak": 44.78,
+        "result": {
+          "loss": 22.99,
+          "conduction": 16.87,
+          "switching": 6.119
+        }
+      },
+      "aux": {
+        "drawn": 2.187,
+        "gate": "bootstrap",
+        "rails": [
+          {
+            "kind": "buck",
+            "v_out": 10
+          }
+        ]
+      },
+      "controller": {
+        "chosen": {
+          "id": "made_up",
+          "step": {
+            "load": 0.1935
+          }
+        },
+        "scheme": {
+          "id": "servo_joint",
+          "f_control": 20000
+        }
+      }
+    },
+    "example-mosfet-40v": {
+      "part": {
+        "id": "example-mosfet-40v",
+        "name": "made-up 40 V MOSFET",
+        "technology": "Si MOSFET",
+        "v_max": 40.0
+      },
+      "supply": "battery",
+      "motor": {
+        "magnets": "surface",
+        "pole_pairs": 7,
+        "kv": 208.3,
+        "l": 2.188e-5,
+        "rs": 0.007813,
+        "i_max": 76.81
+      },
+      "conditions": {
+        "v_dc": 18,
+        "rpm": 3000,
+        "torque": 2.16,
+        "f_khz": 20.0
+      },
+      "requirements": [
+        {
+          "key": "tool.speed",
+          "value": 3000,
+          "unit": "rpm"
+        },
+        {
+          "key": "tool.stall",
+          "value": 2.05,
+          "unit": "N·m"
+        },
+        {
+          "key": "tool.rest",
+          "value": 1,
+          "unit": "s"
+        },
+        {
+          "key": "tool.cells",
+          "value": 5,
+          "unit": "cells"
+        }
+      ],
+      "candidate": {
+        "i_peak": 54.41,
+        "result": {
+          "loss": 17.41,
+          "conduction": 11.99,
+          "switching": 5.415
+        }
+      },
+      "aux": {
+        "drawn": 2.034,
+        "gate": "bootstrap",
+        "rails": [
+          {
+            "kind": "buck",
+            "v_out": 10
+          }
+        ]
+      },
+      "controller": {
+        "chosen": {
+          "id": "made_up",
+          "step": {
+            "load": 0.09706
+          }
+        },
+        "scheme": {
+          "id": "foc_torque",
+          "f_control": 20000
+        }
+      }
+    },
+    "example-mosfet-80v": {
+      "part": {
+        "id": "example-mosfet-80v",
+        "name": "made-up 80 V MOSFET",
+        "technology": "Si MOSFET",
+        "v_max": 80.0
+      },
+      "supply": "battery",
+      "motor": {
+        "magnets": "surface",
+        "pole_pairs": 2,
+        "kv": 1408,
+        "l": 3.5e-5,
+        "rs": 0.012,
+        "i_max": 41
+      },
+      "conditions": {
+        "v_dc": 44.4,
+        "rpm": 50000,
+        "torque": 0.202,
+        "f_khz": 48.0
+      },
+      "requirements": [
+        {
+          "key": "drone.weight",
+          "value": 3.5,
+          "unit": "kg"
+        },
+        {
+          "key": "drone.cells",
+          "value": 12,
+          "unit": "cells"
+        },
+        {
+          "key": "drone.minutes",
+          "value": 10,
+          "unit": "min"
+        }
+      ],
+      "candidate": {
+        "i_peak": 34.75,
+        "result": {
+          "loss": 22.48,
+          "conduction": 9.365,
+          "switching": 13.12
+        }
+      },
+      "aux": {
+        "drawn": 2.187,
+        "gate": "bootstrap",
+        "rails": [
+          {
+            "kind": "buck",
+            "v_out": 10
+          }
+        ]
+      },
+      "controller": {
+        "chosen": {
+          "id": "made_up",
+          "step": {
+            "load": 0.4729
+          }
+        },
+        "scheme": {
+          "id": "sensorless_emf",
+          "f_control": 48000
+        }
+      }
+    },
+    "example-gan": {
+      "part": {
+        "id": "example-gan",
+        "name": "made-up 100 V GaN transistor",
+        "technology": "GaN HEMT",
+        "v_max": 100.0
+      },
+      "supply": "battery",
+      "motor": {
+        "magnets": "surface",
+        "pole_pairs": 1,
+        "kv": 4960,
+        "l": 2e-5,
+        "rs": 0.012,
+        "i_max": 25
+      },
+      "conditions": {
+        "v_dc": 25.2,
+        "rpm": 100000,
+        "torque": 0.0405,
+        "f_khz": 40.0
+      },
+      "requirements": [
+        {
+          "key": "vacuum.power",
+          "value": 215,
+          "unit": "W"
+        },
+        {
+          "key": "vacuum.speed",
+          "value": 80000,
+          "unit": "rpm"
+        },
+        {
+          "key": "vacuum.minutes",
+          "value": 30,
+          "unit": "min"
+        },
+        {
+          "key": "vacuum.cells",
+          "value": 7,
+          "unit": "cells"
+        }
+      ],
+      "candidate": {
+        "i_peak": 24.29,
+        "result": {
+          "loss": 6.179,
+          "conduction": 5.426,
+          "switching": 0.7533
+        }
+      },
+      "aux": {
+        "drawn": 1.909,
+        "gate": "bootstrap",
+        "rails": [
+          {
+            "kind": "buck",
+            "v_out": 5
+          }
+        ]
+      },
+      "controller": {
+        "chosen": {
+          "id": "made_up",
+          "step": {
+            "load": 0.3941
+          }
+        },
+        "scheme": {
+          "id": "sensorless_emf",
+          "f_control": 40000
+        }
+      }
+    },
+    "example-sic": {
+      "part": {
+        "id": "example-sic",
+        "name": "made-up 650 V SiC MOSFET",
+        "technology": "SiC MOSFET",
+        "v_max": 650.0
+      },
+      "supply": "mains",
+      "motor": {
+        "magnets": "interior",
+        "pole_pairs": 3,
+        "kv": 18.46,
+        "rs": 0.9,
+        "i_max": 6,
+        "ld": 0.008,
+        "lq": 0.016
+      },
+      "conditions": {
+        "v_dc": 390,
+        "rpm": 4200,
+        "torque": 2.05,
+        "f_khz": 20.0
+      },
+      "requirements": [
+        {
+          "key": "compressor.cooling",
+          "value": 3.5,
+          "unit": "kW"
+        },
+        {
+          "key": "compressor.fast",
+          "value": 4200,
+          "unit": "rpm"
+        },
+        {
+          "key": "compressor.hold",
+          "value": 2400,
+          "unit": "rpm"
+        },
+        {
+          "key": "compressor.mains",
+          "value": 230,
+          "unit": "V"
+        }
+      ],
+      "candidate": {
+        "i_peak": 4.342,
+        "result": {
+          "loss": 12.45,
+          "conduction": 2.879,
+          "switching": 9.575
+        }
+      },
+      "aux": {
+        "drawn": 2.609,
+        "gate": "isolated",
+        "rails": [
+          {
+            "kind": "flyback",
+            "v_out": 18
+          }
+        ]
+      },
+      "controller": {
+        "chosen": {
+          "id": "made_up_fast",
+          "step": {
+            "load": 0.2846
+          }
+        },
+        "scheme": {
+          "id": "sensorless_emf",
+          "f_control": 20000
+        }
+      },
+      "front": {
+        "chosen": "totem_pole",
+        "choices": [
+          {
+            "id": "rectifier",
+            "shapes": false
+          },
+          {
+            "id": "boost",
+            "shapes": true
+          },
+          {
+            "id": "interleaved",
+            "shapes": true
+          },
+          {
+            "id": "totem_pole",
+            "shapes": true
+          }
+        ],
+        "result": {
+          "p_in": 961.4,
+          "loss": 21.88,
+          "power_factor": 1.0
+        }
+      }
+    },
+    "example-sic-module": {
+      "part": {
+        "id": "example-sic-module",
+        "name": "made-up 1200 V SiC module",
+        "technology": "SiC MOSFET",
+        "v_max": 1200.0
+      },
+      "supply": "battery",
+      "motor": {
+        "magnets": "interior",
+        "pole_pairs": 4,
+        "kv": 7.03,
+        "rs": 0.032,
+        "i_max": 187.5,
+        "ld": 0.0005333,
+        "lq": 0.001333
+      },
+      "conditions": {
+        "v_dc": 800,
+        "rpm": 4500,
+        "torque": 156,
+        "f_khz": 20.0
+      },
+      "requirements": [
+        {
+          "key": "vehicle.mass",
+          "value": 1800,
+          "unit": "kg"
+        },
+        {
+          "key": "vehicle.speed",
+          "value": 110,
+          "unit": "km/h"
+        },
+        {
+          "key": "vehicle.hill",
+          "value": 8,
+          "unit": "%"
+        }
+      ],
+      "candidate": {
+        "i_peak": 120.8,
+        "result": {
+          "loss": 324.6,
+          "conduction": 124.4,
+          "switching": 200.2
+        }
+      },
+      "aux": {
+        "drawn": 5.258,
+        "gate": "isolated",
+        "rails": [
+          {
+            "kind": "flyback",
+            "v_out": 15
+          }
+        ]
+      },
+      "controller": {
+        "chosen": {
+          "id": "made_up",
+          "step": {
+            "load": 0.5335
+          }
+        },
+        "scheme": {
+          "id": "foc_torque",
+          "f_control": 20000
+        }
+      }
+    }
+  }
+}

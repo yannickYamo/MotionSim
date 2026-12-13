@@ -230,6 +230,8 @@ def test_the_routes_read_beside_an_answer_wait_and_the_answers_do_not(ws, monkey
     assert turned == ["answering", "answering", "beside"]
     # Every address read beside an answer is one the routes answer at.
     assert set(routes.ROUTES) >= routes.BESIDE
+    # The bench day is one of them: it keeps no search standing while it is rehearsed.
+    assert "/api/bench/plan" in routes.BESIDE
 
 
 def test_an_answer_asked_a_moment_after_is_stood_for(monkeypatch) -> None:

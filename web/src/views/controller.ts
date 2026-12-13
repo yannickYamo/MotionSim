@@ -10,7 +10,8 @@ import { app } from "../store";
 import { controllerAnswer, type Answer, type Family, type Own } from "./controllerask";
 import { anotherBody, bringBody, ownBody, stepState, type Way } from "./controllerways";
 import { pick, wireController } from "./controllerpress";
-import { ACCEPTS, actsDoor } from "./blockacts";
+import { ACCEPTS, actsDoor, type Ours } from "./blockacts";
+import { driveWhy, withOwn } from "./whyfigures";
 
 // The shared row of the design view (blocks.ts, the journey's): the same shape, until it is merged.
 export type BlockId = "budget" | "switch" | "motor" | "supply" | "controller" | "control";
@@ -101,13 +102,13 @@ function spec(c: Family | Own, pwmBits: number | null | undefined): string {
 }
 
 /** What ours is, and why: the door's two lines (its core is in its figures). */
-function oursOf(answer: Answer | null, refused: string): { what: string; why: string } {
+function oursOf(answer: Answer | null, refused: string): Ours {
   if (!answer) return { what: "The controller for this design", why: refused || "Working out the controller…" };
   const p = answer.proposed;
-  return {
-    what: `${p.name}, ${p.clock_mhz} MHz`,
-    why: `${sentence(p.why ?? "Fits this design with margin")}.`,
-  };
+  const why = `${sentence(p.why ?? "Fits this design with margin")}.`;
+  // The faster class is proposed for a reason of this design's: said after the application's.
+  const own = p.id === MADE_UP_FAST ? why : "";
+  return { what: `${p.name}, ${p.clock_mhz} MHz`, why, soWhat: withOwn(driveWhy("controller", null), own) };
 }
 
 /** Under ours: the controller in use and its figures (the made-up one proposed, or the one chosen). */

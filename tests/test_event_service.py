@@ -62,6 +62,14 @@ def test_every_trace_is_there_and_finite(answers, key) -> None:
         assert e["v_peak"] >= body["v_dc"] * 0.99
 
 
+def test_asked_without_the_datasheets_test_the_event_is_the_same_and_only_that_is_left_out(ws) -> None:
+    key = "example-sic-module"  # the made-up part whose datasheet gives switching times
+    asked = {**design.starting_setup(key, ws), "device": key}
+    whole = ask(ws, "/api/event", asked)["body"]
+    assert whole["datasheet"]["rows"]
+    assert ask(ws, "/api/event", {**asked, "event": {"datasheet": False}})["body"] == {**whole, "datasheet": None}
+
+
 def test_each_figure_nobody_gave_is_named_as_assumed(answers) -> None:
     body = answers["example-mosfet"][2]["body"]
     said = {a["field"]: a["text"] for a in body["assumed"]}

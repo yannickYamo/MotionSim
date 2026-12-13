@@ -152,6 +152,17 @@ describe("the bench's place", () => {
     expect(place.querySelector("h3")!.textContent).toBe("Bench rehearsal");
   });
 
+  it("says what runs while the day is on its way, and promises no time for it", () => {
+    ui.benchWanted = true;
+    res.loading.add("benchplan");
+    renderPanel();
+    const said = $("#bench-place .waiting")!.textContent;
+    expect(said).toContain("Rehearsing your first bench day: its tests run in simulation, side by side.");
+    expect(said).not.toMatch(/takes|about/i);
+    res.loading.delete("benchplan");
+    ui.benchWanted = false;
+  });
+
   it("lists the tests the bench is to be set for first, each setting in one press, then the rest in order", () => {
     res.bench = plan();
     renderPanel();

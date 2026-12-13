@@ -2,6 +2,7 @@
 
 Writes into web/public/engine/:
 - motionsim.zip: the Python package, as the page loads it into its own copy of Python;
+- written.zip: the C sources and the firmware project the package writes out, unpacked beside it;
 - setup.json: what the first screen needs, so the forms can be drawn before the engine is up;
 - pyodide/: the Python runtime itself, copied from the pinned npm package, so that the code
   the page runs is served with the page and from nowhere else. The numerical libraries stay
@@ -24,8 +25,23 @@ ROOT = Path(__file__).resolve().parents[2]
 PACKAGE = ROOT / "src" / "motionsim"
 OUT = ROOT / "web" / "public" / "engine"
 SKIP = {"webui", "__pycache__"}
+# The C sources and the firmware project the Design Pack writes out: read as files by the engine.
+WRITTEN_OUT = PACKAGE / "control" / "codegen"
 RUNTIME = ROOT / "web" / "node_modules" / "pyodide"
 CORE = ("pyodide.js", "pyodide.asm.js", "pyodide.asm.wasm", "python_stdlib.zip")
+
+# A fixed date keeps an archive the same from one build to the next.
+DATE = (2026, 1, 1, 0, 0, 0)
+
+
+def archive(name: str, files: list[Path]) -> None:
+    """Write the files into one archive, each under its place in the package."""
+    with zipfile.ZipFile(OUT / name, "w", zipfile.ZIP_DEFLATED) as z:
+        for path in files:
+            info = zipfile.ZipInfo(str(Path("motionsim") / path.relative_to(PACKAGE)), DATE)
+            info.compress_type = zipfile.ZIP_DEFLATED
+            z.writestr(info, path.read_bytes())
+
 
 sys.path.insert(0, str(ROOT / "src"))
 from motionsim import page  # noqa: E402
@@ -54,12 +70,13 @@ def main() -> None:
         for p in PACKAGE.rglob("*")
         if p.is_file() and not SKIP.intersection(p.relative_to(PACKAGE).parts) and p.suffix in {".py", ".yaml"}
     )
-    with zipfile.ZipFile(OUT / "motionsim.zip", "w", zipfile.ZIP_DEFLATED) as z:
-        for path in files:
-            # A fixed date keeps the archive the same from one build to the next.
-            info = zipfile.ZipInfo(str(Path("motionsim") / path.relative_to(PACKAGE)), (2026, 1, 1, 0, 0, 0))
-            info.compress_type = zipfile.ZIP_DEFLATED
-            z.writestr(info, path.read_bytes())
+    archive("motionsim.zip", files)
+    written = sorted(
+        p
+        for p in WRITTEN_OUT.rglob("*")
+        if p.is_file() and not SKIP.intersection(p.relative_to(PACKAGE).parts) and p.suffix not in {".py", ".yaml"}
+    )
+    archive("written.zip", written)
     with tempfile.TemporaryDirectory() as folder:
         setup = page.setup(page.Workspace(Path(folder)))
     setup["can_read"] = False

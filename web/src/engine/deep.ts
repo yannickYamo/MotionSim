@@ -13,7 +13,6 @@ import { shown } from "../shown";
 import { app, designNow, draw, focused, invalidate, res, ui } from "../store";
 import { refusalOf } from "../wording";
 import { equipment } from "../bench/set";
-import { searchSettled } from "./searching";
 
 /** The answers asked for again by a later pass while an earlier asking was still out. */
 const askedAgain = new Set<string>();
@@ -170,15 +169,11 @@ async function labResults(run: Run, req: ReturnType<typeof request> & { device: 
 async function benchResults(run: Run, req: ReturnType<typeof request> & { device: string }): Promise<void> {
   if ((app.state.tab !== "limits" && !ui.benchWanted) || res.bench !== null) return;
   const body = { ...req, load: motionRequest(app.state).load, equipment: equipment() };
-  // After the search for the load it carries: on the one engine the two would each take both's time.
+  // Beside the search for the load it carries: the engine runs the bench day's simulations on
+  // its worker processes, so neither waits for the other.
   await run(
     "benchplan",
-    (stop) =>
-      searchSettled(stop).then(() => {
-        res.started.set("benchplan", Date.now()); // its time is its own, not the wait's
-        if (app.state.step === RESULTS) draw.panel(true);
-        return api.benchPlan(body, stop);
-      }),
+    (stop) => api.benchPlan(body, stop),
     (v) => (res.bench = v),
   );
 }

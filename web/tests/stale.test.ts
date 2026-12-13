@@ -9,7 +9,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("../src/api", async (original) => {
   const real = await original<typeof import("../src/api")>();
   const names = ["stage", "proposal", "cycle", "suggest", "loads", "fit", "map", "recommend", "capability", "report"];
-  names.push("addDevice", "setup", "event");
+  names.push("addDevice", "setup", "event", "benchPlan", "loadProposal");
   const api = Object.fromEntries(names.map((n) => [n, vi.fn(() => new Promise(() => undefined))]));
   return { ...real, api: { ...api, mode: () => "server", keeps: () => true, forget: vi.fn(), remember: vi.fn() } };
 });
@@ -21,6 +21,7 @@ import { applyState } from "../src/actions/setup";
 import { schedule, scheduleDeep } from "../src/engine";
 import { deep } from "../src/engine/deep";
 import { presetsFor } from "../src/engine/loads";
+import { propose } from "../src/engine/proposed";
 import { suggestFor } from "../src/engine/suggest";
 import { ev, openEvent } from "../src/eventask";
 import { eventNow, setSpan, spanOf } from "../src/eventplot/spans";
@@ -32,7 +33,7 @@ import { shown } from "../src/shown";
 import { initial } from "../src/state";
 import type { State } from "../src/state";
 import { LOAD, RESULTS } from "../src/steps";
-import { app, res, ui, verdictOf, focused } from "../src/store";
+import { app, designNow, res, ui, verdictOf, focused } from "../src/store";
 import { connect, frame, renderPanel, topBar } from "../src/views/render";
 import { loadResults } from "../src/views/resultsload";
 
@@ -139,6 +140,25 @@ describe("the motion of the design", () => {
     await settle();
     expect(mock.cycle).toHaveBeenCalled();
     expect(verdictOf(focused()!).motion).not.toBe("pending");
+  });
+});
+
+describe("the bench day", () => {
+  it("is asked the moment its place is seen, beside the search for the load margin", async () => {
+    answered();
+    res.resultsOf = designNow();
+    Object.assign(res, { cycle: answers.cycle, advised: [], capable: {}, lab: {}, bench: null });
+    ui.benchWanted = true;
+    for (const n of ["benchPlan", "loadProposal"]) mock[n].mockImplementation(() => new Promise(() => undefined));
+    void propose("washing_machine", () => undefined);
+    void deep();
+    await settle();
+    expect(mock.benchPlan).toHaveBeenCalledTimes(1);
+    expect(res.loading.has("benchplan")).toBe(true);
+    // And the search is not kept back by it: asked with the bench day still out.
+    await new Promise((r) => setTimeout(r, 300));
+    expect(mock.loadProposal).toHaveBeenCalledTimes(1);
+    ui.benchWanted = false;
   });
 });
 

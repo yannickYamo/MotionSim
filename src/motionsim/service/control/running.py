@@ -575,11 +575,15 @@ def prepared(data: dict, workspace: Workspace) -> Ready:
     )
 
 
-def _traced(ready: Ready, plant: Plant) -> Generator[dict, None, Trace]:
-    """The run through the kernel, each stretch said as it finishes: what it leaves behind."""
+def _traced(ready: Ready, plant: Plant, watched: bool) -> Generator[dict, None, Trace]:
+    """The run through the kernel, each stretch said as it finishes: what it leaves behind.
+    Unwatched, nothing is said: the traces so far, thinned again at every stretch, are up
+    to a fifth of a long run's work, and only whoever draws the run on its way reads them."""
     kernel = ready.kernel(ready.compiled, ready.ctx, plant, ready.inverter, ready.planned.test)
     try:
         for share in kernel.steps():
+            if not watched:
+                continue
             yield {
                 "progress": share,
                 "t": plant.time,
@@ -598,7 +602,9 @@ def _traced(ready: Ready, plant: Plant) -> Generator[dict, None, Trace]:
     return kernel.trace()
 
 
-def execute(data: dict, workspace: Workspace, ready: Ready | None = None) -> Generator[dict, None, Ran]:
+def execute(
+    data: dict, workspace: Workspace, ready: Ready | None = None, watched: bool = True
+) -> Generator[dict, None, Ran]:
     """A test run under a scheme, as far as the losses: each stretch said as it finishes. A
     run that would take longer than a run may is refused before it starts, by the sampling
     instants it would go through."""
@@ -615,7 +621,7 @@ def execute(data: dict, workspace: Workspace, ready: Ready | None = None) -> Gen
     if ready.instants <= MOST_STEPS and ready.seconds > RUN_BUDGET and not long_start:
         raise over(ready.seconds, RUN_BUDGET, ready.instants, "the run goes through")
     plant = Plant(machine, planned.shaft.inertia, planned.shaft.load, planned.held, inverter.r_on, ready.coupling)
-    trace = yield from _traced(ready, plant)
+    trace = yield from _traced(ready, plant, watched)
     device, op = rest["device"], rest["op"]
     found = cost(device, trace, op)
     _sound(found.result)
@@ -912,7 +918,9 @@ def _start(ran: Ran) -> dict:
     return still | {"omega_m": float(test.initial.get("omega_m", 0.0))}
 
 
-def run_steps(data: dict, workspace: Workspace, ready: Ready | None = None) -> Generator[dict, None, dict]:
+def run_steps(
+    data: dict, workspace: Workspace, ready: Ready | None = None, watched: bool = True
+) -> Generator[dict, None, dict]:
     """A test run under a scheme: each stretch said as it finishes, and the answer returned. A
     run already made `ready` is taken as it is."""
     from motionsim.service.shapes import _result, level_of
@@ -920,7 +928,7 @@ def run_steps(data: dict, workspace: Workspace, ready: Ready | None = None) -> G
     notes = shape("run", data)
     points = _count(data.get("points", 500), "points", low=10, high=MOST_POINTS, field="points")
     controller = mcu.carried(data.get("controller"))  # refused here, before a run, where it cannot be one
-    ran = yield from execute(data, workspace, ready)
+    ran = yield from execute(data, workspace, ready, watched)
     ran.rest["taken"] += notes
     design, rest, trace, found, test = ran.design, ran.rest, ran.trace, ran.found, ran.planned.test
     device, op = rest["device"], rest["op"]
@@ -979,7 +987,7 @@ def run_steps(data: dict, workspace: Workspace, ready: Ready | None = None) -> G
 
 def run(data: dict, workspace: Workspace) -> dict:
     """The answer of a run, its progress left unsaid."""
-    steps = run_steps(data, workspace)
+    steps = run_steps(data, workspace, watched=False)
     while True:
         try:
             next(steps)

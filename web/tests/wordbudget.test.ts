@@ -37,9 +37,10 @@ function firstLayer(root: Element = document.querySelector("#panel")!): number {
   for (const el of panel.querySelectorAll("details:not([open])")) {
     for (const child of [...el.children]) if (child.tagName !== "SUMMARY") child.remove();
   }
-  // A menu shut in its popover is not read until it is opened.
+  // A menu shut in its popover is not read until it is opened; an unseen copy that only holds a
+  // place's room (inert) is never read.
   for (const el of panel.querySelectorAll(
-    'svg, [role="tooltip"], .sr, .sr-only, [hidden], select, option, template, [popover]',
+    'svg, [role="tooltip"], .sr, .sr-only, [hidden], [inert], select, option, template, [popover]',
   )) {
     el.remove();
   }

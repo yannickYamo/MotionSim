@@ -13,6 +13,7 @@
       "state": "robot joint: own part beside",
       "check": "moved",
       "measured": "49 px",
+      "sometimes": true,
       "reason": "a second part read from a file brings the chooser of which part is on the drawing, above the figures: the answer to the user's own act, which comes once the file is read (D310)"
     },
     {
@@ -20,6 +21,7 @@
       "state": "robot joint: own part beside",
       "check": "moved",
       "measured": "85 px",
+      "sometimes": true,
       "reason": "a second part read from a file brings the chooser of which part is on the drawing, above the figures: the answer to the user's own act, which comes once the file is read (D310)"
     },
     {
@@ -29,6 +31,350 @@
       "measured": "87 px",
       "sometimes": true,
       "reason": "the same as at 1440 px; seen in two walks of four, by when the path's answer lands against the press (D310)"
+    },
+    {
+      "width": 390,
+      "state": "washing machine: design",
+      "check": "moved",
+      "measured": "48 px",
+      "sometimes": true,
+      "reason": "the page's own answer to the press, in one redraw: the step changes and the next one is drawn. In a phone's single column what stands under it moves far, and it is counted when the redraw lands later than the press's own moment"
+    },
+    {
+      "width": 390,
+      "state": "washing machine: design, front end open",
+      "check": "moved",
+      "measured": "220 px",
+      "sometimes": true,
+      "reason": "the page's own answer to the press, in one redraw: a door of the design opens and the page follows it. In a phone's single column what stands under it moves far, and it is counted when the redraw lands later than the press's own moment"
+    },
+    {
+      "width": 390,
+      "state": "washing machine: design, switch open",
+      "check": "moved",
+      "measured": "289 px",
+      "sometimes": true,
+      "reason": "the page's own answer to the press, in one redraw: a door of the design opens and the page follows it. In a phone's single column what stands under it moves far, and it is counted when the redraw lands later than the press's own moment"
+    },
+    {
+      "width": 390,
+      "state": "washing machine: answer",
+      "check": "moved",
+      "measured": "480 px",
+      "sometimes": true,
+      "reason": "the page's own answer to the press, in one redraw: the answer is judged again and the drawing, which stands under the verdict on a phone, is drawn again under it. In a phone's single column what stands under it moves far, and it is counted when the redraw lands later than the press's own moment"
+    },
+    {
+      "width": 390,
+      "state": "washing machine: answer, 5 K warmer",
+      "check": "moved",
+      "measured": "455 px",
+      "sometimes": true,
+      "reason": "the page's own answer to the press, in one redraw: the answer is judged again and the drawing, which stands under the verdict on a phone, is drawn again under it. In a phone's single column what stands under it moves far, and it is counted when the redraw lands later than the press's own moment"
+    },
+    {
+      "width": 390,
+      "state": "washing machine: answer, 5 K warmer",
+      "check": "cls",
+      "measured": "0.068",
+      "sometimes": true,
+      "reason": "taking another converter draws its answer anew, and its chart stands far down a phone's single column"
+    },
+    {
+      "width": 390,
+      "state": "washing machine: answer, front end swapped",
+      "check": "moved",
+      "measured": "22 px",
+      "sometimes": true,
+      "reason": "while the answer is worked out, its line of stages takes one more line on a phone as a stage is ticked"
+    },
+    {
+      "width": 390,
+      "state": "robot joint: applications",
+      "check": "moved",
+      "measured": "624 px",
+      "sometimes": true,
+      "reason": "the page's own answer to the press, in one redraw: the step changes and the next one is drawn. In a phone's single column what stands under it moves far, and it is counted when the redraw lands later than the press's own moment"
+    },
+    {
+      "width": 390,
+      "state": "robot joint: practice",
+      "check": "moved",
+      "measured": "177 px",
+      "sometimes": true,
+      "reason": "the page's own answer to the press, in one redraw: the step changes and the next one is drawn. In a phone's single column what stands under it moves far, and it is counted when the redraw lands later than the press's own moment"
+    },
+    {
+      "width": 390,
+      "state": "robot joint: design",
+      "check": "moved",
+      "measured": "36 px",
+      "sometimes": true,
+      "reason": "the controller's door says its verdict in up to three lines on a phone once the controller is judged; one line is held for it"
+    },
+    {
+      "width": 390,
+      "state": "robot joint: design, the switch's other ways",
+      "check": "moved",
+      "measured": "439 px",
+      "sometimes": true,
+      "reason": "the page's own answer to the press, in one redraw: the block's other ways open above its figures. In a phone's single column what stands under it moves far, and it is counted when the redraw lands later than the press's own moment"
+    },
+    {
+      "width": 390,
+      "state": "robot joint: design, control open",
+      "check": "moved",
+      "measured": "302 px",
+      "sometimes": true,
+      "reason": "the page's own answer to the press, in one redraw: a door of the design opens and the page follows it. In a phone's single column what stands under it moves far, and it is counted when the redraw lands later than the press's own moment"
+    },
+    {
+      "width": 390,
+      "state": "robot joint: answer, 5 K warmer",
+      "check": "moved",
+      "measured": "455 px",
+      "sometimes": true,
+      "reason": "the page's own answer to the press, in one redraw: the answer is judged again and the drawing, which stands under the verdict on a phone, is drawn again under it. In a phone's single column what stands under it moves far, and it is counted when the redraw lands later than the press's own moment"
+    },
+    {
+      "width": 390,
+      "state": "robot joint: answer, own inverter part",
+      "check": "moved",
+      "measured": "22 px",
+      "sometimes": true,
+      "reason": "while the answer is worked out, its line of stages takes one more line on a phone as a stage is ticked"
+    },
+    {
+      "width": 390,
+      "state": "cordless tool: design",
+      "check": "moved",
+      "measured": "36 px",
+      "sometimes": true,
+      "reason": "the controller's door says its verdict in up to three lines on a phone once the controller is judged; one line is held for it"
+    },
+    {
+      "width": 390,
+      "state": "cordless tool: design, switch open",
+      "check": "moved",
+      "measured": "241 px",
+      "sometimes": true,
+      "reason": "the page's own answer to the press, in one redraw: a door of the design opens and the page follows it. In a phone's single column what stands under it moves far, and it is counted when the redraw lands later than the press's own moment"
+    },
+    {
+      "width": 390,
+      "state": "cordless tool: design, supply open",
+      "check": "moved",
+      "measured": "199 px",
+      "sometimes": true,
+      "reason": "the page's own answer to the press, in one redraw: a door of the design opens and the page follows it. In a phone's single column what stands under it moves far, and it is counted when the redraw lands later than the press's own moment"
+    },
+    {
+      "width": 390,
+      "state": "cordless tool: design, controller open",
+      "check": "moved",
+      "measured": "317 px",
+      "sometimes": true,
+      "reason": "the page's own answer to the press, in one redraw: a door of the design opens and the page follows it. In a phone's single column what stands under it moves far, and it is counted when the redraw lands later than the press's own moment"
+    },
+    {
+      "width": 390,
+      "state": "cordless tool: answer, the control lab",
+      "check": "moved",
+      "measured": "73 px",
+      "sometimes": true,
+      "reason": "the page's own answer to the press, in one redraw: a place under the verdict opens. In a phone's single column what stands under it moves far, and it is counted when the redraw lands later than the press's own moment"
+    },
+    {
+      "width": 390,
+      "state": "cordless tool: answer, 5 K warmer",
+      "check": "moved",
+      "measured": "455 px",
+      "sometimes": true,
+      "reason": "the page's own answer to the press, in one redraw: the answer is judged again and the drawing, which stands under the verdict on a phone, is drawn again under it. In a phone's single column what stands under it moves far, and it is counted when the redraw lands later than the press's own moment"
+    },
+    {
+      "width": 390,
+      "state": "vacuum: practice",
+      "check": "moved",
+      "measured": "177 px",
+      "sometimes": true,
+      "reason": "the page's own answer to the press, in one redraw: the step changes and the next one is drawn. In a phone's single column what stands under it moves far, and it is counted when the redraw lands later than the press's own moment"
+    },
+    {
+      "width": 390,
+      "state": "vacuum: design",
+      "check": "moved",
+      "measured": "48 px",
+      "sometimes": true,
+      "reason": "the page's own answer to the press, in one redraw: the step changes and the next one is drawn. In a phone's single column what stands under it moves far, and it is counted when the redraw lands later than the press's own moment"
+    },
+    {
+      "width": 390,
+      "state": "vacuum: design, the switch's other ways",
+      "check": "moved",
+      "measured": "439 px",
+      "sometimes": true,
+      "reason": "the page's own answer to the press, in one redraw: the block's other ways open above its figures. In a phone's single column what stands under it moves far, and it is counted when the redraw lands later than the press's own moment"
+    },
+    {
+      "width": 390,
+      "state": "vacuum: design, motor open",
+      "check": "moved",
+      "measured": "164 px",
+      "sometimes": true,
+      "reason": "the page's own answer to the press, in one redraw: a door of the design opens and the page follows it. In a phone's single column what stands under it moves far, and it is counted when the redraw lands later than the press's own moment"
+    },
+    {
+      "width": 390,
+      "state": "vacuum: answer, 5 K warmer",
+      "check": "moved",
+      "measured": "22 px",
+      "sometimes": true,
+      "reason": "while the answer is worked out, its line of stages takes one more line on a phone as a stage is ticked"
+    },
+    {
+      "width": 390,
+      "state": "drone: design",
+      "check": "moved",
+      "measured": "36 px",
+      "sometimes": true,
+      "reason": "the controller's door says its verdict in up to three lines on a phone once the controller is judged; one line is held for it"
+    },
+    {
+      "width": 390,
+      "state": "drone: design, motor open",
+      "check": "moved",
+      "measured": "164 px",
+      "sometimes": true,
+      "reason": "the page's own answer to the press, in one redraw: a door of the design opens and the page follows it. In a phone's single column what stands under it moves far, and it is counted when the redraw lands later than the press's own moment"
+    },
+    {
+      "width": 390,
+      "state": "drone: design, controller open",
+      "check": "moved",
+      "measured": "58 px",
+      "sometimes": true,
+      "reason": "the page's own answer to the press, in one redraw: a door of the design opens and the page follows it. In a phone's single column what stands under it moves far, and it is counted when the redraw lands later than the press's own moment"
+    },
+    {
+      "width": 390,
+      "state": "drone: answer, 5 K warmer",
+      "check": "moved",
+      "measured": "455 px",
+      "sometimes": true,
+      "reason": "the page's own answer to the press, in one redraw: the answer is judged again and the drawing, which stands under the verdict on a phone, is drawn again under it. In a phone's single column what stands under it moves far, and it is counted when the redraw lands later than the press's own moment"
+    },
+    {
+      "width": 390,
+      "state": "compressor: design",
+      "check": "moved",
+      "measured": "19 px",
+      "sometimes": true,
+      "reason": "a tile under the drawing takes a second line on a phone when the loss figures arrive"
+    },
+    {
+      "width": 390,
+      "state": "compressor: design, switch open",
+      "check": "moved",
+      "measured": "310 px",
+      "sometimes": true,
+      "reason": "the page's own answer to the press, in one redraw: a door of the design opens and the page follows it. In a phone's single column what stands under it moves far, and it is counted when the redraw lands later than the press's own moment"
+    },
+    {
+      "width": 390,
+      "state": "compressor: design, supply open",
+      "check": "moved",
+      "measured": "199 px",
+      "sometimes": true,
+      "reason": "the page's own answer to the press, in one redraw: a door of the design opens and the page follows it. In a phone's single column what stands under it moves far, and it is counted when the redraw lands later than the press's own moment"
+    },
+    {
+      "width": 390,
+      "state": "compressor: answer, 5 K warmer",
+      "check": "moved",
+      "measured": "22 px",
+      "sometimes": true,
+      "reason": "while the answer is worked out, its line of stages takes one more line on a phone as a stage is ticked"
+    },
+    {
+      "width": 390,
+      "state": "compressor: answer, 5 K warmer",
+      "check": "cls",
+      "measured": "0.068",
+      "sometimes": true,
+      "reason": "while the answer is worked out, its line of stages takes one more line on a phone as a stage is ticked"
+    },
+    {
+      "width": 390,
+      "state": "compressor: answer, front end swapped",
+      "check": "moved",
+      "measured": "22 px",
+      "sometimes": true,
+      "reason": "while the answer is worked out, its line of stages takes one more line on a phone as a stage is ticked"
+    },
+    {
+      "width": 390,
+      "state": "electric car: applications",
+      "check": "moved",
+      "measured": "20 px",
+      "sometimes": true,
+      "reason": "a tile under the drawing takes a second line on a phone when the loss figures arrive"
+    },
+    {
+      "width": 390,
+      "state": "electric car: practice",
+      "check": "moved",
+      "measured": "177 px",
+      "sometimes": true,
+      "reason": "the page's own answer to the press, in one redraw: the step changes and the next one is drawn. In a phone's single column what stands under it moves far, and it is counted when the redraw lands later than the press's own moment"
+    },
+    {
+      "width": 390,
+      "state": "electric car: design",
+      "check": "moved",
+      "measured": "36 px",
+      "sometimes": true,
+      "reason": "the controller's door says its verdict in up to three lines on a phone once the controller is judged; one line is held for it"
+    },
+    {
+      "width": 390,
+      "state": "electric car: answer, 5 K warmer",
+      "check": "moved",
+      "measured": "455 px",
+      "sometimes": true,
+      "reason": "the page's own answer to the press, in one redraw: the answer is judged again and the drawing, which stands under the verdict on a phone, is drawn again under it. In a phone's single column what stands under it moves far, and it is counted when the redraw lands later than the press's own moment"
+    },
+    {
+      "width": 390,
+      "state": "unit: practice",
+      "check": "moved",
+      "measured": "177 px",
+      "sometimes": true,
+      "reason": "the page's own answer to the press, in one redraw: the step changes and the next one is drawn. In a phone's single column what stands under it moves far, and it is counted when the redraw lands later than the press's own moment"
+    },
+    {
+      "width": 390,
+      "state": "unit: boost removed",
+      "check": "moved",
+      "measured": "85 px",
+      "sometimes": true,
+      "reason": "the page's own answer to the press, in one redraw: the supply's path is drawn again without, or with, the stage changed. In a phone's single column what stands under it moves far, and it is counted when the redraw lands later than the press's own moment"
+    },
+    {
+      "width": 390,
+      "state": "unit: answer, a dual active bridge taken",
+      "check": "cls",
+      "measured": "0.174",
+      "sometimes": true,
+      "reason": "taking another converter draws its answer anew, and its chart stands far down a phone's single column"
+    },
+    {
+      "width": 390,
+      "state": "unit: design",
+      "check": "moved",
+      "measured": "18 px",
+      "sometimes": true,
+      "reason": "the page's own answer to the press, in one redraw: the step changes and the next one is drawn. In a phone's single column what stands under it moves far, and it is counted when the redraw lands later than the press's own moment"
     }
   ]
 }
