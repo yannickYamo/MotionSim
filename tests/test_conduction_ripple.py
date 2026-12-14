@@ -29,7 +29,8 @@ def role(bottom: float, top: float, middle: bool = False) -> Role:
 def fine(bottom: float, top: float) -> float:
     """W, the mean of |i|·drop(|i|) at 10 000 points along the triangle."""
     current = np.abs(np.linspace(bottom, top, 10_000))
-    return float(np.trapezoid(current * drop(current), dx=1 / 9_999))
+    lost = current * drop(current)
+    return float((lost[:-1] + lost[1:]).sum() / 2 / 9_999)  # the trapezoid rule, written out
 
 
 @pytest.mark.parametrize(("bottom", "top"), [(6.0, 10.0), (1.0, 10.0), (0.0, 10.0), (9.9, 10.0)])
