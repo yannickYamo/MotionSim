@@ -8,8 +8,9 @@ Five checks, each said as pass, fail or not run with the reason and the seconds 
 - the C replayed: the pack's C compiled on this machine and run on the samples recorded beside
   it, within the replay's own tolerances (not run where there is no C compiler);
 - the bench plan made again by the bench twin from the pack's own request gives each test the
-  same pass or fail;
+  same verdict (passes, fails or not twinned): the rehearsal reproduces, whatever it came to;
 - KiCad's electrical rules check on every sheet (not run where kicad-cli is not here).
+The pack itself is then pass, fail, or incomplete: nothing failed, and a check did not run.
 """
 
 from __future__ import annotations
@@ -180,7 +181,8 @@ CHECKS: tuple[tuple[str, Callable[[dict[str, str]], tuple[str, str]]], ...] = (
 
 
 def verify(raw: bytes, progress: Callable[[str], None] | None = None) -> dict:
-    """Every check of a pack, each pass, fail or not run with its reason and its seconds."""
+    """Every check of a pack, each pass, fail or not run with its reason and its seconds, and the
+    pack's own level: pass, fail, or incomplete where nothing failed and a check did not run."""
     files = read(raw)
     checks = []
     for name, check in CHECKS:
@@ -194,4 +196,20 @@ def verify(raw: bytes, progress: Callable[[str], None] | None = None) -> dict:
         except (KeyError, ValueError, TypeError) as exc:  # a file it needs is gone or is not what it was
             level, said = "fail", f"the pack's files cannot be read for it: {type(exc).__name__} {exc}"
         checks.append({"check": name, "level": level, "said": said, "seconds": round(time.perf_counter() - began, 2)})
-    return {"level": "fail" if any(c["level"] == "fail" for c in checks) else "pass", "checks": checks}
+    level, said = overall(checks)
+    return {"level": level, "said": said, "checks": checks}
+
+
+def overall(checks: list[dict]) -> tuple[str, str]:
+    """The pack's level and one sentence for it: fail where a check failed, incomplete where none
+    failed and one or more did not run (each named with its reason), pass where every check passed."""
+    failed = [c["check"] for c in checks if c["level"] == "fail"]
+    if failed:
+        return "fail", f"the pack does not hold: {', '.join(failed)} failed"
+    missed = [f"{c['check']} ({c['said']})" for c in checks if c["level"] == "not run"]
+    if missed:
+        return "incomplete", (
+            f"nothing failed, but the pack is not fully checked: {len(missed)} of {len(checks)} checks did not run: "
+            + "; ".join(missed)
+        )
+    return "pass", "the pack holds: every check passed"

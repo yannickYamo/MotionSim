@@ -49,14 +49,17 @@ MOST_RATE = 100e3
 
 
 def mains(data: dict) -> fe.Mains:
-    """The mains as the page or a file gives it: its voltage, its frequency, its phases."""
+    """The mains as the page or a file gives it: its voltage, its frequency, its phases. A
+    frequency left out is 50 Hz; one given is held to 15 to 1000 Hz, so 0 Hz is refused and
+    never taken for the default."""
     given = data.get("mains") or {}
     phases = given.get("phases") or 1
     if str(phases) not in ("1", "3"):
         raise Refusal(f"a mains has one phase or three, and {phases} was given", field="mains.phases")
+    hertz = 50 if given.get("f") in ("", None) else given["f"]
     return fe.Mains(
         _number(given.get("v"), "mains voltage", low=20, high=1000, field="mains.v"),
-        _number(given.get("f") or 50, "mains frequency", low=15, high=1000, field="mains.f"),
+        _number(hertz, "mains frequency", low=15, high=1000, field="mains.f", unit="Hz"),
         int(phases),
     )
 

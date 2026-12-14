@@ -62,6 +62,7 @@ export interface Setup {
   devices: DeviceSummary[];
   /** Each block's reason by application, a template the page fills from the design (sowhat.ts). */
   so_what?: SoWhat;
+  unit_kinds?: import("../unit/kinds").UnitKinds;
   can_read: boolean;
   typed: {
     technologies: string[];

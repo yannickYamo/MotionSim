@@ -11,6 +11,7 @@ import { controllerAnswer, type Answer, type Family, type Own } from "./controll
 import { anotherBody, bringBody, ownBody, stepState, type Way } from "./controllerways";
 import { pick, wireController } from "./controllerpress";
 import { ACCEPTS, actsDoor, type Ours } from "./blockacts";
+import { unitWhy } from "../unit/why";
 import { driveWhy, withOwn } from "./whyfigures";
 
 // The shared row of the design view (blocks.ts, the journey's): the same shape, until it is merged.
@@ -22,6 +23,8 @@ export interface BlockRow {
   takes: { from: BlockId; said: string }[];
   gives: { to: BlockId; said: string }[];
   own?: boolean;
+  /** Whose it is, said beside its name, where the design's own word for it does not stand. */
+  word?: string;
 }
 
 /** The way the controller in use was chosen, as the door's choice shows it. */
@@ -73,6 +76,8 @@ export function controllerRow(): BlockRow {
     ],
     gives: scheme ? [{ to: "control", said: `${khz(scheme.f_control)} control rate` }] : [],
     own,
+    // Ours is a proposal, said in the place a changed block says whose it is: another can be chosen.
+    word: own ? undefined : "proposed",
   };
 }
 
@@ -108,7 +113,10 @@ function oursOf(answer: Answer | null, refused: string): Ours {
   const why = `${sentence(p.why ?? "Fits this design with margin")}.`;
   // The faster class is proposed for a reason of this design's: said after the application's.
   const own = p.id === MADE_UP_FAST ? why : "";
-  return { what: `${p.name}, ${p.clock_mhz} MHz`, why, soWhat: withOwn(driveWhy("controller", null), own) };
+  // A power product's controller says its own "so what", from the unit's file.
+  const { unit } = app.state;
+  const soWhat = unit ? unitWhy(unit, "controller") : driveWhy("controller", null);
+  return { what: `${p.name}, ${p.clock_mhz} MHz`, why, soWhat: withOwn(soWhat, own) };
 }
 
 /** Under ours: the controller in use and its figures (the made-up one proposed, or the one chosen). */

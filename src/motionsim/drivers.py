@@ -238,6 +238,7 @@ def _with_ripple(stage: Stage, base: OperatingPoint) -> tuple[Stage, float | Non
             current=np.where(r.current > 0, np.sqrt(r.current**2 + extra**2 / 12), 0.0),
             current_on=np.where(r.current > 0, np.maximum(r.current - extra / 2, 0.0), 0.0),
             current_off=np.where(r.current > 0, r.current + extra / 2, 0.0),
+            current_mid=r.current,
         )
         for r in stage.roles
     ]

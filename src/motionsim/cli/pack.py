@@ -59,13 +59,14 @@ def _verify(args: argparse.Namespace) -> int:
     else:
         for c in found["checks"]:
             print(f"{c['level']:<8} {c['check']} ({c['seconds']:g} s): {c['said']}")
-        print(f"the pack {'holds' if found['level'] == 'pass' else 'does not hold'}")
-    return 0 if found["level"] == "pass" else 3
+        print(found["said"])
+    return 3 if found["level"] == "fail" else 0
 
 
 def pack(args: argparse.Namespace) -> int:
     """The exit status: build, the design's outcome (0 passes, 3 fails, 4 undecided); verify, 0
-    where every check passes or is not run, 3 where one fails."""
+    where every check passes or is not run (a check not run makes the pack incomplete, and the
+    answer says which and why), 3 where one fails."""
     if args.action == "verify":
         return _verify(args)
     return _build(args)

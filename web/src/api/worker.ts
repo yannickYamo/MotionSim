@@ -23,6 +23,10 @@ interface Job {
 let worker: Worker | null = null;
 let next = 1;
 let dead: Error | null = null;
+/** Start the engine again after it stopped, with the parts this browser keeps by then. */
+let again: (() => Promise<void>) | null = null;
+/** A worker started again is not handed a request until it can answer. */
+let starting = false;
 const queue: Job[] = [];
 let inFlight: Job | null = null;
 
@@ -30,7 +34,7 @@ let inFlight: Job | null = null;
  *  given up while it waited is never sent, so the engine does not work out what nobody
  *  is waiting for. */
 function pump(): void {
-  while (!inFlight && queue.length) {
+  while (!starting && !inFlight && queue.length) {
     const job = queue.shift()!;
     if (job.signal?.aborted) {
       job.fail(superseded());
@@ -66,8 +70,8 @@ function givenUp(job: Job): void {
   if (inFlight === job && job.onStep) worker!.postMessage({ cancel: job.id });
 }
 
-/** The engine in the browser has stopped: everyone waiting hears so now, and so does
- *  everyone who asks from here on. */
+/** The engine in the browser has stopped: everyone waiting hears so now. Whoever asks next
+ *  starts it again (see askWorker). */
 function stopped(why: string): void {
   dead = new Error(`the engine in this browser stopped: ${why}`);
   for (const job of [inFlight, ...queue.splice(0)]) job?.fail(dead);
@@ -83,8 +87,22 @@ export function askWorker(
   onStep?: (step: unknown) => void,
 ): Promise<Answer> {
   return new Promise<Answer>((settle, fail) => {
-    if (dead) return fail(dead);
     if (signal?.aborted) return fail(superseded());
+    if (dead && !again) return fail(dead);
+    if (dead) {
+      // The engine stopped: a fresh worker is started for this request, which waits until it can answer.
+      dead = null;
+      starting = true;
+      worker?.terminate();
+      const begun = () => {
+        starting = false;
+        pump();
+      };
+      again!().then(begun, (error: Error) => {
+        starting = false;
+        stopped(error.message);
+      });
+    }
     const job: Job = { id: next++, route, payload: JSON.stringify(data ?? {}), signal, onStep, settle, fail };
     // Whoever gives a request up hears so at once, wherever the request is by then.
     signal?.addEventListener("abort", () => givenUp(job), { once: true });
@@ -94,8 +112,13 @@ export function askWorker(
 }
 
 /** Start the engine in this page, with the parts this browser kept. The promise settles
- *  when it can answer. */
-export function startWorker(onProgress: (text: string, stage: number) => void, parts: KeptPart[]): Promise<void> {
+ *  when it can answer. `kept` gives the parts kept by the time it has to be started again. */
+export function startWorker(
+  onProgress: (text: string, stage: number) => void,
+  parts: KeptPart[],
+  kept: () => KeptPart[] = () => parts,
+): Promise<void> {
+  again = () => startWorker(onProgress, kept(), kept);
   worker = new Worker(new URL("../engine.worker.ts", import.meta.url));
   const started = new Promise<void>((resolve, reject) => {
     worker!.onmessage = (event: MessageEvent) => {

@@ -148,7 +148,7 @@ function ownWays(list: string): string {
 }
 
 /** The press that opens the ways to bring a part of one's own for a list, and the ways once open. */
-function tryOwn(list: string): string {
+export function tryOwn(list: string): string {
   const open = ui.stageOwnFor === list;
   const ways = app.setup.can_read && api.mode() !== "browser" ? "its datasheet or figures" : "its figures or file";
   const press =

@@ -1,6 +1,6 @@
 // A choice from a list, a tick or a file: what follows from it depends on what was chosen.
 
-import { setUnitField } from "../unit/journey";
+import { unitChosen } from "../unit/presses";
 import { pickTypedKind } from "../actions/figures";
 import { addPart } from "../actions/parts";
 import { addMission } from "../actions";
@@ -272,7 +272,7 @@ function pickTick(el: HTMLInputElement): void {
 /** A change to what is compared, a setup file chosen, or a choice in a list. */
 function changedOther(el: HTMLInputElement, file: File | undefined): void {
   const data = el.dataset;
-  if (data.unitChoice) return setUnitField(el);
+  if (data.unitChoice) return unitChosen(el);
   if (el.matches("[data-edge-limit]")) return pickEdgeLimit(el);
   if (data.tick !== undefined) return pickTick(el);
   if (data.boardChoose !== undefined) return chooseOnBoard(el);

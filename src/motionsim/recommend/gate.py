@@ -8,7 +8,7 @@ from dataclasses import dataclass, field, replace
 
 import numpy as np
 
-from motionsim.device.schema import Device, SwitchingEnergy
+from motionsim.device.schema import Device, SourceKind, SwitchingEnergy
 from motionsim.engine.mosfet import charge_energies, miller_charge, output_charge
 from motionsim.engine.notes import Code, Note, coded
 from motionsim.engine.point import EDGE_LIMITS
@@ -302,21 +302,17 @@ def _along_the_figure(e_on: SwitchingEnergy, op: OperatingPoint, rg_on: float, r
     return GateDrive(op, "given", op.v_drive, rg_on, rg_off, lines)
 
 
-def _tested_with(rg: float | None, rg_off: float | None, follows: bool) -> list[str]:
-    """What is said of losses that are the datasheet's measured energy: the gate resistor
-    they were taken with, and what another resistor would do."""
+def _tested_with(rg: float | None, rg_off: float | None, follows: bool, own: bool = False) -> list[str]:
+    """What is said of losses that are the datasheet's measured energy, or with `own` a
+    measurement of the user's: the gate resistor they were taken with, and what another
+    resistor would do."""
     lines: list[str] = []
+    whose = "the measurement's switching energy" if own else "the datasheet's measured switching energy"
     if rg:
         both = f"{rg:g} Ω" if rg_off == rg else f"{rg:g} Ω turning on and {rg_off:g} Ω turning off"
-        lines.append(
-            f"the losses are the datasheet's measured switching energy, taken with a gate "
-            f"resistor of {both}: start with that"
-        )
+        lines.append(f"the losses are {whose}, taken with a gate resistor of {both}: start with that")
     else:
-        lines.append(
-            "the losses are the datasheet's measured switching energy, at the gate resistor "
-            "its test conditions give: start with that value"
-        )
+        lines.append(f"the losses are {whose}, at the gate resistor its test conditions give: start with that value")
     lines.append(
         "give your own gate resistors and the losses follow them, along the datasheet's figure "
         "of energy against gate resistance"
@@ -344,7 +340,8 @@ def _measured_gate(device: Device, op: OperatingPoint) -> GateDrive:
             "the gate drive it was tested with: a gate resistor does not move them here"
         )
         return GateDrive(op, "datasheet", lines=lines)
-    lines = _tested_with(rg, rg_off, follows)
+    own = sw.e_on is not None and sw.e_on.source.kind is SourceKind.measured
+    lines = _tested_with(rg, rg_off, follows, own)
     return GateDrive(op, "datasheet", rg_on=rg, rg_off=rg_off if rg else None, lines=lines)
 
 

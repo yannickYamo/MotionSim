@@ -83,7 +83,8 @@ VERIFIED = {
     "type": "object",
     "required": ["level", "checks"],
     "properties": {
-        "level": {"enum": ["pass", "fail"]},
+        "level": {"enum": ["pass", "fail", "incomplete"]},
+        "said": {"type": "string"},
         "checks": {
             "type": "array",
             "items": {

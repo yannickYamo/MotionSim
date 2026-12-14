@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 // The drawing and the design's panel say one name for one thing, for every product: each chip on
 // the drawing's strip is a block of the panel with the same words, each block lights the parts its
-// door on the drawing lights, and the supply lights the control supply alone on a unit (never its
+// door on the drawing lights, and the 12 V side lights the control supply alone on a unit (never its
 // array, its battery or its rack). The products are the engine's own (fixtures/products.json).
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -16,7 +16,7 @@ import { initial } from "../src/state";
 import { APPLICATION, DESIGN } from "../src/steps";
 import { app, draw, ui } from "../src/store";
 import type { UnitFile } from "../src/unit/types";
-import { BLOCKS, BLOCK_NAMES } from "../src/views/blocks";
+import { BLOCKS, nameOf } from "../src/views/blocks";
 import type { BlockId } from "../src/views/blocks";
 import { board, followBlock } from "../src/views/design";
 import { journeyLine } from "../src/views/journeyline";
@@ -88,7 +88,7 @@ describe("the drawing and the panel use one vocabulary", () => {
     expect(Object.keys(named), id).toEqual(s.doors);
     for (const door of s.doors) {
       expect(panel, `${id}: the chip ${door} is a block of the panel`).toContain(door);
-      expect(named[door], `${id}: ${door}`).toBe(BLOCK_NAMES[door as BlockId]);
+      expect(named[door], `${id}: ${door}`).toBe(nameOf(door as BlockId));
     }
   });
 
@@ -96,7 +96,7 @@ describe("the drawing and the panel use one vocabulary", () => {
     const { s, panel } = drawn(id);
     for (const block of panel) {
       const lit = blockGroups(s, block);
-      if (block === "budget" || block === "control") {
+      if (["budget", "control", "battery", "bus", "output"].includes(block)) {
         // The design's own: a chip on the drawing, lighting the board and the loop.
         expect(s.doors, `${id}: ${block}`).toContain(block);
         continue;
@@ -109,27 +109,27 @@ describe("the drawing and the panel use one vocabulary", () => {
     }
   });
 
-  it.each(UNITS)("%s: the supply lights the control supply alone", (id) => {
+  it.each(UNITS)("%s: the 12 V side lights the control supply alone", (id) => {
     const { s } = drawn(id);
-    const supply = blockGroups(s, "supply");
-    expect(supply).toEqual(products.units[id].aux ? ["aux"] : []);
-    expect(supply, `${id}: the pack`).not.toContain("pack");
-    const lit = (["budget", "switch", "controller", "control"] as BlockId[]).flatMap((b) => blockGroups(s, b));
-    for (const g of UNLIT) expect([...supply, ...lit], `${id}: ${g}`).not.toContain(g);
+    const aux = blockGroups(s, "aux");
+    expect(aux).toEqual(products.units[id].aux ? ["aux"] : []);
+    const blocks: BlockId[] = ["solar", "battery", "charger", "dcdc", "bus", "inverter", "output", "controller"];
+    const lit = blocks.flatMap((b) => blockGroups(s, b));
+    for (const g of UNLIT) expect([...aux, ...lit], `${id}: ${g}`).not.toContain(g);
   });
 
   it("the panel follows a door opened on the drawing, on the design only", () => {
     const panel = vi.spyOn(draw, "panel");
     Object.assign(app.state, { step: DESIGN, unit: structuredClone(products.units.home_battery) });
-    board.open = "switch";
-    followBlock("supply");
-    expect([board.open, panel.mock.calls]).toEqual(["supply", [[true]]]);
+    board.open = "inverter";
+    followBlock("battery");
+    expect([board.open, panel.mock.calls]).toEqual(["battery", [[true]]]);
     // A block the unit has no part of is not one of its panel's: the panel stays.
     followBlock("motor");
-    expect(board.open).toBe("supply");
+    expect(board.open).toBe("battery");
     app.state.step = APPLICATION;
-    followBlock("switch");
-    expect(board.open).toBe("supply");
+    followBlock("inverter");
+    expect(board.open).toBe("battery");
   });
 
   it("holds no drive's figures under a unit's drawing, which would wait there for ever", () => {

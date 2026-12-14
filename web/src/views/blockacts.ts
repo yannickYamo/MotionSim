@@ -7,7 +7,7 @@ import { escape } from "../format";
 import { icon } from "../icons";
 import { app, ui, underTest } from "../store";
 import { UNIT_SLOT, usualSlot } from "../stagekeep";
-import type { BlockId } from "./blocks";
+import type { BlockId, DriveBlock } from "./blocks";
 import { BLOCK_NAMES } from "./blocks";
 import { settled } from "./consequences";
 import { boardDoor } from "./boardfirst";
@@ -21,7 +21,7 @@ export const BOARD_ACCEPT = ".kicad_pcb,.xml,.cvg";
 
 /** What each block's Import takes, in plain words, and the file input that takes it: one place
  *  per block. A board file is taken by every block's (BOARD_SAID), told by its kind when chosen. */
-export const ACCEPTS: Record<BlockId, { said: string; accept: string; input: string }> = {
+export const ACCEPTS: Record<DriveBlock, { said: string; accept: string; input: string }> = {
   budget: {
     said: "A load or drive cycle: a CSV of time against speed (and torque, where you have it).",
     accept: ".csv,text/csv,.txt",
@@ -121,7 +121,7 @@ export const actNow: Partial<Record<BlockId, Act>> = {};
 /** The parts of the page's state each block is made of, as paths: what Back to ours puts back.
  *  A block's own figures in the shared conditions are named one by one, so going back on one
  *  block never undoes another's. */
-const SLICE: Record<BlockId, string[]> = {
+const SLICE: Record<DriveBlock, string[]> = {
   budget: [
     "load",
     "loadKind",
@@ -162,14 +162,26 @@ function setAt(path: string, value: unknown): void {
   else at[last] = value;
 }
 
-/** A unit's blocks are made of its file's parts: its loads and battery, its stages, its 12 V side. */
+/** A unit's blocks are made of its file's parts: each block its own section, figure by figure
+ *  where two blocks share one (the cells and the bus resistor, the boost and the bus it holds). */
 const UNIT_SLICE: Partial<Record<BlockId, string[]>> = {
-  budget: ["unit.load", "unit.pack", "unit.output", "unit.home", "unit.solar", "unit.grid"],
-  switch: ["unit.boost", "unit.inverter", "unit.chargers", "unit.pack.absorber"],
-  supply: ["unit.aux"],
+  solar: ["unit.solar"],
+  battery: [
+    "unit.pack.chemistry",
+    "unit.pack.series",
+    "unit.pack.capacity",
+    "unit.pack.i_discharge",
+    "unit.pack.i_charge",
+  ],
+  charger: ["unit.chargers"],
+  dcdc: ["unit.boost.phases"],
+  bus: ["unit.boost", "unit.pack.absorber"],
+  inverter: ["unit.inverter", "unit.output"],
+  output: ["unit.load", "unit.home", "unit.grid"],
+  aux: ["unit.aux"],
 };
 
-const pathsOf = (id: BlockId): string[] => (app.state.unit ? (UNIT_SLICE[id] ?? SLICE[id]) : SLICE[id]);
+const pathsOf = (id: BlockId): string[] => (app.state.unit && UNIT_SLICE[id]) || SLICE[id as DriveBlock];
 
 const sliceOf = (id: BlockId): string => JSON.stringify(pathsOf(id).map((k) => getAt(k) ?? NONE));
 
@@ -266,7 +278,7 @@ function actTiles(id: BlockId, ours: Ours, said: { modify: string; import: strin
 }
 
 /** Import's drop zone: what it takes, in plain words, from ACCEPTS. */
-export function dropFor(id: BlockId, extra = ""): string {
+export function dropFor(id: DriveBlock, extra = ""): string {
   const a = ACCEPTS[id];
   if (!a.input) return extra;
   return (

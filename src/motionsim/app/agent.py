@@ -305,8 +305,8 @@ def _code_runs(server, done, bench: Bench) -> None:
         test, current loop, no load, locked rotor, load step, efficiency map, thermal run; a unit's per stage
         and together) each with its set-up, firmware mode, stops, envelope and its trace's ideal and scope
         peaks, and every failure the twin finds on that bench with its figure and its fix ("set": the figure
-        that clears it). equipment is {item: {figure: value}} in SI, the user's own. The session is not
-        changed."""
+        that clears it). A test the twin could not simulate carries "untwinned", the reason: it neither passes
+        nor fails. equipment is {item: {figure: value}} in SI, the user's own. The session is not changed."""
         return await done(bench.plan_bench, equipment, unit)
 
     @server.tool(annotations={"readOnlyHint": True, "openWorldHint": False})
@@ -420,7 +420,8 @@ def _pack_tools(server, done, bench: Bench) -> None:
     async def verify_pack(name: str | None = None, data_base64: str | None = None) -> dict:
         """A Design Pack held to itself, as a reviewer would: its manifest's hashes, the design solved again from its
         inputs (levels equal, key figures within the stated tolerances), its C replayed, KiCad's ERC on its sheets.
-        name: as build_pack answered it; or the zip in base64. Each check is pass, fail or not run, with why."""
+        name: as build_pack answered it; or the zip in base64. Each check is pass, fail or not run, with why.
+        The pack's level is pass, fail, or incomplete where nothing failed and a check did not run: said names them."""
         return await done(bench.verify_pack, name, data_base64)
 
 

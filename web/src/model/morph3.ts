@@ -13,8 +13,8 @@ const reduce = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const UNIT_POWER = ["inverter", "solar", "boost", "charger"].map((s) => `.stage-block[data-stage=${s}]`);
 
 /** Where each door lands in the page's drawing: the design's blocks (the switch, the motor, the
- *  supply; on a unit the switch is its power stages and the supply its control supply), and a
- *  unit's stages by their own names. */
+ *  supply; a unit's battery, its DC/DC stage and each other stage its own), and a unit's stages by
+ *  their own names. */
 const TARGETS: Record<string, string> = {
   switch: [".switch .symbol", ...UNIT_POWER.map((s) => `${s} .body`)].join(", "),
   supply: ".source, .stage-block[data-stage=aux] .body",
@@ -25,6 +25,8 @@ const TARGETS: Record<string, string> = {
   pack: ".cells",
   solar: ".stage-block[data-stage=solar] .body",
   boost: ".stage-block[data-stage=boost] .body",
+  dcdc: ".stage-block[data-stage=boost] .body",
+  battery: ".cells",
   charger: ".stage-block[data-stage=charger] .body",
   aux: ".stage-block[data-stage=aux] .body",
 };
@@ -41,6 +43,7 @@ const LIT: Record<string, string> = {
   inverter: ".switch .symbol, .stage-block[data-stage=inverter]",
   solar: ".stage-block[data-stage=solar], .sun",
   boost: ".stage-block[data-stage=boost]",
+  dcdc: ".stage-block[data-stage=boost]",
   charger: ".stage-block[data-stage=charger]",
   aux: ".stage-block[data-stage=aux]",
 };

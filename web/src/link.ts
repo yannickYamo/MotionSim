@@ -1,7 +1,7 @@
 // The DC link's own parts as the user sets them on the power path: each in, out, or as common
 // practice has it, with the figures that may be given for them. Kept with the design.
 
-import { freshRailOwn, ownInDesign } from "./supplyown";
+import { freshRailOwn, ownInDesign, STAGE_RAILS, stageAsked } from "./supplyown";
 import type { RailOwn } from "./supplyown";
 export type { RailOwn } from "./supplyown";
 import { numberOr } from "./parse";
@@ -74,6 +74,9 @@ interface RailAsked {
   farad?: number;
   volts?: number;
   own?: Record<string, number>;
+  build?: string;
+  switch?: string | Record<string, number>;
+  rectifier?: string | Record<string, number>;
 }
 
 /** The rails as the engine takes them: the way chosen and the values entered, or nothing where
@@ -90,6 +93,11 @@ export function suppliesInDesign(
     const farad = railValue(values![rail].farad_uf);
     if (henry === undefined && farad === undefined) continue;
     asked[rail] = { ...asked[rail], ...(henry ? { henry } : {}), ...(farad ? { farad } : {}) };
+  }
+  // A power stage of parts chosen is the common circuit's: another circuit taken stands in its place.
+  for (const rail of own ? STAGE_RAILS : []) {
+    const stage = stageAsked(own!.parts[rail]);
+    if (stage && !asked[rail]?.way) asked[rail] = { ...asked[rail], ...stage };
   }
   // A supply of the user's own stands in its rail's place: the rail's way and values are not ours to make.
   Object.assign(asked, ownInDesign(own));

@@ -309,17 +309,7 @@
       "energy": { "modules": 0, "kwh": 409.6, "chargers": 2, "solar": false, "grid": false },
       "doors": ["pack", "charger", "boost", "inverter", "aux", "control"]
     },
-    "chips": [
-      { "block": "budget", "other": "switch", "way": "out", "said": "100 kVA" },
-      { "block": "budget", "other": "supply", "way": "out", "said": "800 V bus" },
-      { "block": "switch", "other": "budget", "way": "in", "said": "100 kVA" },
-      { "block": "switch", "other": "controller", "way": "out", "said": "5 stages to control" },
-      { "block": "supply", "other": "budget", "way": "in", "said": "800 V bus" },
-      { "block": "controller", "other": "switch", "way": "in", "said": "20 kHz" },
-      { "block": "controller", "other": "supply", "way": "in", "said": "3.3 V" },
-      { "block": "controller", "other": "control", "way": "out", "said": "20 kHz control rate" },
-      { "block": "control", "other": "controller", "way": "in", "said": "its timers and ADC" }
-    ]
+    "chips": []
   },
   "home_battery": {
     "input": {
@@ -344,15 +334,7 @@
       "energy": { "modules": 15, "kwh": 10.24, "chargers": 0, "solar": true, "grid": true },
       "doors": ["solar", "pack", "boost", "inverter", "control"]
     },
-    "chips": [
-      { "block": "budget", "other": "switch", "way": "out", "said": "5 kVA" },
-      { "block": "switch", "other": "budget", "way": "in", "said": "5 kVA" },
-      { "block": "switch", "other": "controller", "way": "out", "said": "4 stages to control" },
-      { "block": "controller", "other": "switch", "way": "in", "said": "20 kHz" },
-      { "block": "controller", "other": "supply", "way": "in", "said": "3.3 V" },
-      { "block": "controller", "other": "control", "way": "out", "said": "20 kHz control rate" },
-      { "block": "control", "other": "controller", "way": "in", "said": "its timers and ADC" }
-    ]
+    "chips": []
   },
   "string_inverter": {
     "input": {
@@ -377,15 +359,7 @@
       "energy": { "modules": 24, "kwh": 15.360000000000001, "chargers": 0, "solar": true, "grid": true },
       "doors": ["solar", "pack", "boost", "inverter", "control"]
     },
-    "chips": [
-      { "block": "budget", "other": "switch", "way": "out", "said": "10 kVA" },
-      { "block": "switch", "other": "budget", "way": "in", "said": "10 kVA" },
-      { "block": "switch", "other": "controller", "way": "out", "said": "4 stages to control" },
-      { "block": "controller", "other": "switch", "way": "in", "said": "20 kHz" },
-      { "block": "controller", "other": "supply", "way": "in", "said": "3.3 V" },
-      { "block": "controller", "other": "control", "way": "out", "said": "20 kHz control rate" },
-      { "block": "control", "other": "controller", "way": "in", "said": "its timers and ADC" }
-    ]
+    "chips": []
   },
   "power_station": {
     "input": {
@@ -410,15 +384,7 @@
       "energy": { "modules": 4, "kwh": 2.048, "chargers": 0, "solar": true, "grid": false },
       "doors": ["solar", "pack", "boost", "inverter", "control"]
     },
-    "chips": [
-      { "block": "budget", "other": "switch", "way": "out", "said": "1.5 kVA" },
-      { "block": "switch", "other": "budget", "way": "in", "said": "1.5 kVA" },
-      { "block": "switch", "other": "controller", "way": "out", "said": "4 stages to control" },
-      { "block": "controller", "other": "switch", "way": "in", "said": "20 kHz" },
-      { "block": "controller", "other": "supply", "way": "in", "said": "3.3 V" },
-      { "block": "controller", "other": "control", "way": "out", "said": "20 kHz control rate" },
-      { "block": "control", "other": "controller", "way": "in", "said": "its timers and ADC" }
-    ]
+    "chips": []
   },
   "board": {
     "input": {

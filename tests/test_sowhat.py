@@ -71,3 +71,16 @@ def test_the_page_is_given_the_text_and_its_test_reads_it_as_served(tmp_path) ->
     served = presets.setup(Workspace(tmp_path))["so_what"]
     assert served == said()
     assert json.loads(FIXTURE.read_text(encoding="utf-8"))["text"] == json.loads(json.dumps(served))
+
+
+@pytest.mark.parametrize("app", sorted(APPLICATIONS))
+@pytest.mark.parametrize("made", [{"boost": "yes", "dcdc": "dab"}, {"boost": "yes", "dcdc": "cllc"}, {"boost": "no"}])
+def test_only_a_boost_is_called_a_boost(app: str, made: dict[str, str]) -> None:
+    for name in ("pack", "boost", "bus", "controller", "control"):
+        shown = [s.text for s in SO_WHAT[app][name].lines if all(made.get(k, v) == v for k, v in s.when.items())]
+        assert shown, (app, name)
+        for text in shown:
+            assert "boost" not in re.sub(r"\{[a-z0-9_.]+\}", "", text).lower(), (app, name, text)
+    if made["boost"] == "yes":
+        want = "shift between its two bridges" if made["dcdc"] == "dab" else "its switching frequency"
+        assert any(want in s.text for s in SO_WHAT[app]["boost"].lines if s.when == {"dcdc": made["dcdc"]}), app

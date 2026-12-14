@@ -1,0 +1,104 @@
+/* A power product's doors: the block's figures, the kinds it is chosen among, its inputs and its
+   checks, one under the other. */
+.unit-door {
+  display: grid;
+  gap: var(--s4);
+}
+.unit-door > :empty {
+  display: none;
+}
+.unit-door .unit-figures {
+  margin: 0;
+}
+.unit-door .unit-group {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+.unit-meets,
+.unit-built {
+  display: grid;
+  gap: var(--s2);
+  margin: var(--s2) 0 0;
+}
+.unit-meets {
+  padding: 0;
+  list-style: none;
+}
+.unit-door .segmented.radios label:has(input:checked) {
+  background: var(--line);
+}
+.unit-meets li {
+  display: flex;
+  gap: var(--s2);
+  align-items: baseline;
+}
+
+/* The kinds: each a row to press, its name and what it comes to here, then one line on it. */
+.unit-kinds {
+  display: grid;
+  gap: var(--s1);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.unit-kinds legend {
+  margin: 0 0 var(--s2);
+  padding: 0;
+  font-weight: 600;
+}
+.unit-kind {
+  position: relative;
+  display: grid;
+  gap: 2px;
+  padding: 6px var(--s3);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  cursor: pointer;
+}
+.unit-kind input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.unit-kind:has(input:checked) {
+  border-color: var(--orange);
+  background: color-mix(in oklab, var(--orange) 8%, transparent);
+}
+.unit-kind:has(input:focus-visible) {
+  outline: 2px solid var(--orange);
+  outline-offset: 2px;
+}
+@media (hover: hover) {
+  .unit-kind:not(:has(input:checked)):hover {
+    border-color: var(--ink-3);
+  }
+}
+.kind-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s3);
+}
+.kind-name {
+  font-weight: 600;
+}
+.kind-mark {
+  display: inline-flex;
+  gap: var(--s1);
+  align-items: center;
+  font-size: 0.85em;
+  white-space: nowrap;
+}
+.kind-figures {
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+.kind-head .kind-figures {
+  font-size: 0.9em;
+  white-space: nowrap;
+}
+.kind-trait {
+  color: var(--ink-3);
+  font-size: 0.9em;
+}

@@ -58,7 +58,10 @@ def conducted(drop: Callable[[np.ndarray], np.ndarray], role: Role) -> np.ndarra
     for a knee voltage: a knee loses with the mean current, and the ripple does not move the
     mean. So the product is averaged over the triangle the current really runs along, from
     its bottom through its middle to its top, by Simpson's rule, which is exact for a knee
-    with a resistance and close for any smooth curve.
+    with a resistance and close for any smooth curve. Where the current turns round within
+    the period the triangle is two straight pieces, from nought up to its top and from nought
+    up to what its bottom is the other way: each is averaged so, and counts for the share of
+    the period it takes.
     """
     rms = role.current
     if role.current_on is None or role.current_off is None:
@@ -68,6 +71,18 @@ def conducted(drop: Callable[[np.ndarray], np.ndarray], role: Role) -> np.ndarra
     # rms² = mid² + (top - mid)² / 3. The bottom is as far under the middle as the top is
     # over it; where that is below zero the current has turned round, and what it loses
     # there is taken as the same current the other way.
-    mid = (top + np.sqrt(np.maximum(12 * rms**2 - 3 * top**2, 0.0))) / 4
+    # Two triangles fit a top and a root mean square, one with its middle over a quarter of
+    # the top and one under: the role's own middle says which, and without it the higher is taken.
+    mid = role.current_mid
+    if mid is None:
+        mid = (top + np.sqrt(np.maximum(12 * rms**2 - 3 * top**2, 0.0))) / 4
     bottom = np.abs(2 * mid - top)
-    return (bottom * drop(bottom) + 4 * mid * drop(mid) + top * drop(top)) / 6
+    whole = (bottom * drop(bottom) + 4 * mid * drop(mid) + top * drop(top)) / 6
+    turned = (2 * mid - top < 0) & (top > 0)
+    if not np.any(turned):
+        return whole
+    # Each piece starts at nought, where nothing is lost: its middle and its end are left.
+    pieces = top * (2 * top * drop(top / 2) + top * drop(top)) + bottom * (
+        2 * bottom * drop(bottom / 2) + bottom * drop(bottom)
+    )
+    return np.where(turned, pieces / (6 * np.where(turned, top + bottom, 1.0)), whole)

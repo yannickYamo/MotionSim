@@ -56,7 +56,7 @@ export async function boot(
   }
   useEngine("browser");
   const setup = answerOf<Setup>("/api/setup", 200, await (await fetch("engine/setup.json")).json());
-  useEngine("browser", startWorker(onProgress, storedParts()));
+  useEngine("browser", startWorker(onProgress, storedParts(), storedParts));
   return { mode: "browser", setup, ready: engineReady() };
 }
 

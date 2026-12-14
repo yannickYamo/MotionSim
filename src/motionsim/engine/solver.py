@@ -98,6 +98,7 @@ def _carrying(roles: list[Role], part: float) -> list[Role]:
             current_off=None if r.current_off is None else r.current_off * part,
             i_turn_on=None if r.i_turn_on is None else r.i_turn_on * part,
             i_turn_off=None if r.i_turn_off is None else r.i_turn_off * part,
+            current_mid=None if r.current_mid is None else r.current_mid * part,
         )
         for r in roles
     ]

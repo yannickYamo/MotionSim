@@ -130,7 +130,7 @@ def unit_of(data: dict, ws: Workspace) -> tuple[system.Unit, dict]:
             kind=_kind(c, "chargers", ("dab", "cllc")),
             f_sw=None if c.get("bridge_f_sw") in (None, "") else _n(c, "bridge_f_sw", "isolated stage's frequency", 1e3, 1e6, "chargers"),
         )  # fmt: skip
-    own = tuple(rails.entered(data.get("supplies")).items())
+    own = tuple(rails.entered(data.get("supplies"), ws.device).items())
     inv = u["inverter"]
     bank = (
         _n(inv, "bus_bank", "bus capacitors, times the bank sized", 1, 10, "inverter") if inv.get("bus_bank") else 1.0

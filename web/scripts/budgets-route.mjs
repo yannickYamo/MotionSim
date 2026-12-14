@@ -410,7 +410,7 @@ async function theLevels(page, { check, press }, name) {
 async function unitParts(page, { check, press, clock }) {
   await station(page, press, STATION.design);
   await designReady(page);
-  await modify(page, press, "switch");
+  await modify(page, press, "inverter");
   await press(page.locator(`#panel button[data-step="${AT.parts}"]`));
   await atPanel(page, AT.parts);
   const chips = await page
@@ -490,15 +490,34 @@ async function unitBridges(page, { check, press, clock }) {
   await closeModify(page, press);
 }
 
-/** The unit's own figures, on its design after the cold answer: its loads and its battery
- *  under the budget's Modify, then among the stages' own under the switch's the boost taken out
- *  and put back (either press has the unit worked out again). */
+/** Another kind chosen in a source's open door (the battery's cells, the array's modules): the
+ *  door judged again with it in place, then back to ours. */
+async function otherKind(page, { check, press }, name, id, choice, kind) {
+  await openBlock(page, press, id);
+  const radio = (checked = "") => page.locator(`#panel input[data-unit-choice="${choice}"][value="${kind}"]${checked}`);
+  await press(radio(), "check");
+  await radio(":checked").waitFor({ timeout: STEP_MS });
+  await page.locator(`#panel .unit-door[data-fresh="true"]`).waitFor({ timeout: STEP_MS });
+  await settle(page);
+  await check(`${name}: design, ${id} of another kind`);
+  await press(page.locator(`#panel [data-block-ours="${id}"]`));
+  await designReady(page);
+  await settle(page);
+}
+
+/** The unit's own figures, on its design after the cold answer: its loads under the outlets'
+ *  Modify and its battery under the battery's, then under the bus's the boost taken out and put
+ *  back (either press has the unit worked out again). */
 async function unitFigures(page, { check, press }) {
-  await modify(page, press, "budget");
+  await modify(page, press, "output");
   await page.locator("#panel #unit-load-kw").waitFor({ timeout: STEP_MS });
-  await check("unit: duty, loads and battery");
+  await check("unit: duty, loads");
   await done(page, press);
-  await modify(page, press, "switch");
+  await modify(page, press, "battery");
+  await page.locator("#panel #unit-pack-series").waitFor({ timeout: STEP_MS });
+  await check("unit: duty, battery");
+  await done(page, press);
+  await modify(page, press, "bus");
   const boost = (to, checked = "") => page.locator(`#panel input[name="boost"][value="${to}"]${checked}`);
   await press(boost("off"), "check");
   await boost("off", ":checked").waitFor({ timeout: STEP_MS });
@@ -560,10 +579,11 @@ async function theUnit(page, ctx) {
   await check("unit: answer");
   await station(page, press, STATION.design);
   await designReady(page);
-  for (const id of ["budget", "switch", "supply", "controller", "control"]) {
+  for (const id of ["battery", "charger", "dcdc", "bus", "inverter", "output", "aux", "controller", "control"]) {
     await openBlock(page, press, id);
     await check(`unit: design, ${id} open`);
   }
+  await otherKind(page, ctx, "unit", "battery", "pack.chemistry", "nmc");
   await unitFigures(page, ctx);
   await unitParts(page, ctx);
 }
@@ -581,8 +601,12 @@ async function theSun(page, ctx, [name, id]) {
   await next(page, press, "Keep these and design it");
   await designReady(page);
   await check(`${name}: design`);
-  await openBlock(page, press, "switch");
-  await check(`${name}: design, switch open`);
+  for (const block of ["battery", "inverter"]) {
+    await openBlock(page, press, block);
+    await check(`${name}: design, ${block} open`);
+  }
+  await otherKind(page, ctx, name, "solar", "solar.module", "n_type_430");
+  await otherKind(page, ctx, name, "battery", "pack.chemistry", "nmc");
   await next(page, press, "See the answer");
   await page.locator("#panel :is(#unit-twin, #unit-day)").first().waitFor({ state: "attached", timeout: ANSWER_MS });
   await check(`${name}: answer`);

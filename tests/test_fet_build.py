@@ -221,3 +221,9 @@ def test_a_minimum_only_transconductance_is_used_and_said() -> None:
     )
     charge = build_device(check(result, DOC, [SIC_PAGE], reader="test")).switch.charge
     assert "only as a minimum" in charge.assumption
+
+
+@pytest.mark.parametrize(("read_at", "taken_at"), [(0, 0.0), (-40, -40.0), (25, 25.0), (None, 25.0)])
+def test_a_reverse_voltage_read_at_nought_degrees_is_kept_at_nought(read_at, taken_at) -> None:
+    pts = [point(Quantity.v_sd, "1.5", "V", i=0.5, tj=read_at) if p.quantity is Quantity.v_sd else p for p in points()]
+    assert build_device(observations(pts)).switch.reverse.curves[0].tj == taken_at

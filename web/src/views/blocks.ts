@@ -1,15 +1,20 @@
 // The design's blocks, in the order an engineer decides them: the power budget, the power switch,
-// the motor, the supply, the controller and the control. Each is one row, closed: what is
+// the motor, the supply, the controller and the control; a power product's are its own, in the
+// order its power flows (its array, its battery, its stages, its bus, its outlets). Each is one row, closed: what is
 // proposed, its state with why, and what it takes from the other blocks and gives them, said in
 // words with figures, each a press that opens that block. Open, it is a door (7b's): proposed with
 // ours with its reason (Keep ours), Modify and Import beside it (blockacts.ts).
 
 import { escape } from "../format";
 import { icon } from "../icons";
+import { app } from "../store";
 import { STATE_ICON } from "../verdictwords";
 import { symbol } from "./pathline";
 
-export type BlockId = "budget" | "front_end" | "switch" | "motor" | "supply" | "controller" | "control";
+export type DriveBlock = "budget" | "front_end" | "switch" | "motor" | "supply" | "controller" | "control";
+/** A power product's own blocks; its controller and its control are named as a drive's. */
+export type UnitBlock = "solar" | "battery" | "charger" | "dcdc" | "bus" | "inverter" | "output" | "aux";
+export type BlockId = DriveBlock | UnitBlock;
 
 /** The closed row of a block: what the owner of each block gives the design view. */
 export interface BlockRow {
@@ -32,10 +37,25 @@ export interface BlockRow {
 
 /** The blocks in their set order. The front end stands between the budget and the switch, on a
  *  drive fed from the mains only (driveBlocks). */
-export const BLOCKS: BlockId[] = ["budget", "front_end", "switch", "motor", "supply", "controller", "control"];
+export const BLOCKS: DriveBlock[] = ["budget", "front_end", "switch", "motor", "supply", "controller", "control"];
 
 /** A drive's blocks: the front end only where it is fed from the mains. */
 export const driveBlocks = (mains: boolean): BlockId[] => BLOCKS.filter((b) => mains || b !== "front_end");
+
+/** A power product's blocks in the order its power flows, the controller and the control last;
+ *  which of them a product has is its file's (unitblocks.ts). */
+export const UNIT_BLOCKS: BlockId[] = [
+  "solar",
+  "battery",
+  "charger",
+  "dcdc",
+  "bus",
+  "inverter",
+  "output",
+  "aux",
+  "controller",
+  "control",
+];
 
 export const BLOCK_NAMES: Record<BlockId, string> = {
   budget: "Power budget",
@@ -45,7 +65,19 @@ export const BLOCK_NAMES: Record<BlockId, string> = {
   supply: "Supply",
   controller: "Controller",
   control: "Control",
+  solar: "Solar array",
+  battery: "Battery",
+  charger: "Chargers",
+  dcdc: "DC/DC",
+  bus: "DC bus",
+  inverter: "AC inverter",
+  output: "Filter and outlets",
+  aux: "12 V side",
 };
+
+/** A block's name on this design: a product on the grid has no outlets of its own to name. */
+export const nameOf = (id: BlockId): string =>
+  id === "output" && app.state.unit?.grid ? "Filter, home and grid" : BLOCK_NAMES[id];
 
 /** Each block's symbol, drawn as the plate draws: the budget a gauge, the controller a chip. */
 const OWN_SYMBOL: Partial<Record<BlockId, string>> = {
@@ -64,6 +96,13 @@ const PATH_SYMBOL: Partial<Record<BlockId, string>> = {
   motor: "motor",
   supply: "aux",
   control: "control",
+  solar: "solar",
+  battery: "battery",
+  charger: "charger",
+  dcdc: "dcdc",
+  inverter: "inverter",
+  output: "outlet",
+  aux: "aux",
 };
 export const blockSymbol = (id: BlockId): string => OWN_SYMBOL[id] ?? symbol(PATH_SYMBOL[id] ?? "link");
 
@@ -104,17 +143,27 @@ const SHORT: Record<BlockId, string> = {
   supply: "supply",
   controller: "controller",
   control: "control",
+  solar: "solar",
+  battery: "battery",
+  charger: "chargers",
+  dcdc: "DC/DC",
+  bus: "bus",
+  inverter: "inverter",
+  output: "outlets",
+  aux: "12 V",
 };
+/** A block's short name on this design: a product on the grid gives the grid, not outlets. */
+const shortOf = (id: BlockId): string => (id === "output" && app.state.unit?.grid ? "grid" : SHORT[id]);
 
 /** What a block takes and gives, on one line: "In 48 V, 33.1 A ← budget · Out 20 kHz → motor".
  *  Each chip opens the other block; its name is what it shows, the whole sentence on its title. */
 export function flowOf(row: BlockRow, lit: BlockId[] = []): string {
   const go = (id: BlockId, said: string, way: "from" | "to") => {
-    const long = `${said} ${way} the ${BLOCK_NAMES[id].toLowerCase()}`;
+    const long = `${said} ${way} the ${nameOf(id).toLowerCase()}`;
     return (
       `<button type="button" class="block-go${way === "from" && lit.includes(id) ? " is-fresh" : ""}" ` +
       `data-block-go="${id}" title="${escape(long)}">` +
-      `${escape(said)} <span class="go-short">${way === "from" ? "←" : "→"} ${SHORT[id]}</span></button>`
+      `${escape(said)} <span class="go-short">${way === "from" ? "←" : "→"} ${shortOf(id)}</span></button>`
     );
   };
   const takes = row.takes.map((t) => go(t.from, t.said, "from"));
@@ -145,7 +194,7 @@ export function blockItem(
   lit: BlockId[] = [],
 ): string {
   const open = door !== null;
-  const name = BLOCK_NAMES[id];
+  const name = nameOf(id);
   const own = row.word ? `<span class="block-own">${escape(row.word)}</span>` : "";
   // One line: a long part name ends in an ellipsis on the row, whole on its title and in Modify.
   const said = `<span class="path-class" title="${escape(row.said)}">${escape(row.said) || "&nbsp;"}</span>`;

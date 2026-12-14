@@ -8,6 +8,7 @@ import { escape } from "../format";
 import { icon } from "../icons";
 import { practiceList } from "../views/practice";
 import { levelMark, symbol } from "../views/pathline";
+import { cellOf, moduleOf } from "./kinds";
 import type { UnitAnswer, UnitFile } from "./types";
 
 /** One stage of the unit as the line draws it: its symbol, name, what it is built as, and why. */
@@ -20,7 +21,8 @@ export interface UnitBlock {
   why: string;
 }
 
-export const CELLS: Record<string, string> = { lfp: "iron-phosphate", "li-ion": "lithium-ion" };
+/** A pack's cells as a sentence says their kind. */
+export const cellsSaid = (chemistry: unknown): string => cellOf(chemistry)?.said ?? String(chemistry);
 const n = (v: unknown): string =>
   typeof v === "number" ? String(Number(v.toPrecision(4))) : typeof v === "string" ? v : "";
 
@@ -33,7 +35,7 @@ export function mainRun(u: UnitFile): UnitBlock[] {
       id: "pack",
       symbol: "battery",
       name: "Battery",
-      what: `${n(p.series)} ${CELLS[String(p.chemistry)] ?? String(p.chemistry)} cells, ${n(p.capacity)} Ah`,
+      what: `${n(p.series)} ${cellsSaid(p.chemistry)} cells, ${n(p.capacity)} Ah`,
       why: `it holds the energy, and gives up to ${n(p.i_discharge)} A and takes up to ${n(p.i_charge)} A`,
     },
   ];
@@ -79,9 +81,6 @@ function loadsWhy(u: UnitFile): string {
   return `what it runs${motor}${back}`;
 }
 
-/** Each module's power at its best, W. */
-export const MODULE_W: Record<string, number> = { roof_400: 400, field_550: 550, portable_100: 100 };
-
 /** What taps the run: the chargers into the pack, the 12 V supply off the bus, the bus resistor. */
 export function taps(u: UnitFile): UnitBlock[] {
   const out: UnitBlock[] = [];
@@ -91,7 +90,7 @@ export function taps(u: UnitFile): UnitBlock[] {
       id: "solar",
       symbol: "solar",
       name: "Solar array",
-      what: `${n(Number(s.series) * Number(s.strings))} × ${MODULE_W[String(s.module)] ?? ""} W modules, onto the bus`,
+      what: `${n(Number(s.series) * Number(s.strings))} × ${moduleOf(s.module)?.w ?? ""} W modules, onto the bus`,
       why: "its own stage holds the array at the voltage it gives most at, and steps that up to the bus",
     });
   const c = u.chargers;

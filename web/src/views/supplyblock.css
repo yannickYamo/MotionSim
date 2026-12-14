@@ -140,3 +140,78 @@
 .supply-why-line {
   text-wrap: pretty;
 }
+
+/* A rail's power stage: its builds one under the other, each a row with its line of what it is
+   good and bad at here; then each part's choice with what it loses said under it. */
+.stage-builds.segmented {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.stage-builds.segmented.radios label {
+  display: grid;
+  justify-content: stretch;
+  justify-items: start;
+  padding: var(--s2) var(--s3);
+  text-align: left;
+}
+/* Five ways of making a rail, as three and two: never one left alone on a line. */
+.supply-ways.is-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.stage-builds .kind-why {
+  grid-column: 1;
+  font-weight: 400;
+  text-wrap: pretty;
+}
+.stage-why {
+  margin: var(--s3) 0 0;
+  max-width: 72ch;
+  text-wrap: pretty;
+}
+.stage-part-pick {
+  flex-wrap: wrap;
+}
+.stage-part-pick label {
+  min-height: 44px;
+}
+.stage-part-said {
+  margin: var(--s2) 0;
+  min-height: 1lh;
+  font-variant-numeric: tabular-nums;
+}
+.stage-diode {
+  margin-top: var(--s3);
+}
+
+/* On the door: each switching rail on one line (its name, what it is built from, Change). A long
+   part name ends in an ellipsis, whole on its title: a line never wraps, so nothing moves. */
+.built {
+  margin-top: var(--s3);
+}
+.built-why {
+  margin: 0 0 var(--s2);
+  color: var(--ink-2);
+  text-wrap: pretty;
+}
+.built-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.built-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--s3);
+  min-height: 44px;
+  border-top: 1px solid var(--line);
+}
+.built-rail {
+  font-weight: 500;
+}
+.built-from {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}

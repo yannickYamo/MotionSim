@@ -140,7 +140,7 @@ def sunlit(unit: system.Unit, u: dict, ws: Workspace) -> dict | None:
         found.append(_backup(days.backup(unit, solar, day, load, outage, policy), g))
     life = days.cycles_a_year(unit, solar, days.seasons(site), load, policy,
                               _n(g, "cycle_life", "the cells' cycle life", 100, 1e5, "grid") if g.get("cycle_life")
-                              else days.LFP_CYCLES)  # fmt: skip
+                              else unit.pack.chemistry.cycles)  # fmt: skip
     found += gridside.findings(unit, u)
     return {
         "stage": stage, "day": _day(run), "findings": found,

@@ -17,10 +17,13 @@ __all__ = ["Item", "answer", "edited", "item_out"]
 
 
 def _lead(tests: list[dict], fails: list[dict]) -> str:
+    """The plan in one sentence: how many tests were twinned, how many of all would fail on this
+    equipment and the first of them, and how many could not be twinned. A test not twinned is
+    never counted among those that pass: nothing was simulated for it."""
     failing = sorted({f["test"] for f in fails}, key=[t["id"] for t in tests].index)
     ran = [t for t in tests if not t.get("untwinned")]
     left = len(tests) - len(ran)
-    rest = f" {left} could not be twinned on this design's scheme: its row says why." if left else ""
+    rest = f" {left} could not be twinned: its row says why." if left else ""
     head = f"The rehearsal ran the bench day's {len(ran)} tests on this bench"
     if not failing:
         return f"{head}: every one passes on its equipment.{rest}"

@@ -10,6 +10,7 @@ import { save } from "../state";
 import { got, Line } from "../requests";
 import { LOAD, MOTOR, RESULTS, SUPPLY } from "../steps";
 import { forgetBank } from "./bank";
+import { forgetSources } from "./sources";
 import { forgetBeside } from "./beside";
 import { app, draw, ui } from "../store";
 import type { UnitAnswer, UnitFile, UnitKeyFigures } from "./types";
@@ -106,6 +107,7 @@ export function forgetUnit(): void {
   Object.assign(held, { key: "", answer: null, early: null, asking: false, started: 0, fault: "" });
   forgetBeside();
   forgetBank();
+  forgetSources();
   letPanelGo();
 }
 

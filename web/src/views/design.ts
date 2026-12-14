@@ -19,7 +19,7 @@ import { pathRefusalSaid } from "./pathanswer";
 import { named, under } from "./path";
 import { nextButton } from "./rail";
 import { BLOCK_NAMES, blockItem, driveBlocks, rowKey } from "./blocks";
-import type { BlockId, BlockRow } from "./blocks";
+import type { BlockId, BlockRow, DriveBlock } from "./blocks";
 import {
   budgetDoor,
   budgetModify,
@@ -40,8 +40,8 @@ import { markLine, markMade, marks, rowWord } from "./blockacts";
 import { consequences, settled, snapOf } from "./consequences";
 import { supplyModify } from "./supplyblock";
 import { controllerModify } from "./controller";
-import { unitModify } from "./unitblocks";
-import { unitBlocks, unitDoor, unitRows } from "./unitblocks";
+import { unitBlocks, unitRows } from "./unitblocks";
+import { unitDoor, unitModify } from "./unitdoors";
 import { focusBlock as lightBlock, hotLink, showLinks } from "../model/view";
 import type { Chip } from "../model/links3";
 import { refreshJourneyLine } from "./journeyline";
@@ -52,7 +52,7 @@ export const board = { open: "" as BlockId | "" };
 /** The blocks this design has: a unit has no motor; a drive has a front end on the mains alone. */
 export const blocksNow = (): BlockId[] => (unitOn() ? unitBlocks() : driveBlocks(app.state.supply === "mains"));
 
-function driveRows(a: PathAnswer | null): Record<BlockId, BlockRow> {
+function driveRows(a: PathAnswer | null): Record<DriveBlock, BlockRow> {
   return {
     budget: budgetRow(a),
     front_end: frontEndRow(a),
@@ -145,8 +145,8 @@ export const boardAnswer = (): PathAnswer | null => pathOf().a;
 /** The board view's panel. */
 /** Modify's panel shown in the design's place, for a block with no step of its own. */
 function modifyBody(id: BlockId, a: PathAnswer | null): string {
-  if (id === "controller") return controllerModify();
   if (unitOn()) return unitModify(id);
+  if (id === "controller") return controllerModify();
   if (id === "budget") return budgetModify(a);
   if (id === "front_end") return frontEndModify();
   if (id === "supply") return supplyModify();
@@ -189,7 +189,7 @@ export function designPanel(): string {
     .map((id) =>
       blockItem(
         id,
-        { ...rows[id]!, word: rowWord(id, rows[id]!.own) },
+        { ...rows[id]!, word: rowWord(id, rows[id]!.own) || rows[id]!.word },
         open === id ? doorOf(id, a) : null,
         moved.has(id),
         markOf(id),
@@ -231,13 +231,14 @@ function chipOf(el: Element | null): string | null {
 /** The keyboard on a block lights its part on the drawing; on a takes or gives chip, its link
  *  too. Off the rows, the block open. */
 export function blockFocus(e: Event): void {
-  if (app.state.step !== DESIGN) return;
+  if (app.state.step !== DESIGN || unitOn()) return;
   const el = e.target as HTMLElement | null;
   // Only a block of the panel lights its part: focus moved onto the drawing's own doors (which
   // the drawing puts back after it is drawn again) is the drawing's, or each would draw the next.
   if (el?.closest?.("#model")) return;
   const id = blockOf(el);
-  lightBlock(id ?? ((board.open as BlockId) || null));
+  // A closed row the keyboard is on lights its part; the camera stays with the open door.
+  lightBlock(id ?? ((board.open as BlockId) || null), !id || id === board.open);
   hotLink(chipOf(el));
 }
 
@@ -274,6 +275,12 @@ export function lightOpen(): void {
   // On the design with no block open nothing is lit: the whole product at its full weight.
   // Under Modify on the block's own step, that block stays lit.
   const design = app.state.step === DESIGN && !modifyOnStep();
+  // A unit's design is led by its circuit, which lights the open block itself: its picture, on
+  // the other steps, lights nothing and draws no links.
+  if (unitOn()) {
+    lightBlock(null);
+    return showLinks([]);
+  }
   const on = modifyOnStep() ? (modifying.block as BlockId) : design ? (board.open as BlockId) || null : null;
   lightBlock(on);
   const open = design && blocksNow().includes(board.open as BlockId) ? (board.open as BlockId) : null;
@@ -292,9 +299,13 @@ export function blockPress(el: HTMLElement): void {
   board.open = board.open === id ? "" : id;
   draw.panel(true);
   draw.stage();
-  document.querySelector<HTMLElement>(`#panel [data-block="${id}"] .block-press`)?.focus({ preventScroll: true });
-  // A door opened low on the board comes into sight whole, its reason and its actions with it.
-  if (board.open === id) document.querySelector(`#panel [data-block="${id}"]`)?.scrollIntoView?.({ block: "nearest" });
+  const press = document.querySelector<HTMLElement>(`#panel [data-block="${id}"] .block-press`);
+  press?.focus({ preventScroll: true });
+  if (board.open !== id) return;
+  // A door opened low on the board comes into sight whole, its reason and its actions with it;
+  // one taller than the panel from its head down.
+  document.querySelector(`#panel [data-block="${id}"]`)?.scrollIntoView?.({ block: "nearest" });
+  press?.scrollIntoView?.({ block: "nearest" });
 }
 
 /** Open a block's door from anywhere on the page (a takes/gives press, the model's "Set it up", a

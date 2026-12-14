@@ -101,6 +101,18 @@ def _gains(
     return control.tuned(line, stage, float(result["v_dc"]), f_s, feed_forward=tied(data))
 
 
+def link_share(data: dict) -> float:
+    """The share of the link capacitance a run is made with: 1 where none is asked, else the
+    figure given, held to 0.05 to 100 times the capacitance. Nought is refused with that range,
+    never taken for the whole: a link with no capacitance is not one a controller can hold."""
+    given = data.get("link_share")
+    if given in ("", None):
+        return 1.0
+    return _number(
+        given, "the share of the link capacitance (0.05 to 100 times it)", low=0.05, high=100, field="link.capacitance"
+    )
+
+
 def linked(ran, data: dict, workspace: Workspace, record: int = 0) -> Link | None:
     """The link through a run; None where the drive is not fed from the mains. record: how many
     of the controller's samples to keep, for its C's replay."""
@@ -121,9 +133,7 @@ def linked(ran, data: dict, workspace: Workspace, record: int = 0) -> Link | Non
     given = result["capacitor"]["capacitance"]
     capacitance = float(given) if given else sized_capacitance(line, v_dc, rated)
     # A sweep's share of it: a smaller or an aged capacitor under the controller tuned for the whole.
-    share = _number(
-        data.get("link_share") or 1.0, "the share of the link capacitance", low=0.05, high=100, field="link.capacitance"
-    )
+    share = link_share(data)
     gains = _gains(line, kind, result, rated, capacitance, data) if kind.shapes else None
     capacitance *= share
     link, draw = control.DcLink(capacitance, v_dc), control.Draw(time, power)

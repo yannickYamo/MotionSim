@@ -280,8 +280,11 @@ def _buck_boost_roles(i_mean: float, swing: float, duty_low: float, phases: int,
     rms = np.full(n, math.sqrt(i_mean**2 + swing**2 / 12))
     bottom, top = np.full(n, max(i_mean - swing / 2, 0.0)), np.full(n, i_mean + swing / 2)
     chopping, freewheeling = (duty_low, 1 - duty_low) if boosting else (1 - duty_low, duty_low)
-    chopper = Role("chopping position", phases, rms, chopping * one, nought, one, nought, None, bottom, top)
-    other = Role("freewheeling position", phases, rms, nought, freewheeling * one, nought, one, None, bottom, top)
+    mid = np.full(n, i_mean)
+    chopper = Role("chopping position", phases, rms, chopping * one, nought, one, nought, None, bottom, top,
+                   current_mid=mid)  # fmt: skip
+    other = Role("freewheeling position", phases, rms, nought, freewheeling * one, nought, one, None, bottom, top,
+                 current_mid=mid)  # fmt: skip
     return [chopper, other]
 
 

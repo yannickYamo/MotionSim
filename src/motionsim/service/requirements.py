@@ -30,6 +30,7 @@ from motionsim.service.applications import (
     vacuum_power,
     vehicle_proposed,
 )
+from motionsim.solar.modules import NAMED_W
 from motionsim.text import written
 
 
@@ -128,13 +129,10 @@ def _kwh(unit: dict) -> float:
     return pack["series"] * CHEMISTRIES[pack.get("chemistry", "lfp")].v_nominal / 1e3
 
 
-MODULE_W = {"roof_400": 400, "field_550": 550, "portable_100": 100}
-
-
 def _kwp(unit: dict) -> float:
     """kWp of the unit's roof for one module in series."""
     s = unit["solar"]
-    return s["strings"] * MODULE_W[s["module"]] / 1e3
+    return s["strings"] * NAMED_W[s["module"]] / 1e3
 
 
 def _sun(roof: str) -> tuple[Need, ...]:

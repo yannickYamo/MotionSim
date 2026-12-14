@@ -204,4 +204,18 @@ describe("a power product's stages say their so what from its file", () => {
     expect(text(unitWhy(u, "pack"))).toContain("160 iron-phosphate cells make about 512 V");
     expect(text(unitWhy(u, "charger"))).toContain("inside the 400 A the cells accept");
   });
+
+  const made = Object.keys(units).flatMap((id) => ["dab", "cllc", "none"].map((kind) => [id, kind]));
+  it.each(made)("%s with the bus stage made as %s: only a boost is called a boost", (id, kind) => {
+    const u = structuredClone(units[id]);
+    if (kind === "none") u.boost = null;
+    else u.boost!.kind = kind;
+    for (const stage of ["pack", "boost", "bus", "controller", "control"]) {
+      const html = kind === "none" && stage === "boost" ? "" : unitWhy(u, stage);
+      expect(text(html), stage).not.toMatch(/boost/i);
+      expect(text(html)).not.toMatch(UNFILLED);
+    }
+    if (kind === "dab" && id === "unit") expect(text(unitWhy(u, "bus"))).toContain("the dual active bridge holds");
+    if (kind === "dab") expect(text(unitWhy(u, "boost"))).toContain("the shift between its two bridges");
+  });
 });

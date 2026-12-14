@@ -1,7 +1,8 @@
 // The control supplies opened in the Supply block's door: each rail proposed with its reason, one
 // rail open at a time, under the Supply's Modify; for the rail open, how it is made: Ours, Another
-// circuit (its chart), Its figures (its values, its voltage), A bought-in supply (or a rail the
-// product already has, by a few figures). Whatever is not ours says it is the user's, judged with
+// circuit (its chart), Its parts (how its power stage is built, and from which switch and
+// rectifier), Its figures (its values, its voltage), A bought-in supply (or a rail the product
+// already has, by a few figures). Whatever is not ours says it is the user's, judged with
 // our checks.
 
 import { SUPPLY_WAYS, supplyUi, wayOf } from "../actions/supplyblock";
@@ -17,6 +18,7 @@ import { field, passedFold, tidyUnits } from "./html";
 import { stateRow, stateWord } from "./statebox";
 import { unusualFlag, valuesOf, waysOf } from "./supplies";
 import { railSchematic } from "./railschematic";
+import { stageOf } from "./supplyparts";
 import "./supplyblock.css";
 
 export const YOURS = "Your figures, judged with our checks.";
@@ -24,6 +26,7 @@ export const YOURS = "Your figures, judged with our checks.";
 const WAY_WORDS: Record<SupplyWay, string> = {
   keep: "Ours",
   another: "Another circuit",
+  parts: "Its parts",
   own: "Its figures",
   bring: "A bought-in supply",
 };
@@ -37,7 +40,7 @@ const GATES = ["flyback", "gate_rail"];
 export function waysFor(r: PathPiece): SupplyWay[] {
   const id = r.id ?? "";
   if (!(OWN_RAILS as readonly string[]).includes(id)) return ["keep"];
-  return SUPPLY_WAYS.filter((w) => w !== "another" || MADE.includes(id));
+  return SUPPLY_WAYS.filter((w) => (w !== "another" && w !== "parts") || MADE.includes(id));
 }
 
 /** The worst rail first, else the first: the one the door opens on. */
@@ -70,8 +73,8 @@ function wayChoice(r: PathPiece, way: SupplyWay): string {
   const ask = r.v_out ? `How do you want to supply ${short(r.v_out)} V?` : `How do you want to make ${r.name ?? "it"}?`;
   return (
     `<fieldset class="way-ask"><legend>${escape(ask)}</legend>` +
-    `<div class="segmented radios supply-ways" role="radiogroup" data-rail-ways ` +
-    `aria-label="${escape(ask)}">${waysFor(r).map(choice).join("")}</div></fieldset>`
+    `<div class="segmented radios supply-ways${waysFor(r).length > 4 ? " is-grid" : ""}" role="radiogroup" ` +
+    `data-rail-ways aria-label="${escape(ask)}">${waysFor(r).map(choice).join("")}</div></fieldset>`
   );
 }
 
@@ -138,6 +141,7 @@ function bringOwn(r: PathPiece): string {
 /** What a way opens under the choice. */
 function wayBody(r: PathPiece, way: SupplyWay): string {
   if (way === "another") return waysOf(r) || `<p class="small quiet">It is made one way only here.</p>`;
+  if (way === "parts") return stageOf(r);
   if (way === "own") return ownFigures(r);
   if (way === "bring") return bringOwn(r);
   return "";
@@ -161,7 +165,9 @@ function railBody(r: PathPiece): string {
   const whose = r.own ? "<b>Yours:</b> " : "";
   const why = r.why && !r.own ? `<p class="small quiet supply-why-line">${escape(whyOf(r.why))}.</p>` : "";
   const lead = `<p class="small door-said supply-proposed">${whose}${escape(sentence(railSaid(r.said)))}.</p>${why}`;
-  const yours = way !== "keep" && !r.own ? `<p class="small supply-yours">${YOURS}</p>` : "";
+  // Under "Its parts" the rail is ours until a build of parts is taken.
+  const ours = way === "keep" || (way === "parts" && !r.stage);
+  const yours = !ours && !r.own ? `<p class="small supply-yours">${YOURS}</p>` : "";
   const follows =
     waysFor(r).length === 1
       ? `<p class="small quiet">It follows the gate-drive rail and the switch: change those.</p>`

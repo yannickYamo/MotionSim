@@ -106,6 +106,20 @@ describe("the bench day on the page", () => {
     expect(row).not.toContain("<b>Set</b>");
   });
 
+  it("a test whose simulation could not be made shows why and what its equipment fails, and never passes", () => {
+    const settings = ["not twinned: the switch does not switch here", "raise the gate drive", "the link at 48 V"];
+    const pulse = { ...test("double_pulse", []), trace: null, untwinned: "the switch does not switch here" };
+    const short = { ...pulse, setup: { ...pulse.setup, settings }, fails: [{ ...fail, test: "double_pulse" }] };
+    for (const one of [{ ...pulse, setup: { ...pulse.setup, settings } }, short]) {
+      res.bench = { ...plan(), tests: [one], fails: one.fails };
+      const row = benchSection();
+      expect(row).toContain("not twinned");
+      expect(row).toContain("<b>Not twinned.</b> The switch does not switch here. Raise the gate drive");
+      expect(row).not.toMatch(/passes on this bench|is-fail/);
+      expect(row.includes("<b>Fails.</b>")).toBe(one.fails.length > 0);
+    }
+  });
+
   it("a fix without a lever is said, not pressed", () => {
     expect(fixPress({ ...fail, set: null })).not.toContain("<button");
   });

@@ -42,13 +42,18 @@ const APPS = [
   "board",
 ];
 
+/** The power products: their design is led by their circuit, and their picture draws no links. */
+const UNITS = ["unit", "home_battery", "string_inverter", "power_station"];
+const LINKED = APPS.filter((a) => !UNITS.includes(a));
+
 describe("each chip of a door is a link on the drawing", () => {
   it("has every preloaded application and the board path, each with its chips", () => {
     expect(Object.keys(fixture).sort()).toEqual([...APPS].sort());
-    for (const a of APPS) expect(fixture[a].chips.length, a).toBeGreaterThan(3);
+    for (const a of LINKED) expect(fixture[a].chips.length, a).toBeGreaterThan(3);
+    for (const a of UNITS) expect(fixture[a].chips, a).toEqual([]);
   });
 
-  for (const app of APPS) {
+  for (const app of LINKED) {
     it(`lands each of ${app}'s links on the parts its chip names, and nowhere else`, () => {
       const { input, chips } = fixture[app];
       const s = blockScene(input);

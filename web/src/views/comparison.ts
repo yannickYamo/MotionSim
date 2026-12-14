@@ -3,7 +3,7 @@
 
 import { failureOf, NotWorkedOut, notRefused, Refused } from "../api";
 import type { Candidate, Cycle, Position, Result } from "../api";
-import { resultOf, series } from "../compare";
+import { levelWith, resultOf, series } from "../compare";
 import type { Series } from "../compare";
 import { degrees, escape, fig, num, percent, sentence, watts } from "../format";
 import { icon } from "../icons";
@@ -148,7 +148,7 @@ function lowestLoss(list: Series[], got: Got[]): number[] {
   // Losses closer than the engine can tell apart are marked together, not one as the winner.
   const least = Math.min(...losses);
   if (!Number.isFinite(least)) return [];
-  return losses.flatMap((v, k) => (v <= least * (1 + (res.proposal?.level ?? 0.05)) ? [k] : []));
+  return losses.flatMap((v, k) => (levelWith(v, least, res.proposal?.level ?? 0.05) ? [k] : []));
 }
 
 /** Under the table at the design point: what the columns stand on, and what the mark means. */

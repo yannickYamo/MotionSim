@@ -10,6 +10,7 @@ const DIR = new Vector3(1, 1, -1).normalize();
 /** How much of the area's short side a part in focus fills, at least. */
 const FILL = 0.4;
 const io = (t: number): number => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+const out = (t: number): number => 1 - Math.pow(1 - t, 3);
 
 interface Pose {
   target: Vector3;
@@ -36,7 +37,14 @@ export class Camera3 implements CameraLike {
   private w = 760;
   private h = 430;
   private pose: Pose = { target: new Vector3(), zoom: 1 };
-  private tween: { from: Pose; to: Pose; t0: number; ms: number; done: () => void } | null = null;
+  private tween: {
+    from: Pose;
+    to: Pose;
+    t0: number;
+    ms: number;
+    ease: (t: number) => number;
+    done: () => void;
+  } | null = null;
   private aim: { groups: string[]; pad: number; core: string[] } = { groups: [], pad: 0.08, core: [] };
 
   constructor(
@@ -157,8 +165,9 @@ export class Camera3 implements CameraLike {
   }
 
   /** Frame these groups, moving there in `ms` (at once under reduced motion); with a part in focus
-   *  (`core`), close enough that it reads. */
-  go(groups: string[], pad = 0.08, ms = 380, core: string[] = []): Promise<void> {
+   *  (`core`), close enough that it reads. `easeOut` for a move the hand asked for on the panel
+   *  (a block's door): it starts at once and settles, where a change of level eases both ways. */
+  go(groups: string[], pad = 0.08, ms = 380, core: string[] = [], easeOut = false): Promise<void> {
     this.hold = false;
     this.aim = { groups, pad, core };
     const to = this.fit(groups, pad, core);
@@ -172,7 +181,7 @@ export class Camera3 implements CameraLike {
     return new Promise((done) => {
       const from = { target: this.pose.target.clone(), zoom: this.pose.zoom };
       this.tween?.done();
-      this.tween = { from, to, t0: performance.now(), ms, done };
+      this.tween = { from, to, t0: performance.now(), ms, ease: easeOut ? out : io, done };
       this.redraw();
     });
   }
@@ -187,7 +196,7 @@ export class Camera3 implements CameraLike {
     // A frame stamped before the move began (a rAF's time is its frame's start) is its start, never
     // a step back: the ease extrapolated there throws the zoom to 1e43 (the flat drawing's error).
     const k = Math.min(1, Math.max(0, (now - t.t0) / t.ms));
-    const e = io(k);
+    const e = t.ease(k);
     // The zoom eases on its logarithm, so the move in and the move out read as one speed.
     const zoom = Math.exp(Math.log(t.from.zoom) + (Math.log(t.to.zoom) - Math.log(t.from.zoom)) * e);
     // The target moves with the view's width, not with time: the move is a zoom about the one

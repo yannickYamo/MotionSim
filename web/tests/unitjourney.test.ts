@@ -235,40 +235,40 @@ describe("the battery power unit on the walk", () => {
     expect(app.state.unit).toBeNull();
   });
 
-  it("takes the design to what it must do, then its stages in the power switch, the boost a press", async () => {
+  it("takes the design to what it must do, then its blocks as its power flows, the boost a press", async () => {
     await take();
     expect(app.state.step).toBe(REQUIREMENTS);
     expect(app.state.application).toBe("unit");
     expect(app.state.unitOwn).toBe(false);
     press("#panel .actions .primary");
     expect(app.state.step).toBe(DESIGN);
-    // Its stages are the power switch's: no motor among its blocks.
-    const blocks = [...document.querySelectorAll<HTMLElement>("#panel .blocks > li")].map((b) => b.dataset.block);
-    expect(blocks).toEqual(["budget", "switch", "supply", "controller", "control"]);
-    press('#panel [data-block-door="switch"]');
-    const run = [...document.querySelectorAll("#block-switch .path-line:not(.path-taps) [data-unit-stage]")];
-    expect(run.map((b) => b.getAttribute("data-unit-stage"))).toEqual(["pack", "boost", "inverter", "loads"]);
-    const below = [...document.querySelectorAll("#block-switch .path-taps [data-unit-stage]")];
-    expect(below.map((b) => b.getAttribute("data-unit-stage"))).toEqual(["charger", "aux", "resistor"]);
-    // On the path's step nothing is judged.
+    // Its blocks are its own, in the order its power flows: no motor among them.
+    const rows = () => [...document.querySelectorAll<HTMLElement>("#panel .blocks > li")];
+    const blocks = () => rows().map((b) => b.dataset.block);
+    const all = ["battery", "charger", "dcdc", "bus", "inverter", "output", "aux", "controller", "control"];
+    expect(blocks()).toEqual(all);
+    press('#panel [data-block-door="bus"]');
+    // On the design's step nothing is judged.
     expect($("#panel .path-level")).toBeNull();
     expect($("#panel select")).toBeNull();
-    // Its stages taken out under the switch's Modify: out, and in again as it was.
-    press('#block-switch [data-act="modify"]');
-    expect($("#panel .modify-head")!.textContent).toContain("Power switch");
+    // Its stages taken out under the bus's Modify: out, and in again as it was.
+    press('#block-bus [data-act="modify"]');
+    expect($("#panel .modify-head")!.textContent).toContain("DC bus");
     change('input[name="boost"][value="off"]');
     expect(app.state.unit!.boost).toBeNull();
-    expect($('[data-unit-stage="boost"]')).toBeNull();
     expect(app.state.unitOwn).toBe(true);
     change('input[name="boost"][value="on"]');
     expect(app.state.unit!.boost).toEqual(USUAL.boost);
     expect(asked).not.toContain("/api/unit");
-    // Out again and Done: the switch says it was modified; ours puts the boost back.
+    // Out again and Done: the stage's block is gone and the bus says it was modified; ours puts
+    // the boost back, and its block with it.
     change('input[name="boost"][value="off"]');
     press("#panel [data-modify-done]");
-    expect($('#panel [data-block="switch"] .block-mark')!.textContent).toContain("Modified");
-    press('#panel [data-block="switch"] [data-block-ours]');
+    expect(blocks()).toEqual(all.filter((b) => b !== "dcdc"));
+    expect($('#panel [data-block="bus"] .block-mark')!.textContent).toContain("Modified");
+    press('#panel [data-block="bus"] [data-block-ours]');
     expect(app.state.unit!.boost).toEqual(USUAL.boost);
+    expect(blocks()).toEqual(all);
   });
 
   it("says each stage's part as made up, and sets its duty under the one switch, nothing of a drive's", async () => {
@@ -414,6 +414,9 @@ describe("the battery power unit on the walk", () => {
     // The last chart stays, dimmed and not pressed, until the new unit's ways come.
     expect($("#panel .trade-was svg.tradeoff")).not.toBeNull();
     expect($("#panel .trade-was [data-unit-take]")).toBeNull();
+    // Its line names the way now in use, not the one the chart was worked out for.
+    expect($("#panel .trade-was")!.textContent).toMatch(/CLLC[^.]* in use\./);
+    expect($("#panel .trade-was")!.textContent).not.toMatch(/Boost[^.]* in use\./);
     expect($("#panel h4.unit-sub")!.textContent).toBe("The CLLC bridges, against other ways of making it");
     // The keyboard goes on from Undo, drawn with the answer, beside what moved.
     expect(document.activeElement?.matches("[data-unit-khz-undo]")).toBe(true);

@@ -104,16 +104,17 @@ describe("a block lights its own part", () => {
     expect(blockLit(home, "motor")).toEqual([]);
     expect(blockAnchor(home, "motor")).toBeNull();
     expect(blockGroups(home, "control")).toEqual(["control", "inverter"]);
-    // The supply is the control supply alone: never the array, the battery or the rack.
-    expect(blockGroups(home, "supply")).toEqual(["aux"]);
-    expect(blockGroups(home, "switch")).toEqual(expect.arrayContaining(["solar", "inverter"]));
+    // Each stage is its own block: the array's and the inverter light their own part alone.
+    expect(blockGroups(home, "solar")).toEqual(["solar"]);
+    expect(blockGroups(home, "inverter")).toEqual(["inverter"]);
   });
 
   it("finds an anchor for every block a product has", () => {
-    const ids: BlockId[] = ["budget", "switch", "motor", "supply", "controller", "control"];
+    const drive: BlockId[] = ["budget", "switch", "motor", "supply", "controller", "control"];
+    const unit: BlockId[] = ["battery", "inverter", "controller", "control"];
     for (const input of ALL) {
       const s = buildScene(input);
-      for (const id of ids) {
+      for (const id of input.energy ? unit : drive) {
         const a = blockAnchor(s, id);
         if (id === "motor" && !input.motor) continue;
         expect(a, `${input.product} ${id}`).not.toBeNull();

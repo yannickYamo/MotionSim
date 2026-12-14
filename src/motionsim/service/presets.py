@@ -76,9 +76,18 @@ def setup(workspace: Workspace) -> dict:
         "devices": workspace.listing(),
         # Each block's reason, by application, as a template the page fills from the design.
         "so_what": so_what(),
+        # The kinds of cell and of module a power product's sources are chosen among.
+        "unit_kinds": _kinds(),
         "typed": typed_form(),
         "can_read": _can_read(),
     }
+
+
+def _kinds() -> dict:
+    """The kinds a unit's sources are chosen among, their code fetched when the setup is asked."""
+    from motionsim.service.unit.kinds import kinds
+
+    return kinds()
 
 
 def _can_read() -> bool:

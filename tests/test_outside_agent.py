@@ -54,6 +54,7 @@ def test_an_application_becomes_a_verified_pack_through_mcp_alone(tmp_path, monk
     assert ended["built"]["application"] == application and ended["built"]["outcome"].startswith("passes")
     assert {"DATASHEET.md", "provenance.json", "bench/BENCH.md", "bench/bench_run.py"} <= set(ended["built"]["files"])
     checks = {c["check"]: c["level"] for c in ended["verified"]["checks"]}
-    assert ended["verified"]["level"] == "pass" and checks["manifest"] == "pass" and checks["solved again"] == "pass"
+    assert ended["verified"]["level"] == ("incomplete" if "not run" in checks.values() else "pass")
+    assert checks["manifest"] == "pass" and checks["solved again"] == "pass"
     assert checks["bench plan again"] == "pass"
     assert set(checks.values()) <= {"pass", "not run"} and ended["schema_holds"]

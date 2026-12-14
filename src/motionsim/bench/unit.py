@@ -12,13 +12,13 @@ from where it is held, at the bus capacitors' tolerance (±20%: the excursion as
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 from motionsim.bench import equipment as eq
 from motionsim.bench.judge import Envelope
 from motionsim.bench.switching import Switched, closed, double_pulse, fed, new_test, pwm_test, stop, stop_voltage
-from motionsim.bench.traces import band, chain, trace
+from motionsim.bench.traces import band, chain, figured, trace
 from motionsim.text import written
 
 CAP_TOLERANCE = 0.2  # the bus capacitors, ±
@@ -45,9 +45,9 @@ class Facts:
     charger: dict | None  # {"w", "mains_v"}
 
 
-def _event(part, v: float, current: float) -> dict | None:
+def _event(part, v: float, current: float) -> dict | str:
     """The switching event of a unit stage's part at its voltage and peak current, one device of
-    those in parallel, at TJ; None where its model gives none."""
+    those in parallel, at TJ; where its model gives none, the reason in the model's own words."""
     import numpy as np
 
     from motionsim.engine.modulation import Role
@@ -64,22 +64,20 @@ def _event(part, v: float, current: float) -> dict | None:
             part.device, v_dc=v, current=period["current"], tj=TJ,
             counted=Counted(period["e_on"], period["e_off"]), given=given,
         )  # fmt: skip
-    except (ValueError, ArithmeticError):
-        return None
+    except (ValueError, ArithmeticError) as exc:
+        return f"the switching event could not be worked out for this stage's part: {exc}"
     return event_out(ev)
 
 
 def _switched(name: str, said: str, part, v: float, i_peak: float) -> Switched:
-    return Switched(
-        name,
-        said,
-        v,
-        i_peak,
-        part.device.ratings.v_max,
-        part.f_sw or part.op.f_sw,
-        part.op.t_dead or 300e-9,
-        _event(part, v, i_peak),
-    )
+    """A unit stage's switch position as its double pulse and PWM test meet it, with its
+    switching event, or why there is none."""
+    event = _event(part, v, i_peak)
+    switched = Switched(
+        name, said, v, i_peak, part.device.ratings.v_max, part.f_sw or part.op.f_sw, part.op.t_dead or 300e-9,
+        None if isinstance(event, str) else event,
+    )  # fmt: skip
+    return replace(switched, unworked=(event, switched.unworked[1])) if isinstance(event, str) else switched
 
 
 def facts(made: Any, ran: dict) -> Facts:
@@ -158,6 +156,7 @@ def _slew(env: Envelope, step: float, settle: float | None, what: str) -> None:
              f"of the stage's {written(settle * 1e3, 3)} ms settling")  # fmt: skip
 
 
+@figured
 def bus_step(f: Facts, items: list[eq.Item]) -> dict | None:
     run = _run(f, "boost")
     if run is None:
@@ -173,9 +172,7 @@ def bus_step(f: Facts, items: list[eq.Item]) -> dict | None:
     test["source"] = fed("battery", f.v_pack_low, by["battery"]["i_max"])
     test["load"] = {"instrument": "eload", "current": f.rated / f.v_bus}
     held = _held(run, 0, fig["v_ref"])
-    test["trace"] = trace(
-        ("bus voltage through the step", "V", CAP_SAID), held["ideal"], held["bounds"], chain(by, "vprobe")
-    )
+    trace(test, ("bus voltage through the step", "V", CAP_SAID), held["ideal"], held["bounds"], chain(by, "vprobe"))
     env = Envelope(test["id"], items)
     env.need("battery", "i_max", fig["i_peak"], "the pack current's peak through the step")
     env.need("eload", "w_max", f.rated, "the full load")
@@ -188,6 +185,7 @@ def bus_step(f: Facts, items: list[eq.Item]) -> dict | None:
     return closed(test, env)
 
 
+@figured
 def inverter_step(f: Facts, items: list[eq.Item]) -> dict | None:
     run = _run(f, "inverter")
     if run is None:
@@ -203,7 +201,7 @@ def inverter_step(f: Facts, items: list[eq.Item]) -> dict | None:
     test["source"] = fed("battery", f.v_pack_low, by["battery"]["i_max"])
     t, y = run["traces"]["t"], run["traces"]["y"][0]
     corners = [(t, [v * s for v in y]) for s in (1 - fig.get("dip", 0.0) * CAP_TOLERANCE, 1.0)]
-    test["trace"] = trace(("output voltage, its peak", "V", CAP_SAID), (t, y), band(t, corners), chain(by, "vprobe"))
+    trace(test, ("output voltage, its peak", "V", CAP_SAID), (t, y), band(t, corners), chain(by, "vprobe"))
     env = Envelope(test["id"], items)
     env.need("grid", "va", f.rated, "the full load")
     env.need("grid", "v_ll", f.v_ll, "the output's line voltage")
@@ -214,6 +212,7 @@ def inverter_step(f: Facts, items: list[eq.Item]) -> dict | None:
     return closed(test, env)
 
 
+@figured
 def aux_step(f: Facts, items: list[eq.Item]) -> dict | None:
     run = _run(f, "aux")
     if run is None:
@@ -229,9 +228,7 @@ def aux_step(f: Facts, items: list[eq.Item]) -> dict | None:
     test["source"] = fed("supply", f.v_bus, by["supply"]["i_limit"])
     test["load"] = {"instrument": "eload", "current": fig["i_final"]}
     held = _held(run, 0, fig["v_ref"])
-    test["trace"] = trace(
-        ("12 V side through the step", "V", CAP_SAID), held["ideal"], held["bounds"], chain(by, "vprobe")
-    )
+    trace(test, ("12 V side through the step", "V", CAP_SAID), held["ideal"], held["bounds"], chain(by, "vprobe"))
     env = Envelope(test["id"], items)
     env.need("eload", "i_max", fig["i_peak"], "the 12 V side's peak")
     step = fig["i_final"] - run["traces"]["y"][1][0]
@@ -241,6 +238,7 @@ def aux_step(f: Facts, items: list[eq.Item]) -> dict | None:
     return closed(test, env)
 
 
+@figured
 def charger_start(f: Facts, items: list[eq.Item]) -> dict | None:
     run = _run(f, "charger")
     if run is None or f.charger is None:
@@ -256,9 +254,7 @@ def charger_start(f: Facts, items: list[eq.Item]) -> dict | None:
     test["source"] = fed("battery", f.v_pack_low, by["battery"]["i_max"])
     t, y = run["traces"]["t"], run["traces"]["y"][0]
     corners = [(t, [v * s for v in y]) for s in (1 - CAP_TOLERANCE / 2, 1 + CAP_TOLERANCE / 2)]
-    test["trace"] = trace(
-        ("charging current", "A", "the stage's gain ±10%"), (t, y), band(t, corners), chain(by, "iprobe")
-    )
+    trace(test, ("charging current", "A", "the stage's gain ±10%"), (t, y), band(t, corners), chain(by, "iprobe"))
     env = Envelope(test["id"], items)
     env.need("battery", "i_max", fig["i_peak"], "the charging current")
     env.need("mains", "va", f.charger["w"], "one charger at full power")
@@ -274,6 +270,7 @@ def charger_start(f: Facts, items: list[eq.Item]) -> dict | None:
     return closed(test, env)
 
 
+@figured
 def together(f: Facts, items: list[eq.Item]) -> dict | None:
     run = _run(f, "together")
     if run is None:
@@ -287,9 +284,7 @@ def together(f: Facts, items: list[eq.Item]) -> dict | None:
     )  # fmt: skip
     test["source"] = fed("battery", f.v_pack_low, by["battery"]["i_max"])
     held = _held(run, 0, fig["v_ref"])
-    test["trace"] = trace(
-        ("bus voltage, every stage running", "V", CAP_SAID), held["ideal"], held["bounds"], chain(by, "vprobe")
-    )
+    trace(test, ("bus voltage, every stage running", "V", CAP_SAID), held["ideal"], held["bounds"], chain(by, "vprobe"))
     env = Envelope(test["id"], items)
     env.need("battery", "i_max", f.i_pack, "the whole unit at its rating, the pack nearly empty")
     env.need("battery", "v_max", f.v_pack, "the pack full")

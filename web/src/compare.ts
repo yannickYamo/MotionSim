@@ -181,3 +181,7 @@ export function series(): Series[] {
 }
 
 export const comparing = (): boolean => series().length > 1;
+
+/** Two losses the engine does not tell apart: the higher is within `level` (a share) of the lower. */
+export const levelWith = (a: number, b: number, level: number): boolean =>
+  Math.max(a, b) <= Math.min(a, b) * (1 + level);

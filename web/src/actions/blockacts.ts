@@ -15,6 +15,7 @@ import type { Act } from "../views/blockacts";
 import { figuresRead, takeFile, useRead, imported } from "../views/blockimport";
 import { board } from "../views/design";
 import { toModifyTop } from "../views/modifyhead";
+import { onParts } from "./supplyblock";
 
 /** The block whose full panel is open under Modify's header, and where it is: a step of its own,
  *  or the design's panel in its place. "" when none. */
@@ -88,6 +89,17 @@ function modifyTo(el: HTMLElement): void {
   openModify(el.dataset.modifyTo as BlockId);
 }
 
+/** Change, beside a rail on the Supply's door: its Modify, open on that rail's parts. */
+function railParts(el: HTMLElement): void {
+  const rail = el.dataset.supplyParts ?? "";
+  onParts(rail);
+  openModify("supply");
+  const to = document.querySelector<HTMLElement>(`#panel [data-supply-way="parts"][data-rail-of="${rail}"]`);
+  to?.focus({ preventScroll: true });
+  // Its question in the middle of the panel: the rail above it, its builds under it.
+  to?.closest("fieldset")?.scrollIntoView?.({ block: "center" });
+}
+
 /** Back to ours, from the row: the block as proposed. */
 function oursPress(el: HTMLElement): void {
   const id = el.dataset.blockOurs as BlockId;
@@ -136,4 +148,5 @@ export const ACT_PRESSES: [string, (el: HTMLElement) => void][] = [
   ["blockImportUse", importUse],
   ["modifyDone", modifyDone],
   ["modifyTo", modifyTo],
+  ["supplyParts", railParts],
 ];

@@ -1063,6 +1063,107 @@
         ]
       }
     },
+    "supply_stage": {
+      "buck": {
+        "holds": {},
+        "lines": [
+          {
+            "text": "How this rail's power stage is built decides who chooses its switches: an integrated converter brings its own, a controller lets you pick the MOSFET and what rectifies beside it.",
+            "when": {}
+          },
+          {
+            "text": "At {stage_out} it loses {stage_w} as one part with its switches inside, which is hard to beat at this current and is why it is proposed.",
+            "when": {
+              "stage": "integrated"
+            }
+          },
+          {
+            "text": "With a MOSFET and a diode it loses {stage_w}, {stage_more} the integrated converter: the diode's drop is paid for the whole of the off-time, which costs most where the output is low.",
+            "when": {
+              "stage": "diode"
+            }
+          },
+          {
+            "text": "With two MOSFETs it loses {stage_w}, {stage_more} the integrated converter: no diode's drop, for two gates to drive at every edge and a dead time between them.",
+            "when": {
+              "stage": "sync"
+            }
+          },
+          {
+            "text": "What would make it bad is a part too small for what it blocks or too hot on its copper: here the hottest settles at {stage_tj}.",
+            "when": {
+              "stage": "diode"
+            }
+          },
+          {
+            "text": "What would make it bad is a part too small for what it blocks or too hot on its copper: here the hottest settles at {stage_tj}.",
+            "when": {
+              "stage": "sync"
+            }
+          }
+        ]
+      },
+      "flyback": {
+        "holds": {},
+        "lines": [
+          {
+            "text": "How the flyback's power stage is built decides who chooses its switch: an integrated converter brings its own, a controller lets you pick the primary MOSFET and what rectifies each output.",
+            "when": {}
+          },
+          {
+            "text": "For {stage_out} it loses {stage_w} as one part with its switch inside, which is hard to beat at a few watts and is why it is proposed.",
+            "when": {
+              "stage": "integrated"
+            }
+          },
+          {
+            "text": "With a MOSFET and a diode on each output it loses {stage_w}, {stage_more} the integrated converter: the switch turns on in a valley of its ringing, so what its own output charge holds there is what each period costs.",
+            "when": {
+              "stage": "diode"
+            }
+          },
+          {
+            "text": "With a MOSFET on each output in a diode's place it loses {stage_w}, {stage_more} the integrated converter: the outputs keep the drop a diode would take, for a gate to drive on each.",
+            "when": {
+              "stage": "sync"
+            }
+          },
+          {
+            "text": "Its switch has to stand the input, the voltage reflected from the outputs and the clamp's spike together; here the hottest part settles at {stage_tj}.",
+            "when": {
+              "stage": "diode"
+            }
+          },
+          {
+            "text": "Its switch has to stand the input, the voltage reflected from the outputs and the clamp's spike together; here the hottest part settles at {stage_tj}.",
+            "when": {
+              "stage": "sync"
+            }
+          }
+        ]
+      },
+      "rails": {
+        "holds": {},
+        "lines": [
+          {
+            "text": "What each switching rail is built from is yours to change: an integrated converter brings its switches, a controller takes the MOSFET and the rectifier you pick.",
+            "when": {}
+          },
+          {
+            "text": "Each is an integrated converter now, the fewest parts for what these rails carry.",
+            "when": {
+              "built": "class"
+            }
+          },
+          {
+            "text": "The rails built from parts you chose lose {stage_w} between them, each part judged with its rail's checks.",
+            "when": {
+              "built": "parts"
+            }
+          }
+        ]
+      }
+    },
     "unit": {
       "pack": {
         "holds": {},
@@ -1089,12 +1190,26 @@
             "when": {}
           },
           {
-            "text": "The boost holds {bus_v} whatever the charge, so the inverter never runs short of voltage.",
+            "text": "The {dcdc} holds {bus_v} whatever the charge, so the inverter never runs short of voltage.",
             "when": {}
           },
           {
             "text": "Every kilowatt-hour the unit delivers passes through it, so its loss is paid on all of them.",
-            "when": {}
+            "when": {
+              "dcdc": "boost"
+            }
+          },
+          {
+            "text": "It isolates the pack through a transformer whose turns take the step, and sets the power by the shift between its two bridges: twice the switches, turned on softly over part of its load.",
+            "when": {
+              "dcdc": "dab"
+            }
+          },
+          {
+            "text": "It isolates the pack through a transformer tuned with its capacitors, and holds the bus by its switching frequency: twice the switches, turned on softly.",
+            "when": {
+              "dcdc": "cllc"
+            }
           }
         ]
       },
@@ -1210,6 +1325,89 @@
             "when": {}
           }
         ]
+      },
+      "bus": {
+        "holds": {},
+        "lines": [
+          {
+            "text": "Every stage meets on one bus, which the {dcdc} holds at {bus_v}.",
+            "when": {
+              "boost": "yes"
+            }
+          },
+          {
+            "text": "Every stage meets on the pack's own voltage, about {pack_v}, which falls as it empties.",
+            "when": {
+              "boost": "no"
+            }
+          },
+          {
+            "text": "Its capacitors carry the ripple of every stage at once, and that current, more than the voltage, is what ages them.",
+            "when": {}
+          },
+          {
+            "text": "Each stage sees the others through it as a load that pushes back, which is why they are judged run together.",
+            "when": {}
+          }
+        ]
+      },
+      "controller": {
+        "holds": {},
+        "lines": [
+          {
+            "text": "One controller times the inverter's legs at {inv_khz} and the {dcdc}'s at {boost_khz}, and reads each stage's current in step with its own carrier.",
+            "when": {
+              "boost": "yes"
+            }
+          },
+          {
+            "text": "One controller times the inverter's legs at {inv_khz} and reads their currents in step with the carrier.",
+            "when": {
+              "boost": "no"
+            }
+          },
+          {
+            "text": "What makes it good is room: every loop finishes inside its period, with the protection answered first.",
+            "when": {}
+          },
+          {
+            "text": "A chip with too few timers makes two stages share one, and then neither is sampled at its quiet instant.",
+            "when": {}
+          }
+        ]
+      },
+      "control": {
+        "holds": {},
+        "lines": [
+          {
+            "text": "The inverter holds {v_ll} at {hz} by itself, a voltage loop round a current loop, since no grid stands behind it.",
+            "when": {}
+          },
+          {
+            "text": "The {dcdc}'s loop holds the bus at {bus_v} while the load steps: slower than the inverter's current loop, faster than the load.",
+            "when": {
+              "boost": "yes"
+            }
+          },
+          {
+            "text": "The bus is the pack's own voltage, about {pack_v}, so the loop rides its fall as the pack empties.",
+            "when": {
+              "boost": "no"
+            }
+          },
+          {
+            "text": "The {motor_kw} motor started across the line is the test: the voltage must hold through its surge.",
+            "when": {
+              "motor": "yes"
+            }
+          },
+          {
+            "text": "A load switched on at once is the test: the voltage dips little and comes back without ringing.",
+            "when": {
+              "motor": "no"
+            }
+          }
+        ]
       }
     },
     "home_battery": {
@@ -1238,12 +1436,26 @@
             "when": {}
           },
           {
-            "text": "The boost holds {bus_v}, {boost_x} the pack's voltage, and carries the battery's power both ways: out in the evening, in when the roof gives more than the home takes.",
+            "text": "The {dcdc} holds {bus_v}, {boost_x} the pack's voltage, and carries the battery's power both ways: out in the evening, in when the roof gives more than the home takes.",
             "when": {}
           },
           {
             "text": "A step that steep costs efficiency, and it is paid twice on every stored kilowatt-hour.",
-            "when": {}
+            "when": {
+              "dcdc": "boost"
+            }
+          },
+          {
+            "text": "It isolates the pack through a transformer whose turns take the step, and sets the power by the shift between its two bridges: twice the switches, turned on softly over part of its load.",
+            "when": {
+              "dcdc": "dab"
+            }
+          },
+          {
+            "text": "It isolates the pack through a transformer tuned with its capacitors, and holds the bus by its switching frequency: twice the switches, turned on softly.",
+            "when": {
+              "dcdc": "cllc"
+            }
           }
         ]
       },
@@ -1317,6 +1529,105 @@
             "when": {}
           }
         ]
+      },
+      "bus": {
+        "holds": {},
+        "lines": [
+          {
+            "text": "Array, battery and inverter meet on one {bus_v} bus, above the {need_v} a {v_ll} grid needs.",
+            "when": {
+              "boost": "yes"
+            }
+          },
+          {
+            "text": "Array and inverter meet on the pack's own voltage, about {pack_v}, which falls as it empties, and a {v_ll} grid needs {need_v}.",
+            "when": {
+              "boost": "no"
+            }
+          },
+          {
+            "text": "Its capacitors carry the ripple of every stage at once, and that current, more than the voltage, is what ages them.",
+            "when": {}
+          },
+          {
+            "text": "Each stage sees the others through it as a load that pushes back, which is why they are judged run together.",
+            "when": {}
+          }
+        ]
+      },
+      "controller": {
+        "holds": {},
+        "lines": [
+          {
+            "text": "One controller runs three stages on one bus: the inverter at {inv_khz}, the battery's {dcdc} at {boost_khz} and the array's tracker.",
+            "when": {
+              "boost": "yes"
+            }
+          },
+          {
+            "text": "One controller runs the inverter at {inv_khz} and the array's tracker on the pack's own voltage.",
+            "when": {
+              "boost": "no"
+            }
+          },
+          {
+            "text": "It also watches the grid every cycle, to follow its voltage and to see within a cycle when it is gone.",
+            "when": {
+              "grid": "yes"
+            }
+          },
+          {
+            "text": "No grid sets the frequency, so its own clock makes the {hz} every load runs on.",
+            "when": {
+              "grid": "no"
+            }
+          },
+          {
+            "text": "What makes it good is room: every loop finishes inside its period, with the protection answered first.",
+            "when": {}
+          }
+        ]
+      },
+      "control": {
+        "holds": {},
+        "lines": [
+          {
+            "text": "The inverter follows the grid: it sets the current it sends at {v_ll}, {hz}, and the grid holds the voltage.",
+            "when": {
+              "grid": "yes"
+            }
+          },
+          {
+            "text": "The inverter makes {v_ll} at {hz} by itself, a voltage loop round a current loop.",
+            "when": {
+              "grid": "no"
+            }
+          },
+          {
+            "text": "With the grid gone it turns to holding the voltage itself for the {backup_kw} of backup loads, and that change is the hard moment.",
+            "when": {
+              "grid": "yes"
+            }
+          },
+          {
+            "text": "No grid stands behind it, so a load switched on is held by this loop alone.",
+            "when": {
+              "grid": "no"
+            }
+          },
+          {
+            "text": "The {dcdc} holds the bus at {bus_v} between them, while the tracker keeps the array at the voltage it gives most at.",
+            "when": {
+              "boost": "yes"
+            }
+          },
+          {
+            "text": "The bus is the pack's own {pack_v}, so the tracker alone keeps the array at the voltage it gives most at.",
+            "when": {
+              "boost": "no"
+            }
+          }
+        ]
       }
     },
     "string_inverter": {
@@ -1350,7 +1661,21 @@
           },
           {
             "text": "It runs in {phases} phases to share the current and smooth what the cells see.",
-            "when": {}
+            "when": {
+              "dcdc": "boost"
+            }
+          },
+          {
+            "text": "It isolates the pack through a transformer whose turns take the step, and sets the power by the shift between its two bridges: twice the switches, turned on softly over part of its load.",
+            "when": {
+              "dcdc": "dab"
+            }
+          },
+          {
+            "text": "It isolates the pack through a transformer tuned with its capacitors, and holds the bus by its switching frequency: twice the switches, turned on softly.",
+            "when": {
+              "dcdc": "cllc"
+            }
           }
         ]
       },
@@ -1424,6 +1749,89 @@
             "when": {}
           }
         ]
+      },
+      "bus": {
+        "holds": {},
+        "lines": [
+          {
+            "text": "The array's {array_kw} and the battery meet the inverter on one {bus_v} bus.",
+            "when": {}
+          },
+          {
+            "text": "Its capacitors carry the ripple of every stage at once, and that current, more than the voltage, is what ages them.",
+            "when": {}
+          },
+          {
+            "text": "Each stage sees the others through it as a load that pushes back, which is why they are judged run together.",
+            "when": {}
+          }
+        ]
+      },
+      "controller": {
+        "holds": {},
+        "lines": [
+          {
+            "text": "One controller runs the array's tracker, the battery's stage at {boost_khz} and the inverter at {inv_khz}, all on the {bus_v} bus.",
+            "when": {
+              "boost": "yes"
+            }
+          },
+          {
+            "text": "One controller runs the array's tracker and the inverter at {inv_khz}, on the pack's own {pack_v}.",
+            "when": {
+              "boost": "no"
+            }
+          },
+          {
+            "text": "The tracker is the slow loop and the inverter's current the fast one, each sampled in step with its own carrier.",
+            "when": {}
+          },
+          {
+            "text": "What makes it good is room in the period for all of them at noon, when every stage runs at once.",
+            "when": {}
+          }
+        ]
+      },
+      "control": {
+        "holds": {},
+        "lines": [
+          {
+            "text": "The inverter sends the array's power into the grid as a current at {v_ll}, {hz}, held to {export_kw} sent out.",
+            "when": {
+              "grid": "yes"
+            }
+          },
+          {
+            "text": "The inverter makes {v_ll} at {hz} by itself for the site's loads.",
+            "when": {
+              "grid": "no"
+            }
+          },
+          {
+            "text": "The tracker moves each string to the voltage it gives most at, and the battery's stage takes or gives what keeps the bus at {bus_v}.",
+            "when": {
+              "boost": "yes"
+            }
+          },
+          {
+            "text": "The tracker moves each string to the voltage it gives most at, and the pack itself takes or gives the difference, at about {pack_v}.",
+            "when": {
+              "boost": "no"
+            }
+          },
+          {
+            "text": "When the grid is cut it must stop feeding it at once, then hold the voltage for the {backup_kw} of backup loads.",
+            "when": {
+              "grid": "yes"
+            }
+          },
+          {
+            "text": "With no grid, the bus loop alone balances sun, pack and load from one moment to the next.",
+            "when": {
+              "grid": "no"
+            }
+          }
+        ]
       }
     },
     "power_station": {
@@ -1453,7 +1861,21 @@
           },
           {
             "text": "It runs in {phases} phases to share the cells' current.",
-            "when": {}
+            "when": {
+              "dcdc": "boost"
+            }
+          },
+          {
+            "text": "It isolates the pack through a transformer whose turns take the step, and sets the power by the shift between its two bridges: twice the switches, turned on softly over part of its load.",
+            "when": {
+              "dcdc": "dab"
+            }
+          },
+          {
+            "text": "It isolates the pack through a transformer tuned with its capacitors, and holds the bus by its switching frequency: twice the switches, turned on softly.",
+            "when": {
+              "dcdc": "cllc"
+            }
           },
           {
             "text": "Its loss comes straight out of a small pack, so its efficiency is run time.",
@@ -1508,6 +1930,81 @@
           },
           {
             "text": "Against {kwh} in the pack, {array_kw} of panels decides how many hours of sun a refill takes.",
+            "when": {}
+          }
+        ]
+      },
+      "bus": {
+        "holds": {},
+        "lines": [
+          {
+            "text": "{bus_v} made from a {pack_v} pack: a small bus, which a load plugged in pulls down at once.",
+            "when": {
+              "boost": "yes"
+            }
+          },
+          {
+            "text": "The outlet's stage sits on the pack's own {pack_v}, which a load plugged in pulls down at once.",
+            "when": {
+              "boost": "no"
+            }
+          },
+          {
+            "text": "Its capacitors carry the ripple of every stage at once, and that current, more than the voltage, is what ages them.",
+            "when": {}
+          },
+          {
+            "text": "Each stage sees the others through it as a load that pushes back, which is why they are judged run together.",
+            "when": {}
+          }
+        ]
+      },
+      "controller": {
+        "holds": {},
+        "lines": [
+          {
+            "text": "A small controller times the {dcdc} at {boost_khz}, the inverter at {inv_khz} and the solar input's tracker.",
+            "when": {
+              "boost": "yes"
+            }
+          },
+          {
+            "text": "A small controller times the inverter at {inv_khz} and the solar input's tracker.",
+            "when": {
+              "boost": "no"
+            }
+          },
+          {
+            "text": "The loops are few and the power small, so what counts is that protection answers first when a load is plugged in.",
+            "when": {}
+          },
+          {
+            "text": "A chip too slow to end a short circuit at the outlet within one carrier period is what would make it bad.",
+            "when": {}
+          }
+        ]
+      },
+      "control": {
+        "holds": {},
+        "lines": [
+          {
+            "text": "The inverter makes {v_ll} at {hz} by itself, a voltage loop round a current loop, with no grid behind it.",
+            "when": {}
+          },
+          {
+            "text": "The {dcdc} holds {bus_v} from only {pack_v}, so a load switched on pulls hard on the cells and the bus loop must answer before the voltage dips.",
+            "when": {
+              "boost": "yes"
+            }
+          },
+          {
+            "text": "The bus is the pack's own {pack_v}, so a load switched on pulls straight on the cells and the voltage dips with them.",
+            "when": {
+              "boost": "no"
+            }
+          },
+          {
+            "text": "A tool or a compressor starting is the test: the surge is held by limiting the current, not by tripping.",
             "when": {}
           }
         ]

@@ -3,7 +3,10 @@
 // words, then the bench and the Design Pack at the journey's end.
 
 import { escape } from "../format";
+import { app } from "../store";
 import { icon } from "../icons";
+import { BLOCK_NAMES } from "./focus";
+import type { BlockId } from "./focus";
 import { NAMES } from "./input";
 import type { DoorState } from "./input";
 
@@ -31,11 +34,14 @@ export interface ChromeState {
   shape?: "part" | "board" | "product" | "duty" | "design";
 }
 
-/** A unit's stages as its answer names them. */
-const UNIT_NAMES: Record<string, string> = { inverter: "AC inverter", aux: "12 V supply" };
-
 let unitNow = false;
-const name = (id: string): string => (unitNow ? UNIT_NAMES[id] : undefined) ?? NAMES[id] ?? id;
+/** A door's name: a unit's by its blocks' names, as its panel says them (a product on the grid
+ *  has no outlets of its own to name). */
+function name(id: string): string {
+  if (!unitNow) return NAMES[id] ?? id;
+  if (id === "output" && app.state.unit?.grid) return "Filter, home and grid";
+  return BLOCK_NAMES[id as BlockId] ?? NAMES[id] ?? id;
+}
 
 /** A door's state: a pass by its mark (the word kept for the screen reader), else in words. */
 function stateMark(level: string, said?: string): string {

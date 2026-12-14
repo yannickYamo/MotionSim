@@ -49,6 +49,8 @@ def _figures(item: dict) -> str:
 
 
 def _print(found: dict) -> None:
+    """The plan on a terminal: its lead, the equipment, each test in order marked ok, FAILS or
+    not twinned (with the reason), then each failure with its fix and the --set that clears it."""
     print(found["lead"])
     print("\nEquipment:")
     for item in found["equipment"]:
@@ -56,8 +58,11 @@ def _print(found: dict) -> None:
     print("\nTests, in order:")
     failing = {f["test"] for f in found["fails"]}
     for n, t in enumerate(found["tests"], 1):
-        mark = "FAILS" if t["id"] in failing else "ok"
+        # A test the twin could not simulate is neither: nothing was worked out to pass or fail.
+        mark = "not twinned" if t.get("untwinned") else "FAILS" if t["id"] in failing else "ok"
         print(f"  {n}. [{mark}] {t['title']} (firmware: {t['mode']['id'] or 'none'})")
+        if t.get("untwinned"):
+            print(f"       not twinned: {t['untwinned']}")
         for s in t["stops"]:
             print(f"       stop: {s['said']}")
     for f in found["fails"]:

@@ -76,16 +76,24 @@ def _table(data: DoublePulse, field: str, file: str) -> SwitchingEnergy | None:
     """One energy curve per temperature, through the measured currents and down to nothing
     at no current (turn-on is then put right for a transistor: see apply_double_pulse)."""
     scale = _UNIT[data.energy_unit]
-    by_temperature: dict[float, dict[float, float]] = {}
+    by_temperature: dict[float, dict[float, list[float]]] = {}
     for p in data.points:
         value = getattr(p, field)
         if value is not None:
-            by_temperature.setdefault(p.tj, {})[p.current] = value * scale
+            by_temperature.setdefault(p.tj, {}).setdefault(p.current, []).append(value * scale)
     if not by_temperature:
         return None
     curves = []
+    repeated, apart = 0, 0.0
     for tj in sorted(by_temperature):
-        rows = sorted(by_temperature[tj].items())
+        # Points taken again at one temperature and current are averaged, and how far apart they were is kept.
+        rows = []
+        for current, values in sorted(by_temperature[tj].items()):
+            mean = sum(values) / len(values)
+            rows.append((current, mean))
+            if len(values) > 1:
+                repeated += len(values)
+                apart = max(apart, (max(values) - min(values)) / mean if mean > 0 else 0.0)
         curves.append(Curve(tj=tj, current=[0.0] + [i for i, _ in rows], value=[0.0] + [e for _, e in rows]))
     conditions = ", ".join(
         f"{name} {value:g}"
@@ -93,12 +101,18 @@ def _table(data: DoublePulse, field: str, file: str) -> SwitchingEnergy | None:
         if value is not None
     )
     note = "double-pulse measurement" + (f" ({conditions})" if conditions else "")
+    if repeated:
+        note += f"; {repeated} repeated points averaged, at most {100 * apart:.2g} % apart"
     if data.note:
         note += f"; {data.note}"
     return SwitchingEnergy(
         curves=curves,
         v_ref=data.v_dc,
-        source=Source(kind=SourceKind.measured, document=file, note=note, status=ReviewStatus.verified),
+        # The gate conditions the energies were taken at: turn-off at its own resistor, turn-on and
+        # the recovery it forces at the turn-on resistor.
+        rg=data.rg_off if field == "e_off" else data.rg_on,
+        gate_voltage=data.v_drive,
+        source=Source(kind=SourceKind.measured, document=file, note=note, status=ReviewStatus.unverified),
     )
 
 

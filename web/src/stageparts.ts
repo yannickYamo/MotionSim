@@ -12,7 +12,8 @@ import { send } from "./api/transport";
 import { schedule } from "./engine";
 import { dedupe, UNIT_SLOT, usualSlot } from "./stagekeep";
 import { save } from "./state";
-import { DEVICE, RESULTS } from "./steps";
+import { isStageRail } from "./supplyown";
+import { DESIGN, DEVICE, RESULTS } from "./steps";
 import { app, draw, ui, underTest } from "./store";
 import { unitOn, usualNow, usualUnit } from "./unit/journey";
 import type { Level } from "./unit/types";
@@ -334,12 +335,23 @@ export function joinStage(list: string, id: string): void {
   const { state } = app;
   const before = state.stageOwn[list] ?? [];
   state.stageOwn = { ...state.stageOwn, [list]: [...before.filter((x) => x !== id), id] };
+  // Brought for a part of a supply rail's power stage, it is that part from then on.
+  const [stage, rail, role] = list.split(":");
+  if (stage === SUPPLY_LIST && isStageRail(rail) && (role === "switch" || role === "rectifier")) {
+    state.railOwn.parts[rail][role] = id;
+    ui.stageOwnFor = "";
+    schedule();
+  }
   ui.unsaved = !save(state);
 }
+
+/** The lists a supply rail's parts are brought under: "supply:<rail>:<switch or rectifier>". */
+export const SUPPLY_LIST = "supply";
 
 /** The list a part being brought is for: the one whose "Try your own part" is open on the Parts
  *  step, away from the drive's inverter; "" where a part brought is the drive's, as before. */
 export function importFor(): string {
+  if (app.state?.step === DESIGN && ui.stageOwnFor.startsWith(`${SUPPLY_LIST}:`)) return ui.stageOwnFor;
   if (app.state?.step !== DEVICE || !ui.stageOwnFor) return "";
   const chip = chipNow();
   return chip.lists.includes(ui.stageOwnFor) ? ui.stageOwnFor : "";

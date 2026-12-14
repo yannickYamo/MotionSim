@@ -1,7 +1,10 @@
 // @vitest-environment happy-dom
 // A solar product walked as a unit: its array on the path and the drawing, its own fields on
 // the duty, and its day on the answer.
-import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import { beforeAll, describe, expect, it } from "vitest";
+import type { Setup } from "../src/api";
+import { app } from "../src/store";
 import { unitDay } from "../src/unit/day";
 import { dutyFields } from "../src/unit/fields";
 import { mainRun, taps, unitLine } from "../src/unit/line";
@@ -26,6 +29,10 @@ const home: UnitFile = {
   home: { kwh: 12, shape: "evening" },
   grid: { export_kw: 5, backup_kw: 2, outage_from: 18, outage_hours: 4, reserve: 10 },
 };
+beforeAll(() => {
+  app.setup = JSON.parse(readFileSync("tests/fixtures/setup.json", "utf8")) as Setup;
+});
+
 const page = (html: string): HTMLElement => Object.assign(document.createElement("div"), { innerHTML: html });
 
 describe("a solar product's power path", () => {
@@ -60,7 +67,8 @@ describe("a solar product's duty", () => {
     expect(loads.querySelector<HTMLInputElement>("#unit-grid-backup_kw")!.value).toBe("2");
     const air = page(dutyFields("air", home));
     expect(air.querySelector<HTMLInputElement>("#unit-solar-series")!.value).toBe("15");
-    expect(air.querySelector<HTMLInputElement>('input[name="solar.module"]:checked')!.value).toBe("roof_400");
+    // The kind of module is chosen in the array's door on the design, each kind with its line.
+    expect(air.querySelector('input[name="solar.module"]')).toBeNull();
     // The stages it is built without are not asked of.
     expect(page(dutyFields("battery", home)).querySelectorAll("legend")).toHaveLength(1);
   });

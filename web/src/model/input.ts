@@ -11,6 +11,7 @@ import { held, isUnitApp, shownUnit, unitAppNow, unitFinal, unitOn, usualNow, us
 import { partAlone } from "../views/partfirst";
 import { drawnBoard } from "../board/found";
 import type { UnitFile } from "../unit/types";
+import { packOf } from "../unit/why";
 import { stagesNow } from "../views/pathline";
 import { pkgClassOf } from "./packages";
 import type { SceneInput } from "./scene";
@@ -177,10 +178,9 @@ function unitBoard(u: UnitFile): BoardInput {
 }
 
 function energyOf(u: UnitFile): EnergyInput {
-  const volts = u.pack.chemistry === "lfp" ? 3.2 : 3.6;
   return {
     modules: u.solar ? Number(u.solar.series) * Number(u.solar.strings) : 0,
-    kwh: (Number(u.pack.series) * volts * (Number(u.pack.capacity) || 50)) / 1000,
+    kwh: packOf(u).kwh,
     chargers: u.chargers?.count ?? 0,
     solar: !!u.solar,
     grid: !!u.grid,
@@ -278,5 +278,8 @@ export function wanted(): boolean {
   if (step === APPLICATION)
     return !!previewApp() || (!ui.tiles && (!!ui.firstPick || (unitOn() ? !!shownUnit() : !!shownApp())));
   if (step !== REQUIREMENTS && step !== DESIGN && step !== RESULTS && !modifyOnStep()) return false;
-  return unitOn() ? !!shownUnit() : app.state.devices.length > 0;
+  // A unit's design and answer are led by its circuit (unit/circuit.ts): its picture is the
+  // steps' before them.
+  if (unitOn()) return step !== DESIGN && step !== RESULTS && !!shownUnit();
+  return app.state.devices.length > 0;
 }

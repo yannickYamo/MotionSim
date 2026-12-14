@@ -1,6 +1,7 @@
 // The parts the stages hold, as Save, Open and restore carry them: kept apart from the rankings
 // so that what restores a page loads nothing of the engine.
 import type { State } from "./state";
+import { partsRenamed } from "./supplyown";
 import type { UnitFile } from "./unit/types";
 
 export const dedupe = (ids: string[]): string[] => [...new Set(ids.filter(Boolean))];
@@ -29,7 +30,8 @@ export function stagePartIds(state: State): string[] {
         return at && typeof at[key] === "string" ? at[key] : "";
       })
     : [];
-  return dedupe([state.conditions.fe_device, ...unit, ...Object.values(state.stageOwn).flat()]);
+  const rails = Object.values(state.railOwn.parts).flatMap((p) => [p.switch, p.rectifier]);
+  return dedupe([state.conditions.fe_device, ...unit, ...rails, ...Object.values(state.stageOwn).flat()]);
 }
 
 /** The stages' parts under the ids they have now (a setup's parts brought again), and without
@@ -55,5 +57,6 @@ export function stagePartsRenamed(
       if (at && typeof at[key] === "string" && at[key]) at[key] = keep(at[key]) || usualSlot(usual, list);
     }
   }
-  return { stageOwn, unit, conditions: { ...state.conditions, fe_device: keep(state.conditions.fe_device) } };
+  const conditions = { ...state.conditions, fe_device: keep(state.conditions.fe_device) };
+  return { stageOwn, unit, conditions, railOwn: partsRenamed(state.railOwn, keep) };
 }

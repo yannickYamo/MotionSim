@@ -1,5 +1,7 @@
 # MotionSim
 
+**The open-source digital lab for power electronics.** From idea to PCB, design, simulate and optimize motor drives and power converters with AI-assisted engineering, interactive digital twins and virtual experiments.
+
 [![ci](https://github.com/yannickYamo/MotionSim/actions/workflows/ci.yml/badge.svg)](https://github.com/yannickYamo/MotionSim/actions/workflows/ci.yml)
 
 MotionSim is for engineers who design motor drives, from robot joints and drones to appliances and electric cars, and who need to choose the power transistor, the motor and the control before building hardware. It is the open-source tool to design the whole drive in one model, from what the switch loses and how hot it runs to the control code for the microcontroller. Unlike a manufacturer's calculator, it compares parts from every manufacturer on your own application, and unlike a circuit simulator, it builds each model from the datasheet and shows where every figure comes from.

@@ -1,0 +1,100 @@
+/* A power product's circuit: thin light strokes on the stage's dark ground, the open block's in
+   the accent colour, closing in on it by a transform alone. */
+.plate.circuit-plate {
+  aspect-ratio: auto;
+  max-height: none;
+  overflow: hidden;
+}
+/* Nothing stands under the circuit: it takes the column's height, drawn whole in the middle. */
+@media (min-width: 1024px) {
+  body .plate-box:has(> .circuit-plate) {
+    display: grid;
+    padding-bottom: 0;
+    min-height: calc(100dvh - 160px);
+  }
+}
+@media (max-width: 1023px) {
+  .plate.circuit-plate {
+    aspect-ratio: 760 / 430;
+  }
+}
+.unit-circuit .c-block {
+  transition: opacity 360ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.unit-circuit .c-block.is-dim {
+  opacity: 0.35;
+}
+.unit-circuit .c-zoom {
+  transform-origin: 0 0;
+  transition: transform 360ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .unit-circuit .c-zoom,
+  .unit-circuit .c-block {
+    transition: none;
+  }
+}
+.unit-circuit .sym,
+.unit-circuit .wire,
+.unit-circuit .box,
+.unit-circuit .gate,
+.unit-circuit .bar {
+  fill: none;
+  stroke: var(--ink-2);
+  stroke-width: 1.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+.unit-circuit .box {
+  fill: var(--surface);
+}
+.unit-circuit .bar {
+  stroke-width: 3;
+}
+.unit-circuit .gate {
+  stroke-dasharray: 3 4;
+}
+.unit-circuit text {
+  fill: var(--ink-3);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.unit-circuit .name {
+  fill: var(--ink);
+  font-weight: 500;
+}
+.unit-circuit .c-block {
+  cursor: pointer;
+}
+.unit-circuit .c-block.is-open :is(.sym, .wire, .box, .gate, .bar) {
+  stroke: var(--orange);
+}
+.unit-circuit .c-block.is-open .name {
+  fill: var(--orange-pale);
+}
+.unit-circuit .c-mark circle {
+  fill: var(--surface);
+  stroke-width: 1.2;
+}
+.unit-circuit .c-mark path {
+  fill: none;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.unit-circuit .is-ok .c-mark :is(circle, path) {
+  stroke: var(--ok);
+}
+.unit-circuit .is-caution .c-mark :is(circle, path) {
+  stroke: var(--caution);
+}
+.unit-circuit .is-fail .c-mark :is(circle, path) {
+  stroke: var(--fail);
+}
+.unit-circuit .c-block.is-fail .name {
+  fill: var(--fail);
+}
+.unit-circuit .c-block.is-caution .name {
+  fill: var(--caution);
+}

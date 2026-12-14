@@ -143,6 +143,7 @@ ROUTES: dict[str, Route] = {
     "/api/unit/beside": lambda data, ws: _unit("beside", data, ws),
     "/api/unit/judged": lambda data, ws: _unit("judged", data, ws),
     "/api/unit/bank": lambda data, ws: _unit("bank", data, ws),
+    "/api/unit/sources": lambda data, ws: _unit("sources", data, ws),
     "/api/unit/export_c": lambda data, ws: _unit("route_export_c", data, ws),
     "/api/unit/own": lambda data, ws: _unit("own_c", data, ws),
     "/api/unit/firmware/faults": lambda data, ws: _unit_firmware(data, ws),
@@ -215,7 +216,7 @@ def _front_end_parts(data: dict, ws: Workspace) -> dict:
 def _path(data: dict, ws: Workspace) -> dict:
     from motionsim.service.path import path
 
-    return path(data, ws)
+    return path(data, ws, builds=True)
 
 
 def _export_c(data: dict, ws: Workspace) -> dict:

@@ -44,24 +44,34 @@ function stageChart(
   const moved = unitMovedLine(a, stage);
   if (!shown?.length) return chartPlace(`${head}${tradeHeld(said.waiting)}${judgedLine}${moved}`, moved);
   const verdicts = now ? judgedOf(stage) : null;
+  // On the last chart the way in use is the one just taken, where the unit is now made that way.
+  const held = now ? undefined : shown.find(madeSo);
   const points: TradePoint[] = shown.map((b, i) => {
-    const open = !!b.take && !b.taken;
+    const taken = held ? b === held : b.taken;
+    const open = !!b.take && !taken;
     const v = verdicts?.[i];
     const fails = open ? failsOn(v) : undefined;
     return {
       id: open && v && !fails ? String(i) : "",
       name: v?.fix ? `${said.name(b)}, with ${v.fix.said}` : said.name(b),
-      loss: b.loss, volume: b.volume, taken: b.taken, parts: b.parts,
+      loss: b.loss, volume: b.volume, taken, parts: b.parts,
       fails, judging: open && !v,
     };
   }); // prettier-ignore
-  const chart = tradeoff(points, said.what, now ? takePress(stage) : () => "");
+  const chart = tradeoff(points, said.what, now ? takePress(stage) : () => "", { stale: !now });
   if (!chart) return "";
   const busy = (what: string) => `<span class="sr-only" role="status">${escape(what)}</span>`;
   const was = `<div class="trade-was" aria-busy="true">${busy(`Working out ${said.waiting}.`)}${chart}</div>`;
   const status = judging ? busy("Judging each way as the whole unit it makes.") : "";
   const fault = judgedKept.fault && now ? busy(`The ways were not judged: ${judgedKept.fault}.`) : "";
   return chartPlace(`${head}${now ? chart : was}${status}${fault}${judgedLine}${moved}`, moved);
+}
+
+/** Whether the unit on the page is made as a point's taking would make it. */
+function madeSo(b: UnitBesidePoint): boolean {
+  const unit = app.state.unit as unknown as Record<string, Record<string, unknown> | null> | null;
+  const sets = Object.entries(b.take ?? {});
+  return sets.length > 0 && sets.every(([part, set]) => Object.entries(set).every(([k, v]) => unit?.[part]?.[k] === v));
 }
 
 /** A stage's chart and the lines under it, as one: the one a way was taken from (its moved line

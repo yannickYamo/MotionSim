@@ -769,5 +769,187 @@
       ]
     }
   },
-  "can_read": false
+  "can_read": false,
+  "unit_kinds": {
+    "cells": [
+      {
+        "id": "lfp",
+        "name": "Iron phosphate (LFP)",
+        "said": "iron-phosphate",
+        "trait": "A flat voltage and a long life; takes no charge under 0 °C.",
+        "v": 3.2,
+        "v_full": 3.65,
+        "v_cut": 2.5,
+        "ohm_ah": 0.08,
+        "t_freeze": 0.0,
+        "cycles": 6000.0
+      },
+      {
+        "id": "nmc",
+        "name": "Nickel manganese cobalt (NMC)",
+        "said": "nickel-manganese-cobalt",
+        "trait": "The most voltage a cell and little resistance; fewer cycles, no charge under 0 °C.",
+        "v": 3.7,
+        "v_full": 4.2,
+        "v_cut": 2.8,
+        "ohm_ah": 0.05,
+        "t_freeze": 0.0,
+        "cycles": 2500.0
+      },
+      {
+        "id": "nca",
+        "name": "Nickel cobalt aluminium (NCA)",
+        "said": "nickel-cobalt-aluminium",
+        "trait": "High voltage a cell; the fewest cycles here, and no charge under 0 °C.",
+        "v": 3.6,
+        "v_full": 4.2,
+        "v_cut": 2.5,
+        "ohm_ah": 0.07,
+        "t_freeze": 0.0,
+        "cycles": 1500.0
+      },
+      {
+        "id": "lto",
+        "name": "Lithium titanate (LTO)",
+        "said": "lithium-titanate",
+        "trait": "Charges down to −30 °C, the least resistance, the longest life; 2.3 V a cell, so far more cells.",
+        "v": 2.3,
+        "v_full": 2.7,
+        "v_cut": 1.5,
+        "ohm_ah": 0.03,
+        "t_freeze": -30.0,
+        "cycles": 15000.0
+      },
+      {
+        "id": "na-ion",
+        "name": "Sodium-ion",
+        "said": "sodium-ion",
+        "trait": "Charges down to −20 °C; the widest voltage swing and the most resistance.",
+        "v": 3.1,
+        "v_full": 3.95,
+        "v_cut": 1.8,
+        "ohm_ah": 0.1,
+        "t_freeze": -20.0,
+        "cycles": 3000.0
+      },
+      {
+        "id": "li-ion",
+        "name": "Lithium-ion, general",
+        "said": "lithium-ion",
+        "trait": "A general nickel-rich cell at 3.6 V; few cycles, no charge under 0 °C.",
+        "v": 3.6,
+        "v_full": 4.2,
+        "v_cut": 2.8,
+        "ohm_ah": 0.06,
+        "t_freeze": 0.0,
+        "cycles": 1500.0
+      }
+    ],
+    "modules": [
+      {
+        "id": "roof_400",
+        "name": "Mono PERC, roof",
+        "trait": "The common roof module; loses more of its power in heat than the n-type kinds.",
+        "w": 400,
+        "v_oc": 37.1,
+        "v_mp": 31.0,
+        "i_sc": 13.75,
+        "i_mp": 12.91,
+        "beta_voc": -0.0027,
+        "gamma_pmax": -0.0033,
+        "noct": 45.0
+      },
+      {
+        "id": "field_550",
+        "name": "Mono PERC, field",
+        "trait": "The large field size: fewer modules for the same power, and fewer fit in a string.",
+        "w": 550,
+        "v_oc": 49.6,
+        "v_mp": 41.7,
+        "i_sc": 14.0,
+        "i_mp": 13.2,
+        "beta_voc": -0.0027,
+        "gamma_pmax": -0.0033,
+        "noct": 45.0
+      },
+      {
+        "id": "n_type_430",
+        "name": "n-type (TOPCon class)",
+        "trait": "More power from the same roof, and less lost in heat; a little more voltage a module.",
+        "w": 430,
+        "v_oc": 38.6,
+        "v_mp": 32.2,
+        "i_sc": 14.0,
+        "i_mp": 13.36,
+        "beta_voc": -0.0025,
+        "gamma_pmax": -0.003,
+        "noct": 45.0
+      },
+      {
+        "id": "heterojunction_440",
+        "name": "Heterojunction",
+        "trait": "Loses the least in heat; the highest voltage of the roof sizes, so the shortest strings.",
+        "w": 440,
+        "v_oc": 44.9,
+        "v_mp": 37.7,
+        "i_sc": 12.4,
+        "i_mp": 11.68,
+        "beta_voc": -0.0023,
+        "gamma_pmax": -0.0026,
+        "noct": 44.0
+      },
+      {
+        "id": "bifacial_540",
+        "name": "Bifacial",
+        "trait": "Judged here on its front side alone: what light on its back adds is not counted.",
+        "w": 540,
+        "v_oc": 49.8,
+        "v_mp": 41.6,
+        "i_sc": 13.9,
+        "i_mp": 13.0,
+        "beta_voc": -0.0026,
+        "gamma_pmax": -0.003,
+        "noct": 45.0
+      },
+      {
+        "id": "thin_film_450",
+        "name": "Thin film (CdTe class)",
+        "trait": "High voltage and little current: strings a few modules long, many in parallel.",
+        "w": 450,
+        "v_oc": 220.0,
+        "v_mp": 182.0,
+        "i_sc": 2.6,
+        "i_mp": 2.47,
+        "beta_voc": -0.0028,
+        "gamma_pmax": -0.0032,
+        "noct": 45.0
+      },
+      {
+        "id": "portable_100",
+        "name": "Portable, rigid",
+        "trait": "A small panel at a voltage safe to handle; slow to fill a large pack.",
+        "w": 100,
+        "v_oc": 24.0,
+        "v_mp": 20.0,
+        "i_sc": 5.35,
+        "i_mp": 5.0,
+        "beta_voc": -0.0028,
+        "gamma_pmax": -0.0034,
+        "noct": 47.0
+      },
+      {
+        "id": "foldable_200",
+        "name": "Portable, foldable",
+        "trait": "Twice the power to carry out; runs hotter in the sun and loses the most in heat.",
+        "w": 200,
+        "v_oc": 24.4,
+        "v_mp": 20.4,
+        "i_sc": 10.5,
+        "i_mp": 9.8,
+        "beta_voc": -0.0028,
+        "gamma_pmax": -0.0035,
+        "noct": 48.0
+      }
+    ]
+  }
 }

@@ -127,6 +127,10 @@ class Role:
     # soft), it goes into that capacitance and the voltage rises only as fast as it charges.
     # Worked out for a part modelled by its charges; a tabulated turn-off energy stays as it is.
     eased_off: np.ndarray | None = None
+    # The mean the ripple rides on, the middle of its triangle, where whoever wrote the role
+    # knows it: the root mean square and the top alone fit two triangles. Used for the
+    # conduction loss. Left out, the middle is taken from those two.
+    current_mid: np.ndarray | None = None
 
     def __eq__(self, other: object) -> bool:
         """Alike where every waveform is alike: arrays do not compare as one truth."""

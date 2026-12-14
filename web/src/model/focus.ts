@@ -7,7 +7,22 @@ import type { SceneModel } from "./scene";
 import { isUnitProduct } from "./scene";
 import { asBlocks } from "./blockmap";
 
-export type BlockId = "budget" | "front_end" | "switch" | "motor" | "supply" | "controller" | "control";
+export type BlockId =
+  | "budget"
+  | "front_end"
+  | "switch"
+  | "motor"
+  | "supply"
+  | "controller"
+  | "control"
+  | "solar"
+  | "battery"
+  | "charger"
+  | "dcdc"
+  | "bus"
+  | "inverter"
+  | "output"
+  | "aux";
 
 export const BLOCK_NAMES: Record<BlockId, string> = {
   budget: "Power budget",
@@ -17,6 +32,14 @@ export const BLOCK_NAMES: Record<BlockId, string> = {
   supply: "Supply",
   controller: "Controller",
   control: "Control",
+  solar: "Solar array",
+  battery: "Battery",
+  charger: "Chargers",
+  dcdc: "DC/DC",
+  bus: "DC bus",
+  inverter: "AC inverter",
+  output: "Filter and outlets",
+  aux: "12 V side",
 };
 
 const has = (s: SceneModel, g: string): boolean => s.built.bounds.has(g);
@@ -26,12 +49,14 @@ const has = (s: SceneModel, g: string): boolean => s.built.bounds.has(g);
  *  name and one set of parts in both places. The budget is the bus: where the supply enters the
  *  board and its DC link (never the whole board: all lit, nothing is); the control, the loop. */
 export function blockGroups(s: SceneModel, id: BlockId): string[] {
-  const blocks = s.doors.includes("budget") ? s : asBlocks(s, isUnitProduct(s.product));
-  if (id === "budget") {
-    // The supply's entry on the board (its input group), its source where it is drawn, the DC link.
-    const entry = [s.boardGroups[1] ?? "", ...(blocks.doorGroups.budget ?? []), "link"];
-    return [...new Set(entry)].filter((g) => g && g !== "board" && has(s, g));
-  }
+  const blocks = "controller" in s.doorGroups ? s : asBlocks(s, isUnitProduct(s.product));
+  // The supply's entry on the board (its input group), with its source where it is drawn.
+  const entry = (more: string[]) =>
+    [...new Set([s.boardGroups[1] ?? "", ...more])].filter((g) => g && g !== "board" && has(s, g));
+  if (id === "budget") return entry([...(blocks.doorGroups.budget ?? []), "link"]);
+  // A unit's battery is where the pack enters the board; its bus, the DC link.
+  if (id === "battery") return entry([]);
+  if (id === "bus") return ["link"].filter((g) => has(s, g));
   // The loop: the controller and what it turns, the motor (a unit's inverter where it has none).
   if (id === "control") return ["control", has(s, "motor") ? "motor" : "inverter"].filter((g) => has(s, g));
   return (blocks.doorGroups[id] ?? []).filter((g) => has(s, g));
@@ -43,7 +68,8 @@ export function blockLit(s: SceneModel, id: BlockId): string[] {
   if (!groups.length) return [];
   // The budget's own cable is the supply's: the mains' or the battery's lead to the board, where
   // the source it comes from is drawn (a lead lit to nowhere reads as a line ending in the air).
-  const own = (d: string) => groups.includes(d) || (id === "budget" && d === "source" && has(s, "source"));
+  const fed = id === "budget" || id === "battery";
+  const own = (d: string) => groups.includes(d) || (fed && d === "source" && has(s, "source"));
   const doors = s.cables.map((c) => c.door).filter(own);
   return [...new Set([...groups, ...doors])];
 }

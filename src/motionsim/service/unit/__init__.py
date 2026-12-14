@@ -16,6 +16,7 @@ from motionsim.service.unit.judged import judged
 from motionsim.service.unit.model import unit_of
 from motionsim.service.unit.own import route as own_c
 from motionsim.service.unit.parts import MOST_PARTS, STAGE_PARTS, parts, sentence_of
+from motionsim.service.unit.sources import sources
 from motionsim.service.unit.timeline import bundle, control, export_c, route_export_c
 from motionsim.service.unit.together import bank
 
@@ -36,6 +37,7 @@ __all__ = [
     "parts",
     "route_export_c",
     "sentence_of",
+    "sources",
     "starting_unit",
     "unit_of",
     "usual",

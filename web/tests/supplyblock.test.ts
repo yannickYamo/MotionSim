@@ -200,15 +200,39 @@ describe("the Supply block's door", () => {
     const group = door.querySelector("[data-rail-ways]")!;
     expect(group.getAttribute("role")).toBe("radiogroup");
     const ways = [...group.querySelectorAll<HTMLInputElement>("input[name='supply-way']")];
-    expect(ways.map((w) => w.value)).toEqual(["keep", "another", "own", "bring"]);
+    expect(ways.map((w) => w.value)).toEqual(["keep", "another", "parts", "own", "bring"]);
     expect(ways.map((w) => w.closest("label")!.textContent)).toEqual([
       "Ours",
       "Another circuit",
+      "Its parts",
       "Its figures",
       "A bought-in supply",
     ]);
     expect(ways.find((w) => w.checked)!.value).toBe("keep");
     expect(door.textContent).not.toContain(YOURS);
+  });
+
+  it("names what each switching rail is built from on the door, and Change opens that rail's parts", async () => {
+    const whole = { taken: true, proposed: true, loss: 0.31, drawn: 2.4, level: "ok" as const, said: "" };
+    const builds = [{ id: "integrated", name: "integrated converter", ...whole }];
+    const stage = { build: "diode", parts: [] };
+    const buck = { ...flyback({ builds, stage }), id: "gate_rail", name: "Buck to 10 V", kind: "buck" };
+    asked.mockResolvedValue(answer([flyback({ builds }), buck, logic, boot]));
+    modifying.block = "";
+    forgetPath();
+    renderPanel();
+    await settle();
+    renderPanel(true);
+    // One line for the flyback and the buck; none for the linear regulator or the bootstrap.
+    const rows = [...document.querySelectorAll<HTMLElement>("#panel [data-built]")];
+    expect(rows.map((r) => r.dataset.built)).toEqual(["flyback", "gate_rail"]);
+    expect(rows[0].textContent).toBe("Flyback from the busintegrated converterChange");
+    expect(supplyRow().said).toContain("one rail from parts you chose");
+    press("[data-supply-parts='gate_rail']");
+    expect(modifying.block).toBe("supply");
+    expect($<HTMLInputElement>("[data-supply-rail='gate_rail']")!.checked).toBe(true);
+    expect($<HTMLInputElement>("[data-supply-way='parts'][data-rail-of='gate_rail']")!.checked).toBe(true);
+    expect($(".stage-builds")).not.toBeNull();
   });
 
   it("gives a high side's supply no way of its own: it follows the gate-drive rail", () => {

@@ -101,14 +101,19 @@ function stopLine(s: BenchStop): string {
   return rest === s.said ? said("Stop:", s.said) : `<b>Stop</b> ${escape(rest)}.`;
 }
 
-/** One test as a row: its status in a word, and opened, everything the bench needs of it. */
+/** One test as a row: its status in a word, and opened, everything the bench needs of it. A test
+ *  the twin could not run is never said to pass: its word is "not twinned", whatever its equipment. */
 export function testRow(test: BenchTest, n: number): string {
-  // A test the twin could not run: why, and what would let it be twinned, and nothing else.
+  const failed = test.fails.map((f) => `<b>Fails.</b> ${escape(sentence(f.said))}. ${fixPress(f)}`);
+  // A test the twin could not run: why, what would let it be twinned, and what its equipment
+  // fails on the set-up alone.
   const why = test.setup.settings.map((s) => escape(sentence(s.replace(/^not twinned:\s*/i, "")))).join(". ");
-  if (test.untwinned)
-    return recRow(`bench-${test.id}`, `${n}. ${escape(test.title)}`, "not twinned", [`<b>Not twinned.</b> ${why}.`]);
+  if (test.untwinned) {
+    const lines = [`<b>Not twinned.</b> ${why}.`, ...failed];
+    return recRow(`bench-${test.id}`, `${n}. ${escape(test.title)}`, "not twinned", lines);
+  }
   const lines = [
-    ...test.fails.map((f) => `<b>Fails.</b> ${escape(sentence(f.said))}. ${fixPress(f)}`),
+    ...failed,
     ...(test.trace ? [traceChart(test.trace, test.title)] : []),
     ...(test.points.length ? [pointsTable(test)] : []),
     said("Firmware", test.mode.id ? `${test.mode.id}: ${test.mode.said}` : test.mode.said),

@@ -69,8 +69,16 @@ def _design(data: dict) -> dict:
 
 
 def _drive_facts(base: dict, ask) -> Any:
+    """What the drive's tests are made from: the design's own answers (the control presets and the
+    design point) and its conditions as the engine took them.
+
+    The case starts the thermal run at the temperature the design was judged at: the heatsink's
+    where it is held, the air's otherwise, read from the same normalised cooling the engine used
+    (`validate._cooling`), so 0 °C is 0 °C and a temperature left out is the design's default, not
+    one of the bench's own."""
     from motionsim.bench.drive import Facts
     from motionsim.bench.switching import Switched
+    from motionsim.service.validate import _cooling
 
     design = ask("/api/control/presets", base)
     point = ask("/api/point", base)
@@ -80,14 +88,16 @@ def _drive_facts(base: dict, ask) -> Any:
         "drive", "the drive", v_dc, point["stage"]["i_peak"], d["v_max"], c["f_sw"], point["gate"]["t_dead"], None
     )  # its switching event is read where the tests are made: it is on its way meanwhile
     cond = base["conditions"]
-    held = cond.get("cooling") == "held"
+    held = (cond.get("cooling") or "held") == "held"
     load = base.get("load") or {}
     return Facts(
         base=base, switched=switched, rpm=c["rpm"], torque=c["torque"], i_limit=c["i_limit"],
         i_link=(point["stage"]["p_electrical"] + result["loss"]) / v_dc, tj_max=d["tj_max"],
         j_motor=float(load.get("motor_inertia") or c["inertia"]), t_case=result.get("t_case"),
-        t_start=float(cond.get("t_sink") if held else cond.get("t_ambient") or 25.0),
+        t_start=float(_cooling(cond)["t_sink"]),
         tj_peak=result.get("tj_peak"), held_cooling=held, scheme=design.get("chosen"),
+        # No resistance given is none. The efficiency divides the supply current predicted, so
+        # one of nought (no shaft power at the design point) is taken as 1, as one left out is.
         rs=float(base["motor"].get("rs") or 0.0), efficiency=float(result.get("efficiency") or 1.0),
     )  # fmt: skip
 
@@ -99,11 +109,13 @@ def _drive(data: dict, workspace: Workspace) -> tuple[list, list[dict]]:
     # The double pulse and the PWM test read the event's two edges, not its datasheet check.
     begun = ask.begin("/api/event", {**base, "event": {"datasheet": False}})
 
-    def event() -> dict | None:
+    def event() -> dict | Refusal:
+        """The event's answer, or the refusal it was given (a switch that does not switch at its
+        hardest instant, say): the tests that read it then say that reason, and are not twinned."""
         try:
             return begun()
-        except Refusal:
-            return None  # a switch that does not switch at its hardest instant: no double pulse to trace
+        except Refusal as refused:
+            return refused
 
     facts = _drive_facts(base, ask)
     items = edited(drive.proposed(facts), data.get("equipment"))

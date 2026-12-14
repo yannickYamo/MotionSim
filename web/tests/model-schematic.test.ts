@@ -45,11 +45,13 @@ const OWN: Record<string, string> = {
   pack: ".cells",
   solar: ".stage-block[data-stage=solar], .sun",
   boost: ".stage-block[data-stage=boost]",
+  dcdc: ".stage-block[data-stage=boost]",
+  battery: ".cells",
   charger: ".stage-block[data-stage=charger]",
   aux: ".stage-block[data-stage=aux]",
 };
 /** The doors with no drawing of their own: the design's budget and its control. */
-const NONE = ["budget", "controller", "control"];
+const NONE = ["budget", "controller", "control", "bus", "output"];
 
 beforeEach(() => {
   app.setup = structuredClone(setup);

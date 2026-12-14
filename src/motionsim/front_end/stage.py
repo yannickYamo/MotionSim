@@ -335,6 +335,7 @@ def _boost(mains: Mains, v_dc: float, p_in: float, f_sw: float, device: Device, 
         reverse_events=nothing,
         current_on=bottom,
         current_off=top,
+        current_mid=mid,
     )
     whole = mid * cells
     through = float((whole * (1 - duty)).mean())  # the mean current of the fast diodes: the link's
@@ -373,6 +374,7 @@ def _totem_pole(mains: Mains, v_dc: float, p_in: float, f_sw: float, device: Dev
         leg="fast",
         current_on=bottom,
         current_off=top,
+        current_mid=mid,
     )
     # The slow leg turns with the mains: each position carries the whole current for its half
     # period, the way its reverse path points, and switches at the crossing with none.
@@ -421,6 +423,7 @@ def _vienna(mains: Mains, v_dc: float, p_in: float, f_sw: float, device: Device,
         reverse_events=np.zeros_like(mid),
         current_on=bottom,
         current_off=top,
+        current_mid=mid,
     )
     diodes = FAST_DROP * 3 * float((mid * (1 - duty)).mean())
     inductor = Inductor(

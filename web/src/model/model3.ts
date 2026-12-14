@@ -7,7 +7,7 @@ import type { InsetBox } from "./inset3";
 
 export interface CameraLike {
   /** Frame these groups (all where none is named), moving there in `ms`. */
-  go(groups: string[], pad?: number, ms?: number, core?: string[]): Promise<void>;
+  go(groups: string[], pad?: number, ms?: number, core?: string[], easeOut?: boolean): Promise<void>;
   /** Pixels at the top that the words cover: what is framed goes below them. */
   inset: number;
   /** A move is about to start: the area resizing keeps the pose until it does. */

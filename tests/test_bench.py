@@ -4,6 +4,7 @@ fixes (one press clears each), and the run as a script held against a fake instr
 
 from __future__ import annotations
 
+import json
 import socketserver
 import subprocess
 import sys
@@ -137,6 +138,64 @@ def test_a_test_the_scheme_cannot_be_given_stands_untwinned_and_the_rest_are_twi
 
     text = script(plan)
     assert "load_step: left out of this run, not twinned" in text and '"id": "load_step"' not in text
+
+
+def test_a_day_whose_switching_event_is_refused_never_says_its_two_tests_pass(design, drive, ws, monkeypatch) -> None:
+    from motionsim.bench.scpi import script
+    from motionsim.designpack.bench_part import markdown, verdicts
+    from motionsim.service import bench as service
+
+    answered = service._answered
+    why, fix = "the switch does not switch at its hardest instant", "raise the gate drive voltage"
+
+    def refusing(route, data, workspace):
+        return Refusal(why, fix, "v_drive") if route == "/api/event" else answered(route, data, workspace)
+
+    monkeypatch.setattr(service, "_answered", refusing)
+    taken = {k: v for f in drive["fails"] for k, v in f["set"].items()}
+    plan = planned({**design, "equipment": taken}, ws)
+    assert plan["fails"] == []  # every equipment check is satisfied, and still neither test passes
+    words = verdicts(plan)
+    for kind in ("double_pulse", "pwm_test"):
+        test = plan["tests"][DRIVE_ORDER.index(kind)]
+        assert test["untwinned"] == why and test["trace"] is None and test["envelope"]
+        assert test["setup"]["settings"][:2] == [f"not twinned: {why}", fix] and len(test["setup"]["settings"]) > 2
+        assert words[kind] == "not twinned"
+    assert sorted(words.values()).count("passes") == 6
+    assert "day's 6 tests" in plan["lead"] and "2 could not be twinned: its row says why." in plan["lead"]
+    text = markdown(plan)
+    assert "### 1. Double pulse at the drive's peak current: not twinned" in text and f"- Not twinned: {why}" in text
+    assert "PWM test of the drive: edges, dead time and gates: not twinned" in text
+    assert "- Nothing fails: 6 tests pass, 2 could not be twinned (see their rows)." in text
+    assert "every test passes" not in text
+    run = script(plan)
+    assert f"double_pulse: left out of this run, not twinned ({why})" in run and '"id": "double_pulse"' not in run
+    assert "pwm_test: left out of this run, not twinned" in run and '"id": "pwm_test"' not in run
+    # What the set-up alone asks of the equipment is still held: a supply short of the link's voltage fails.
+    short = planned({**design, "equipment": taken | {"supply.v_max": 1.0}}, ws)
+    assert {"double_pulse", "pwm_test"} <= {f["test"] for f in short["fails"]}
+    assert verdicts(short)["double_pulse"] == "not twinned"
+
+
+def test_every_test_passes_is_said_only_where_every_test_was_twinned(drive, capsys) -> None:
+    from motionsim.cli.bench import _print
+    from motionsim.designpack.bench_part import markdown, nothing_fails
+
+    assert nothing_fails({"a": "passes", "b": "passes"}) == "- Nothing: every test passes."
+    assert nothing_fails({"a": "passes", "b": "not twinned"}) == (
+        "- Nothing fails: 1 test passes, 1 could not be twinned (see its row)."
+    )
+    assert nothing_fails({"a": "not twinned", "b": "not twinned", "c": "passes", "d": "passes"}) == (
+        "- Nothing fails: 2 tests pass, 2 could not be twinned (see their rows)."
+    )
+    tests = [t | {"fails": []} for t in drive["tests"]]
+    tests[0] = tests[0] | {"untwinned": "no event"}
+    plan = drive | {"tests": tests, "fails": []}
+    assert "- Nothing fails: 7 tests pass, 1 could not be twinned (see its row)." in markdown(plan)
+    _print(plan)
+    shown = capsys.readouterr().out
+    assert f"1. [not twinned] {tests[0]['title']}" in shown and "       not twinned: no event" in shown
+    assert f"2. [ok] {tests[1]['title']}" in shown
 
 
 def test_every_simulation_of_the_day_is_begun_before_the_first_is_read(design, drive, ws, monkeypatch) -> None:
@@ -356,3 +415,105 @@ def test_the_command_line_plans_says_what_fails_and_writes_the_script(tmp_path, 
     text = script.read_text(encoding="utf-8")
     assert "PLAN = json.loads" in text and "Every test passes on the equipment planned" in text
     assert cli.main(["bench", "plan", str(design), "--set", "supply=60"]) == 2
+
+
+@pytest.mark.parametrize(
+    ("cooling", "expected"),
+    [
+        ({"cooling": "heatsink", "rth_sink": 1.0, "t_ambient": -40}, -40.0),
+        ({"cooling": "heatsink", "rth_sink": 1.0, "t_ambient": 0}, 0.0),
+        ({"cooling": "heatsink", "rth_sink": 1.0, "t_ambient": 0.1}, 0.1),
+        ({"cooling": "heatsink", "rth_sink": 1.0, "t_ambient": 25}, 25.0),
+        ({"cooling": "heatsink", "rth_sink": 1.0}, 40.0),  # left out: the design's own default air
+        ({"cooling": "held", "t_sink": 0}, 0.0),
+        ({"cooling": "held"}, 60.0),  # left out: the design's own default heatsink temperature
+    ],
+)
+def test_the_thermal_run_starts_at_the_temperature_the_design_was_judged_at(design, ws, cooling, expected) -> None:
+    from motionsim.service import bench as service
+    from motionsim.service.validate import conditions
+
+    kept = {k: v for k, v in design["conditions"].items() if k not in ("cooling", "t_sink", "t_ambient", "rth_sink")}
+    base = service._design({**design, "conditions": kept | cooling})
+    facts = service._drive_facts(base, service._Asker(ws))
+    assert facts.t_start == expected == conditions(base["conditions"]).t_sink
+    assert facts.held_cooling is (cooling["cooling"] == "held")
+
+
+def test_a_trace_with_a_sample_that_is_not_a_number_leaves_its_test_not_twinned(design, drive, ws, monkeypatch) -> None:
+    from motionsim.bench.scpi import script
+    from motionsim.designpack.bench_part import verdicts
+    from motionsim.service import bench as service
+
+    answered = service._answered
+
+    def broken(route, data, workspace):
+        found = answered(route, data, workspace)
+        if route == "/api/event":
+            volts = list(found["turn_off"]["v_ds"])
+            volts[len(volts) // 2] = float("nan")
+            found = found | {"turn_off": found["turn_off"] | {"v_ds": volts}}
+        return found
+
+    monkeypatch.setattr(service, "_answered", broken)
+    taken = {k: v for f in drive["fails"] for k, v in f["set"].items()}
+    plan = planned({**design, "equipment": taken}, ws)
+    json.dumps(plan, allow_nan=False)  # nothing that is not a number is handed on
+    pulse = plan["tests"][0]
+    why = "the simulation gave no figure for part of this trace (voltage across the switch at turn-off)"
+    assert pulse["id"] == "double_pulse" and pulse["untwinned"] == why and pulse["trace"] is None
+    assert pulse["setup"]["settings"][0] == f"not twinned: {why}" and not pulse["fails"]
+    words = verdicts(plan)
+    assert words["double_pulse"] == "not twinned" and list(words.values()).count("passes") == 7
+    assert "day's 7 tests" in plan["lead"] and "1 could not be twinned" in plan["lead"]
+    assert f"double_pulse: left out of this run, not twinned ({why})" in script(plan)
+
+
+@pytest.mark.parametrize("bad", [float("nan"), float("inf"), -float("inf")])
+def test_no_trace_is_made_of_samples_that_are_not_numbers_wherever_they_are(bad) -> None:
+    from motionsim.bench.traces import LOGGER, Unfigured, figured, trace
+
+    t, y = [0.0, 1.0, 2.0, 3.0], [0.0, 1.0, 2.0, 3.0]
+    for k, where in enumerate(("t", "y", "low", "high")):
+        series = [list(t), list(y), [v - 1 for v in y], [v + 1 for v in y]]
+        series[k][2] = bad
+        test = {"setup": {"settings": ["the link at 48 V"]}, "trace": None}
+        with pytest.raises(Unfigured):
+            trace(
+                test, ("case temperature", "°C", "the losses"), (series[0], series[1]), (series[2], series[3]), LOGGER
+            )
+        assert test["trace"] is None and "no figure for part of this trace (case temperature)" in test["untwinned"], (
+            where
+        )
+        assert test["setup"]["settings"][2] == "the link at 48 V"
+
+    @figured
+    def made() -> dict:
+        test = {"setup": {"settings": []}, "trace": None}
+        trace(test, ("speed", "rpm", "the motor"), (t, [0.0, bad, 2.0, 3.0]), (y, y), LOGGER)
+        return test | {"reached": True}
+
+    assert made()["untwinned"] and "reached" not in made()
+    whole = {"setup": {"settings": []}, "trace": None}
+    assert (
+        trace(whole, ("speed", "rpm", "the motor"), (t, y), (y, y), LOGGER) is whole["trace"]
+        and "untwinned" not in whole
+    )
+
+
+def test_a_pwm_test_whose_event_gave_no_edge_rate_is_not_twinned_and_no_rate_is_made_up(drive) -> None:
+    from motionsim.bench import equipment as eq
+    from motionsim.bench.switching import Switched, pwm_test
+
+    by = {it["id"]: it for it in drive["equipment"]}
+    items = [eq.Item(i, by[i]["kind"], by[i]["use"], {f["name"]: f["value"] for f in by[i]["figures"]}) for i in by]
+    for turn_on in ({}, {"dv_dt": None}, {"dv_dt": 0.0}):
+        stage = Switched("drive", "the drive", 48.0, 30.0, 100.0, 20e3, 300e-9, {"turn_on": turn_on})
+        test = pwm_test(stage, items, 0.5)
+        assert test["trace"] is None and test["envelope"] and test["stops"]
+        assert test["untwinned"].startswith("the switching event gave no rate for the voltage's edge at turn-on")
+        assert test["setup"]["settings"][1] == "read the edge and the dead time on the bench"
+    drawn = pwm_test(
+        Switched("drive", "the drive", 48.0, 30.0, 100.0, 20e3, 300e-9, {"turn_on": {"dv_dt": -2e9}}), items, 0.5
+    )
+    assert "untwinned" not in drawn and drawn["trace"]["ideal_peak"] == 48.0

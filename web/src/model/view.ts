@@ -18,7 +18,8 @@ import type { Model3, Pose3 } from "./model3";
 import { light, morphIn, morphOut, targets } from "./morph3";
 import { areaOf } from "./model3";
 import { swapOut } from "./swap";
-import { BLOCK_NAMES, blockAnchor, blockLit, designAim, placeLabel, topInset } from "./focus";
+import { BLOCK_NAMES, blockAnchor, blockFrame, blockLit, designAim, placeLabel, topInset } from "./focus";
+import { hardwareGl } from "./gl";
 import type { BlockId } from "./focus";
 import type { Chip, Link } from "./links3";
 import { drawStageLinks, lightLink, setChips } from "./stagelinks";
@@ -33,6 +34,8 @@ const at: {
   scene: SceneModel | null;
   /** The block of the design in focus. */
   focus: BlockId | null;
+  /** The block the camera is closed in on: the open door's. */
+  aim: BlockId | null;
   /** The product whose entrance has played, and the one the drawing on the page is of. */
   entered: string;
   /** The shape the drawing was last framed for: a step to another shape frames it anew. */
@@ -45,6 +48,7 @@ const at: {
   model: null,
   scene: null,
   focus: null,
+  aim: null,
   entered: "",
   drawn: "",
   framed: "",
@@ -303,19 +307,6 @@ function whenInView(host: HTMLElement, go: () => void): void {
   inView.observe(host);
 }
 
-/** WebGL where the machine draws it in hardware; the flat drawing where it does not. Asked once
- *  a page: each ask opened a WebGL context of its own, one more for every drawing built again. */
-let hardware: boolean | null = null;
-function hardwareGl(): boolean {
-  if (hardware !== null) return hardware;
-  const gl = document.createElement("canvas").getContext("webgl2");
-  if (!gl) return (hardware = false);
-  const info = gl.getExtension("WEBGL_debug_renderer_info");
-  const name = info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : "";
-  gl.getExtension("WEBGL_lose_context")?.loseContext();
-  return (hardware = !/swiftshader|llvmpipe|software/i.test(name));
-}
-
 // The motion trace, for the frame-by-frame audit: what the drawing is doing at this instant.
 // Only on a page opened with ?trace; nothing else reads it.
 if (typeof location !== "undefined" && new URLSearchParams(location.search).has("trace")) {
@@ -386,7 +377,7 @@ function placeFocusLabel(): void {
   const m = at.model;
   if (!host) return;
   const a = at.focus && at.scene ? blockAnchor(at.scene, at.focus) : null;
-  const shown = a && m && at.level === "product" ? m.project(a.top) : null;
+  const shown = a && m && at.level === "product" && !moving ? m.project(a.top) : null;
   // The words over the drawing's top (its name, the card on a phone) are not covered by the name.
   const top = topOf(host);
   placeLabel(host, shown && at.focus ? BLOCK_NAMES[at.focus] : null, shown, m ? areaOf(host) : [0, 0], top);
@@ -399,27 +390,26 @@ function topOf(host: HTMLElement): number {
 }
 
 /** Light a block of the design on the product: its part in the power neon with its name, the rest
- *  stepped back. The camera stays where it stands (one stage per application, every part in its
- *  place); from a close-up the user pressed for, it goes back out the way it came. Null returns
- *  to no block. Answers whether the product has the block's part (a unit has no motor). */
-export function focusBlock(id: BlockId | null): boolean {
+ *  stepped back, the camera eased in on it; from a close-up the user pressed for, it goes back to
+ *  the product the way it came. Null returns to no block and the whole product. Answers whether
+ *  the product has the block's part (a unit has no motor). */
+export function focusBlock(id: BlockId | null, aim = true): boolean {
   // The drawing is already on that block's part, closer (its door opened, or its schematic): the
   // panel following the door lights nothing again, and never takes the drawing back out.
   if (id && at.door === id && (at.level === "stage" || at.level === "schematic")) return true;
   const same = id === at.focus;
   at.focus = id;
+  // The camera closes in on an open door's block alone: a row the keyboard passes over is lit
+  // where the drawing stands.
+  const framed = at.aim;
+  if (aim) at.aim = id;
   const has = !!id && !!at.scene && blockLit(at.scene, id).length > 0;
   // A block asked for before its parts are drawn (the design's board still being built, a unit's
   // design opened from its answer) stays asked for: it lights when the drawing has it.
-  if (!id) at.focus = null;
-  if (!same && at.model) {
-    if (at.level !== "product" && shapeNow() === "design") void go("product", null);
-    else {
-      paint();
-      chrome();
-    }
+  if (at.model && at.aim !== framed) void go("product", null, FOCUS_MS);
+  else if (!same && at.model) {
+    paint();
     placeFocusLabel();
-    drawLinks(false);
   }
   return has || (!!id && !at.scene);
 }
@@ -436,17 +426,23 @@ export function hotLink(key: string | null): void {
   lightLink(at.model, key);
 }
 
-/** The links of the open door on the stage: drawn at the product's own framing only. */
+/** The moves begun: the links and the block's name are set by the last one, once it has landed. */
+let moves = 0;
+let moving = false;
+
+/** The links of the open door on the stage: drawn at the product's own framing only, and never
+ *  while the camera moves (they are set on the parts as they are seen). */
 function drawLinks(instant: boolean): void {
   const host = document.getElementById("model");
-  const on = at.level === "product" && shapeNow() === "design";
+  const on = at.level === "product" && shapeNow() === "design" && !moving;
   if (host) drawStageLinks({ host, m: at.model, s: at.scene, on, instant, top: topOf(host) }, hooks);
 }
 
-/** Before a move, the links go where the stage is left; once landed back on it, they come back. */
-function linksAround(level: Level, landed: boolean): void {
-  if (!landed && level !== "product") drawLinks(false);
-  if (landed && at.level === "product") {
+/** Before a move, the links and the block's name go; once the last move has landed on the
+ *  product, they come back where its parts now stand. */
+function linksAround(landed: boolean): void {
+  moving = !landed;
+  if (!landed || at.level === "product") {
     placeFocusLabel();
     drawLinks(false);
   }
@@ -455,23 +451,28 @@ function linksAround(level: Level, landed: boolean): void {
 /** A door or a level pressed: the product is looked at again, no block in focus. */
 function unfocus(): void {
   if (!at.focus) return;
-  at.focus = null;
+  at.focus = at.aim = null;
   placeFocusLabel();
 }
 
 /** The drawing's box is a phone's: its card stands under the trail, over the drawing. */
 const narrowBox = (): boolean => (box()?.clientWidth ?? 1000) <= 560;
 
-/** What a level frames, and its margin: the product, the board, a door's part, or its schematic. */
-function aimOf(s: SceneModel, level: Level, door: string | null): { groups: string[]; pad: number } {
-  // The design's one stage is the answer's: the whole product, centred, the same for every door.
-  if (level === "product") return { groups: designAim(s), pad: 0.04 };
-  if (level === "board" || !door) return { groups: s.boardGroups, pad: 0.06 };
+/** What a level frames, and its margin: the product, the board, a door's part, or its schematic;
+ *  `core` the part the camera closes in on within it (none: the frame alone). */
+function aimOf(s: SceneModel, level: Level, door: string | null): { groups: string[]; pad: number; core: string[] } {
+  // The design's stage is the answer's, the whole product centred; with a block's door open it
+  // closes in on that block's part, the product still round it.
+  if (level === "product") {
+    const core = at.aim && shapeNow() === "design" ? blockFrame(s, at.aim).groups : [];
+    return { groups: designAim(s), pad: 0.04, core };
+  }
+  if (level === "board" || !door) return { groups: s.boardGroups, pad: 0.06, core: [] };
   const lifted = onBoard(door);
   const groups = (s.doorGroups[door] ?? [door]).filter(
     (g) => s.boardGroups.includes(g) === lifted && s.built.bounds.has(g),
   );
-  return { groups: groups.length ? groups : [door], pad: lifted ? 0.4 : 0.22 };
+  return { groups: groups.length ? groups : [door], pad: lifted ? 0.4 : 0.22, core: [] };
 }
 
 /** Frame a level. */
@@ -479,14 +480,15 @@ function frameLevel(m: Model3, s: SceneModel, level: Level, door: string | null,
   // The trail, and on a phone the card under it, sit over the drawing's top: framed under them.
   m.camera.inset = topInset(document.getElementById("model"), narrowBox());
   const aim = aimOf(s, level, door);
-  return m.camera.go(aim.groups, aim.pad, ms);
+  // On the design the move answers a block's door: it starts at once and settles.
+  return m.camera.go(aim.groups, aim.pad, ms, aim.core, level === "product" && shapeNow() === "design");
 }
 
 /** A drawing built again keeps the level's framing as its aim, without a move: the area resized
  *  frames the same parts at the new size. */
 function aimLevel(m: Model3, s: SceneModel): void {
   const aim = aimOf(s, at.level, at.door);
-  m.camera.keep(aim.groups, aim.pad);
+  m.camera.keep(aim.groups, aim.pad, aim.core);
 }
 
 /** The board is lifted out at its own level and for a part on it. */
@@ -508,12 +510,21 @@ async function go(level: Level, door: string | null, ms = 380): Promise<void> {
   light(plateBox, level === "schematic" ? at.door : null);
   paint();
   chrome();
-  const k = liftOf(level, at.door);
-  // The links are the stage's own: they go as it is left, and come back once it has landed.
-  linksAround(level, false);
-  await Promise.all([m.lift(k, ms), m.open(k, ms), frameLevel(m, s, level, at.door, ms)]);
-  linksAround(at.level, true);
+  if (!(await moved(m, s, ms))) return;
   if (level === "schematic" && at.door) await morphIn(plateBox, m, s, at.door);
+}
+
+/** The move to the level now set: the board lifted or set back, the camera framing it. The links
+ *  are the stage's own: they go as it is left, and come back once it has landed. False where
+ *  another move began meanwhile: that one sets them. */
+async function moved(m: Model3, s: SceneModel, ms: number): Promise<boolean> {
+  const k = liftOf(at.level, at.door);
+  const move = ++moves;
+  linksAround(false);
+  await Promise.all([m.lift(k, ms), m.open(k, ms), frameLevel(m, s, at.level, at.door, ms)]);
+  if (move !== moves) return false;
+  linksAround(true);
+  return true;
 }
 
 /** A press on a door: zoom to it; pressed again where it has a drawing, its schematic. */

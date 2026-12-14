@@ -1,17 +1,18 @@
 // The Supply block's presses: which rail of the control supplies is open, and the way it is made
-// (kept as proposed, another way from its chart, the user's own figures, or a supply of their own).
+// (kept as proposed, another way from its chart, its power stage from parts chosen, the user's own
+// figures, or a supply of their own).
 // A choice that changes the design re-solves it, and one line says what moved, with Undo.
 
 import { save } from "../state";
 import { BUCK_RAILS, suppliesInDesign } from "../link";
 import { app, draw, ui } from "../store";
 import type { Entered } from "../store";
-import { OWN_RAILS, type OwnRail } from "../supplyown";
+import { freshStageParts, isStageRail, OWN_RAILS, type OwnRail } from "../supplyown";
 import { noteEntry, setRailWay } from "./path";
 
-/** The four ways a rail of the supplies is made, as the door offers them. */
-export type SupplyWay = "keep" | "another" | "own" | "bring";
-export const SUPPLY_WAYS: readonly SupplyWay[] = ["keep", "another", "own", "bring"];
+/** The ways a rail of the supplies is made, as the door offers them. */
+export type SupplyWay = "keep" | "another" | "parts" | "own" | "bring";
+export const SUPPLY_WAYS: readonly SupplyWay[] = ["keep", "another", "parts", "own", "bring"];
 
 /** What the door remembers that is not the design: the rail open, and a way pressed that has
  *  not yet changed anything (held while the rail stands as it was when pressed). */
@@ -30,6 +31,7 @@ function railSet(rail: string): string {
     s.railWays[rail] ?? "",
     isBuck(rail) ? s.rails[rail] : null,
     isOwnRail(rail) ? s.railOwn.supply[rail] : null,
+    isStageRail(rail) ? s.railOwn.parts[rail] : null,
     rail === "rail_33" ? s.railOwn.logic_v : "",
   ]);
 }
@@ -49,9 +51,11 @@ export function wayOf(rail: string): SupplyWay {
       ? "bring"
       : s.railWays[rail]
         ? "another"
-        : figuresGiven(rail)
-          ? "own"
-          : "keep";
+        : isStageRail(rail) && s.railOwn.parts[rail].build
+          ? "parts"
+          : figuresGiven(rail)
+            ? "own"
+            : "keep";
   const open = supplyUi.opened[rail];
   return open && open.at === railSet(rail) ? open.way : derived;
 }
@@ -79,6 +83,8 @@ function snapshot(): Entered {
 function apply(rail: string, way: SupplyWay): void {
   const s = app.state;
   if (isOwnRail(rail)) s.railOwn.supply[rail].use = way === "bring";
+  // Its power stage of parts chosen stands only under its own way: any other is the integrated converter's.
+  if (isStageRail(rail) && way !== "parts" && way !== "own") s.railOwn.parts[rail] = freshStageParts();
   if (way !== "keep" && way !== "bring") return;
   if (s.railWays[rail]) {
     const ways = { ...s.railWays };
@@ -93,6 +99,7 @@ function apply(rail: string, way: SupplyWay): void {
 const WORDS: Record<SupplyWay, string> = {
   keep: "the proposal kept",
   another: "made another way",
+  parts: "its power stage from parts",
   own: "your own figures",
   bring: "your own supply",
 };
@@ -116,6 +123,56 @@ export function setSupplyWay(el: HTMLElement): void {
   document.querySelector<HTMLElement>(`[data-supply-way="${way}"][data-rail-of="${rail}"]`)?.focus();
 }
 
+/** The rail's power stage built another way: the integrated converter (the proposal), or a
+ *  controller with a MOSFET and a diode or a second MOSFET, its parts the proposed ones until
+ *  chosen. A build of parts is the common circuit's: another circuit chosen gives way to it. */
+export function setSupplyBuild(el: HTMLElement): void {
+  const rail = el.dataset.railOf ?? "";
+  const build = el.dataset.supplyBuild ?? "";
+  if (!isStageRail(rail) || !["integrated", "diode", "sync"].includes(build)) return;
+  const mine = app.state.railOwn.parts[rail];
+  const next = build === "integrated" ? "" : (build as "diode" | "sync");
+  if (mine.build === next) return;
+  const was = snapshot();
+  mine.build = next;
+  if (next && app.state.railWays[rail]) {
+    const ways = { ...app.state.railWays };
+    delete ways[rail];
+    app.state.railWays = ways;
+  }
+  supplyUi.opened[rail] = { way: "parts", at: railSet(rail) };
+  noteEntry(`${el.dataset.railName ?? "The rail"}: ${el.dataset.buildName ?? "built another way"}`, was);
+  ui.unsaved = !save(app.state);
+  draw.panel(true);
+  document.querySelector<HTMLElement>(`[data-supply-build="${build}"][data-rail-of="${rail}"]`)?.focus();
+}
+
+/** A part of the rail's power stage taken: the one proposed (""), one the user brought, or for
+ *  the diode its own figures ("own"). */
+export function setSupplyPart(el: HTMLElement): void {
+  const rail = el.dataset.railOf ?? "";
+  const role = el.dataset.partRole ?? "";
+  const id = el.dataset.supplyPart ?? "";
+  if (!isStageRail(rail) || (role !== "switch" && role !== "rectifier" && role !== "diode")) return;
+  const mine = app.state.railOwn.parts[rail];
+  const before = asked();
+  const was = snapshot();
+  if (role === "diode") mine.diodeOwn = id === "own";
+  else mine[role] = id;
+  supplyUi.opened[rail] = { way: "parts", at: railSet(rail) };
+  if (asked() !== before) noteEntry(`${el.dataset.railName ?? "The rail"}: ${el.dataset.partName ?? "its part"}`, was);
+  ui.unsaved = !save(app.state);
+  draw.panel(true);
+  const at = `[data-supply-part="${CSS.escape(id)}"][data-part-role="${role}"][data-rail-of="${rail}"]`;
+  document.querySelector<HTMLElement>(at)?.focus();
+}
+
+/** The door set to open on a rail's parts: that rail, with "Its parts" as its way. */
+export function onParts(rail: string): void {
+  supplyUi.rail = rail;
+  supplyUi.opened[rail] = { way: "parts", at: railSet(rail) };
+}
+
 /** Another rail of the supplies opened in the door. */
 export function pickSupplyRail(el: HTMLElement): void {
   const rail = el.dataset.supplyRail;
@@ -130,4 +187,6 @@ export const SUPPLY_PRESSES: [string, (el: HTMLElement) => void][] = [
   ["railWay", setRailWay],
   ["supplyRail", pickSupplyRail],
   ["supplyWay", setSupplyWay],
+  ["supplyBuild", setSupplyBuild],
+  ["supplyPart", setSupplyPart],
 ];

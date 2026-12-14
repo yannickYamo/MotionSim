@@ -4,9 +4,10 @@
 import { goTo } from "../actions";
 import { send } from "../api/transport";
 import { DESIGN, REQUIREMENTS } from "../steps";
-import { board } from "../views/design";
 import { modifying } from "../actions/blockacts";
-import { holdOurs } from "../views/blockacts";
+import { holdOurs, markMade } from "../views/blockacts";
+import type { BlockId } from "../views/blocks";
+import { board } from "../views/design";
 import { app, draw, ui } from "../store";
 import { sentence } from "../format";
 import { at } from "../views/html";
@@ -14,7 +15,7 @@ import { stepOfBox } from "./answer";
 import { bankTake } from "./bank";
 import { takenName } from "./charts";
 import { besideOf, judgedOf } from "./beside";
-import { forgetUnit, held, takeUnit, unitAnswerNow } from "./journey";
+import { forgetUnit, held, setUnitField, takeUnit, unitAnswerNow } from "./journey";
 import { save } from "../state";
 import type { UnitBundle } from "./types";
 import { exported } from "./views";
@@ -35,11 +36,11 @@ export function toUnitBox(el: HTMLElement): void {
   const box = el.dataset.unitGo ?? "";
   const [section, key] = box.split(".");
   const step = stepOfBox(box);
-  // On the design a unit's boxes are its stages' own, under the power switch's Modify.
+  // On the design the boost's boxes are under the bus's Modify: what holds the bus, and at what.
   if (step === DESIGN) {
-    board.open = "switch";
-    holdOurs("switch");
-    modifying.block = "switch";
+    board.open = "bus";
+    holdOurs("bus");
+    modifying.block = "bus";
   }
   goTo(step);
   const target =
@@ -180,4 +181,15 @@ export async function unitExport(el: HTMLElement): Promise<void> {
     const said = at("#unit-exported");
     if (said && exported.key === JSON.stringify(app.state.unit)) said.textContent = exported.said;
   }
+}
+
+/** A kind chosen in a block's open door (its cells, its modules): the block is marked as changed
+ *  from ours, with the way back; under Modify the mark is Modify's own. */
+export function unitChosen(el: HTMLInputElement): void {
+  const id = el.closest<HTMLElement>("#panel [data-block]")?.dataset.block as BlockId | undefined;
+  if (!id || modifying.block) return setUnitField(el);
+  holdOurs(id);
+  setUnitField(el);
+  markMade(id, "modified");
+  draw.panel(true);
 }

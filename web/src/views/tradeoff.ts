@@ -38,6 +38,8 @@ export interface TradeSaid {
   passives?: string;
   /** Why the proposed way is proposed, in a few words. */
   why?: string;
+  /** The points are of a design no longer on the page: only the way in use is named. */
+  stale?: boolean;
   /** The way proposed, where it is not one of the points drawn. */
   proposedOff?: string;
   /** What the points differ by beside loss, where their room does not differ: the axis drawn instead. */
@@ -110,11 +112,13 @@ export function meaning(points: TradePoint[], said: TradeSaid = {}): string {
   const off = said.proposedOff ? ` ${said.proposedOff} is proposed.` : "";
   const lead = p === t ? `${head(t)}, proposed.` : `${head(t)} in use.${p ? ` ${head(p)} is proposed.` : off}`;
   const alt = alternative(points, t);
-  const rest = alt
-    ? ` ${alt.by}: ${head(alt.q)}, ${lossAgainst(alt.q, t)}.`
-    : points.length > 1
-      ? " No other way loses less or takes less room."
-      : "";
+  const rest = said.stale
+    ? ""
+    : alt
+      ? ` ${alt.by}: ${head(alt.q)}, ${lossAgainst(alt.q, t)}.`
+      : points.length > 1
+        ? " No other way loses less or takes less room."
+        : "";
   // A figure and its unit are kept on one line.
   return `<p class="small trade-meaning">${tied(escape(sentence(lead + rest)))}</p>`;
 }

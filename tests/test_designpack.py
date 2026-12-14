@@ -8,6 +8,7 @@ import base64
 import hashlib
 import io
 import json
+import sys
 import zipfile
 from pathlib import Path
 
@@ -58,13 +59,37 @@ def test_the_catalogue_is_the_first_screens_every_drive_and_every_unit() -> None
     assert [k for k, v in of.items() if v == "unit"] == ["unit", "home_battery", "string_inverter", "power_station"]
 
 
+def _whole(found: dict) -> str:
+    """The level a pack with no failed check has: incomplete where the machine could not run one."""
+    return "incomplete" if any(c["level"] == "not run" for c in found["checks"]) else "pass"
+
+
+def test_a_pack_with_a_check_not_run_is_incomplete_and_says_which_and_why(packs, monkeypatch, capsys, tmp_path) -> None:
+    verifying = sys.modules["motionsim.designpack.verify"]
+
+    monkeypatch.setattr(verifying, "kicad", lambda: None)
+    monkeypatch.setattr(verifying, "CHECKS", (("manifest", verifying._manifest), ("KiCad ERC", verifying._erc)))
+    found = designpack.verify(packs["joint"].raw)
+    assert [c["level"] for c in found["checks"]] == ["pass", "not run"]
+    assert found["level"] == "incomplete"
+    assert "1 of 2 checks did not run" in found["said"] and "KiCad ERC (kicad-cli" in found["said"]
+    out = tmp_path / "joint.zip"
+    out.write_bytes(packs["joint"].raw)
+    assert cli.main(["pack", "verify", str(out)]) == 0
+    assert capsys.readouterr().out.splitlines()[-1] == found["said"]
+    monkeypatch.setattr(verifying, "CHECKS", (("manifest", verifying._manifest),))
+    assert designpack.verify(packs["joint"].raw)["level"] == "pass"
+    assert verifying.overall([{"check": "a", "level": "fail", "said": ""}, {"check": "b", "level": "not run",
+                              "said": "why"}])[0] == "fail"  # fmt: skip
+
+
 @pytest.mark.parametrize("application", HELD)
 def test_every_application_is_packed_and_its_pack_verifies(packs, application) -> None:
     pack = packs[application]
     assert pack.solved.outcome.startswith("passes")
     found = designpack.verify(pack.raw)
     checks = {c["check"]: c for c in found["checks"]}
-    assert found["level"] == "pass", found
+    assert found["level"] == _whole(found), found
     assert (
         checks["manifest"]["level"] == checks["solved again"]["level"] == checks["bench plan again"]["level"] == "pass"
     )
@@ -226,7 +251,7 @@ def test_the_route_answers_the_pack_and_its_verify_route_holds_one(ws, packs) ->
     with zipfile.ZipFile(io.BytesIO(raw)) as z:
         assert "manifest.json" in z.namelist() and made["manifest"]["application"] == "tool"
     status, found = dispatch("/api/pack/verify", {"base64": base64.b64encode(packs["joint"].raw).decode()}, ws)
-    assert status == 200 and found["level"] == "pass"
+    assert status == 200 and found["level"] == _whole(found)
 
 
 @pytest.mark.parametrize(
@@ -270,7 +295,7 @@ def test_the_command_line_builds_and_verifies_with_the_contracts_exit_statuses(c
     status, built = _cli(capsys, "pack", "build", "tool", "-o", str(out))
     assert status == 0 and built["path"] == str(out) and out.is_file() and built["outcome"] == "passes"
     status, found = _cli(capsys, "pack", "verify", str(out))
-    assert status == 0 and found["level"] == "pass"
+    assert status == 0 and found["level"] == _whole(found)
     files = _files(packs["joint"])
     broken = tmp_path / "broken.zip"
     broken.write_bytes(_repacked(files, {"PARTS.md": "nothing\n"}, listed=False))

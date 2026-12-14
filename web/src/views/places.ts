@@ -28,7 +28,9 @@ function benchRow(t: BenchTest, n: number): string {
   const title = `${n}. ${t.title}`;
   if (t.untwinned) {
     const why = sentence(t.untwinned.replace(/^not twinned:\s*/i, ""));
-    return stateRow("undecided", title, `${escape(why)}.`, "Not twinned");
+    // What its equipment fails on the set-up alone is still to be set: each fix one press.
+    const fixes = t.fails.map((f) => ` ${fixPress(f)}`).join("");
+    return stateRow("undecided", title, `${escape(why)}.${fixes}`, "Not twinned");
   }
   if (!t.fails.length) return stateRow("ok", title, "Passes on this bench.");
   const fixes = t.fails.map((f) => fixPress(f)).join(" ");

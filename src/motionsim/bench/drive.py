@@ -21,7 +21,7 @@ import numpy as np
 from motionsim.bench import equipment as eq
 from motionsim.bench.judge import Envelope
 from motionsim.bench.switching import Switched, closed, double_pulse, fed, new_test, pwm_test, stop, stop_voltage
-from motionsim.bench.traces import LOGGER, band, chain, trace
+from motionsim.bench.traces import LOGGER, band, chain, figured, trace
 from motionsim.errors import Refusal
 from motionsim.text import written
 
@@ -155,6 +155,7 @@ def _supply_holds(env: Envelope, f: Facts, peak: float, when: str) -> None:
     env.need("supply", "r_out", most, f"the link held within {round(100 * SAG)}% at {written(peak, 3)} A", most=True)
 
 
+@figured
 def current_loop(f: Facts, items: list[eq.Item], runs: Runs) -> dict:
     from motionsim.control.codegen.fw_project import BENCH_TORQUE
 
@@ -169,9 +170,7 @@ def current_loop(f: Facts, items: list[eq.Item], runs: Runs) -> dict:
     )  # fmt: skip
     test["serves"] = ["conduction"]
     ideal, bounds = _banded(runs(), "plant.i_a")
-    test["trace"] = trace(
-        ("phase a current through the step", "A", MOTOR_TOLERANCE), ideal, bounds, chain(by, "iprobe")
-    )
+    trace(test, ("phase a current through the step", "A", MOTOR_TOLERANCE), ideal, bounds, chain(by, "iprobe"))
     env = Envelope(test["id"], items)
     env.need("iprobe", "range", max(abs(x) for x in bounds[0] + bounds[1]), "the phase current at the band's edge")
     inertia = f.j_motor + by["dyno"]["inertia"]
@@ -181,6 +180,7 @@ def current_loop(f: Facts, items: list[eq.Item], runs: Runs) -> dict:
     return closed(test, env)
 
 
+@figured
 def no_load(f: Facts, items: list[eq.Item], runs: Runs) -> dict:
     by = {it.id: it for it in items}
     test = new_test(
@@ -190,9 +190,7 @@ def no_load(f: Facts, items: list[eq.Item], runs: Runs) -> dict:
          "connections": ["the current probe on the supply's positive lead"]},
     )  # fmt: skip
     ideal, bounds = _link_banded(f, runs())
-    test["trace"] = trace(
-        ("supply current through the start", "A", MOTOR_TOLERANCE), ideal, bounds, chain(by, "iprobe")
-    )
+    trace(test, ("supply current through the start", "A", MOTOR_TOLERANCE), ideal, bounds, chain(by, "iprobe"))
     env = Envelope(test["id"], items)
     _supply_holds(env, f, max(bounds[1]), "at the start")
     env.need("dyno", "rpm", f.rpm, "the design speed, the dyno turned with the motor")
@@ -204,6 +202,7 @@ def no_load(f: Facts, items: list[eq.Item], runs: Runs) -> dict:
     return closed(test, env)
 
 
+@figured
 def locked_rotor(f: Facts, items: list[eq.Item], runs: Runs) -> dict:
     by = {it.id: it for it in items}
     test = new_test(
@@ -214,7 +213,7 @@ def locked_rotor(f: Facts, items: list[eq.Item], runs: Runs) -> dict:
     )  # fmt: skip
     test["serves"] = ["conduction", "thermal_path"]
     ideal, bounds = _banded(runs(), "plant.i_a")
-    test["trace"] = trace(("phase a current, rotor held", "A", MOTOR_TOLERANCE), ideal, bounds, chain(by, "iprobe"))
+    trace(test, ("phase a current, rotor held", "A", MOTOR_TOLERANCE), ideal, bounds, chain(by, "iprobe"))
     env = Envelope(test["id"], items)
     env.need("dyno", "torque", f.torque, "holding the shaft against the design's torque")
     env.need("iprobe", "range", max(abs(x) for x in bounds[0] + bounds[1]), "the held current at the band's edge")
@@ -225,6 +224,7 @@ def locked_rotor(f: Facts, items: list[eq.Item], runs: Runs) -> dict:
     return closed(test, env)
 
 
+@figured
 def load_step(f: Facts, items: list[eq.Item], begun: Runs) -> dict:
     by = {it.id: it for it in items}
     runs = begun()
@@ -238,7 +238,7 @@ def load_step(f: Facts, items: list[eq.Item], begun: Runs) -> dict:
     )  # fmt: skip
     test["serves"] = ["braking"]
     ideal, bounds = _banded(runs, "plant.omega_m", 30.0 / math.pi)
-    test["trace"] = trace(("speed through the step", "rpm", MOTOR_TOLERANCE), ideal, bounds, chain(by, None))
+    trace(test, ("speed through the step", "rpm", MOTOR_TOLERANCE), ideal, bounds, chain(by, None))
     env = Envelope(test["id"], items)
     env.need("dyno", "torque", torque, "the step")
     recovery = (runs[0].get("step") or {}).get("recovery_time")
@@ -299,6 +299,7 @@ def _case_stops(f: Facts) -> list[dict]:
     return [stop("operator", "temperature", at, "°C", f"stop if the case passes {written(at, 3)} °C")]
 
 
+@figured
 def thermal(f: Facts, items: list[eq.Item]) -> dict:
     tau = TAU_HELD if f.held_cooling else TAU_SINK
     case = f.t_case if f.t_case is not None else f.t_start
@@ -318,7 +319,7 @@ def thermal(f: Facts, items: list[eq.Item]) -> dict:
         return (f.t_start + k * (case - f.t_start) * (1 - np.exp(-t / tau))).tolist()
 
     bounds = band(grid, [(grid, at(1 - LOSS_TOLERANCE)), (grid, at(1 + LOSS_TOLERANCE))])
-    test["trace"] = trace(("case temperature", "°C", "the losses ±15%"), (grid, at(1.0)), bounds, LOGGER)
+    trace(test, ("case temperature", "°C", "the losses ±15%"), (grid, at(1.0)), bounds, LOGGER)
     env = Envelope(test["id"], items)
     env.need("supply", "i_limit", f.i_link, "the design point held")
     env.need("dyno", "torque", f.torque, "the design point held")
@@ -340,14 +341,20 @@ def _tried(make, f: Facts, items: list[eq.Item], runs: Runs, named: tuple[str, s
         return test
 
 
-def procedure(f: Facts, items: list[eq.Item], ask: Ask, event: Callable[[], dict | None]) -> list[dict]:
+def procedure(f: Facts, items: list[eq.Item], ask: Ask, event: Callable[[], dict | Refusal]) -> list[dict]:
     """The drive's tests in the order the bench runs them. The control lab's runs, which are
     most of the work and independent of one another, are all begun before the first is read;
-    `event` gives the switching event's answer, begun before them."""
+    `event` gives the switching event's answer, begun before them, or the refusal it met: the
+    double pulse and the PWM test then stand not twinned, with that refusal's reason and fix."""
     trickle = max(0.5, 0.02 * f.i_limit)
     limit = next(it for it in items if it.id == "supply")["i_limit"]
     runs = {kind: _runs(ask, data, f.scheme if "scheme" in data else None) for kind, data in _asked(f, items).items()}
-    switched = replace(f.switched, event=event())
+    found = event()
+    if isinstance(found, Refusal):
+        unworked = (found.reason, found.fix or f.switched.unworked[1])
+        switched = replace(f.switched, event=None, unworked=unworked)
+    else:
+        switched = replace(f.switched, event=found)
 
     def lab(make, kind: str, title: str, mode: str) -> dict:
         return _tried(make, f, items, runs[kind], (kind, title, mode))

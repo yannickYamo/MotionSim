@@ -1,10 +1,9 @@
 // @vitest-environment happy-dom
-// One stable stage: through a design walk with no explicit zoom press, the
-// camera's position and zoom never change, the board neither lifts nor opens, and the schematic's
-// morph runs only on a press. Each trigger the walk's log found moving the view has its own case:
-// a door opened (the camera went to the block), a door closed (back to the power budget), the
-// design entered (to the budget's board), a chip hovered or focused, an answer landing (a rebuild
-// re-framing), a rebuild of the same product (pose kept exactly).
+// One stage that moves only for a door: a block's door opened takes the camera in on that block's
+// part, and closing it returns the whole product to the pose it had. Nothing else moves the view:
+// a chip hovered or focused, the door's links, an answer landing (a rebuild re-framing), a rebuild
+// of the same product (pose kept exactly), the stage rendered again. The board neither lifts nor
+// opens, and the schematic's morph runs only on a press.
 import { readFileSync } from "node:fs";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Setup } from "../src/api";
@@ -30,10 +29,12 @@ const settle = async () => {
   for (let i = 0; i < 6; i++) await new Promise((r) => setTimeout(r, 0));
 };
 
-describe("the design's stage stands still", () => {
+describe("the design's stage moves only for a door", () => {
   let go: ReturnType<typeof vi.spyOn>;
   let lift: ReturnType<typeof vi.spyOn>;
   beforeAll(async () => {
+    // Moves land at once, as under reduced motion: each case reads the pose a move ends on.
+    vi.stubGlobal("matchMedia", (q: string) => ({ matches: q.includes("reduce") }));
     app.setup = structuredClone(setup);
     app.state = { ...initial(setup), step: DESIGN, devices: ["example-mosfet"], application: "example-mosfet" };
     document.body.innerHTML =
@@ -48,6 +49,9 @@ describe("the design's stage stands still", () => {
     // Only what the walk does from here is counted: the first framing is the stage's own.
     go = vi.spyOn(Camera3.prototype, "go");
     lift = vi.spyOn(LiftTween.prototype, "start");
+    // Closing the last case's door was a move of its own: not this case's.
+    go.mockClear();
+    lift.mockClear();
     morph.in.mockClear();
     morph.out.mockClear();
   });
@@ -65,18 +69,47 @@ describe("the design's stage stands still", () => {
     expect(pose()).toMatch(/scale\(/);
   });
 
-  it("does not move when a door opens, another opens, or it closes (the block lit in place)", async () => {
+  it("closes in on a block's part when its door opens, and returns to the whole product when it closes", async () => {
     const was = pose();
-    for (const id of ["budget", "switch", "motor", "supply", "controller", "control", null] as const) {
+    const zoom = (p: string) => Number(/scale\(([\d.]+)\)/.exec(p)?.[1]);
+    for (const id of ["switch", "motor", "controller"] as const) {
       view.focusBlock(id);
       await settle();
+      if (id === "motor") expect(zoom(pose())).toBeGreaterThan(zoom(was));
+      else expect(zoom(pose())).toBeGreaterThanOrEqual(zoom(was));
+      // The part closed in on is named to the camera, inside the product it still frames.
+      expect(go.mock.lastCall?.[3]).not.toEqual([]);
     }
-    still(was);
+    view.focusBlock(null);
+    await settle();
+    expect(pose()).toBe(was);
+    expect(go.mock.lastCall?.[3]).toEqual([]);
+    expect(morph.in).not.toHaveBeenCalled();
+    expect(morph.out).not.toHaveBeenCalled();
+  });
+
+  it("does not move for a closed row the keyboard passes over: it is lit where the drawing stands", async () => {
+    view.focusBlock("switch");
+    await settle();
+    const was = pose();
+    go.mockClear();
+    view.focusBlock("motor", false);
+    view.focusBlock("controller", false);
+    await settle();
+    expect(pose()).toBe(was);
+    // Back on the open door's row, the camera is where it was.
+    view.focusBlock("switch");
+    await settle();
+    expect(pose()).toBe(was);
+    expect(go).not.toHaveBeenCalled();
   });
 
   it("does not move for the door's links, nor for a chip hovered or let go", async () => {
-    const was = pose();
     view.focusBlock("switch");
+    await settle();
+    const was = pose();
+    go.mockClear();
+    lift.mockClear();
     view.showLinks([
       { block: "switch", other: "budget", way: "in", said: "48 V" },
       { block: "switch", other: "motor", way: "out", said: "20 kHz" },
@@ -86,11 +119,9 @@ describe("the design's stage stands still", () => {
     view.showLinks([]);
     await settle();
     still(was);
-    expect(document.querySelectorAll("#model svg.model-links g[data-link-key]").length).toBeGreaterThanOrEqual(0);
   });
 
-  it("zooms only on an explicit press on the drawing's own strip, and Esc returns to the same pose", async () => {
-    vi.stubGlobal("matchMedia", (q: string) => ({ matches: q.includes("reduce") }));
+  it("zooms to a part on a press on the drawing's own strip, and Esc returns to the same pose", async () => {
     const was = pose();
     document.querySelector<HTMLElement>('#model [data-model-door="motor"]')!.click();
     await settle();
@@ -99,7 +130,6 @@ describe("the design's stage stands still", () => {
     expect(view.zoomOut()).toBe(true);
     await settle();
     expect(pose()).toBe(was);
-    vi.unstubAllGlobals();
   });
 
   it("keeps one drawing over five round trips to the answer and back: no canvas or context made anew", async () => {
@@ -125,6 +155,7 @@ describe("the design's stage stands still", () => {
     view.focusBlock("switch");
     await settle();
     go.mockClear();
+    lift.mockClear();
     const [was, drawn] = [pose(), document.querySelector("#model .model-canvas")];
     // A change to what the drawing is built from (another kind of motor): the same product, rebuilt.
     const getContext = vi.spyOn(HTMLCanvasElement.prototype, "getContext");

@@ -5,11 +5,9 @@ import { counted, soWhat } from "../sowhat";
 import type { Known } from "../sowhat";
 import { app } from "../store";
 import { times, written } from "../views/whyfigures";
-import { CELLS, MODULE_W } from "./line";
+import { cellOf, moduleW } from "./kinds";
+import { cellsSaid } from "./line";
 import type { UnitFile } from "./types";
-
-/** A cell's voltage by its chemistry, V. */
-const CELL_V: Record<string, number> = { lfp: 3.2, "li-ion": 3.6 };
 
 type Filled = Record<string, string | null>;
 
@@ -25,7 +23,7 @@ const hours = (h: number): string | null =>
 
 /** The pack's voltage (V) and energy (kWh), from its cells. */
 export function packOf(u: UnitFile): { v: number; kwh: number } {
-  const v = Number(u.pack.series) * (CELL_V[String(u.pack.chemistry)] ?? 3.6);
+  const v = Number(u.pack.series) * (cellOf(u.pack.chemistry)?.v ?? 3.6);
   return { v, kwh: (v * (Number(u.pack.capacity) || 50)) / 1000 };
 }
 
@@ -36,7 +34,7 @@ function packSlots(u: UnitFile): Filled {
   const bus = u.boost?.v_bus ?? v;
   return {
     cells: String(Number(p.series)),
-    chem: CELLS[String(p.chemistry)] ?? String(p.chemistry),
+    chem: cellsSaid(p.chemistry),
     kwh: fig(kwh, "kWh"),
     pack_v: fig(v, "V"),
     i_out: fig(p.i_discharge, "A"),
@@ -74,7 +72,7 @@ function outputSlots(u: UnitFile): Filled {
 function tapSlots(u: UnitFile): Filled {
   const { solar: s, chargers: c, aux: a } = u;
   const count = Number(s?.series) * Number(s?.strings);
-  const each = MODULE_W[String(s?.module)] ?? 0;
+  const each = moduleW(s?.module);
   const strings = Number(s?.strings);
   return {
     modules: s ? counted(count) : null,
@@ -90,15 +88,28 @@ function tapSlots(u: UnitFile): Filled {
   };
 }
 
+/** The stage that holds the bus, as a sentence names it by the way it is made. */
+const DCDC: Record<string, string> = { boost: "boost", dab: "dual active bridge", cllc: "CLLC stage" };
+const dcdcKind = (u: UnitFile): string | null => (u.boost ? String(u.boost.kind ?? "boost") : null);
+
+/** What each stage switches at, and the bus stage's name. */
+const rateSlots = (u: UnitFile): Filled => ({
+  dcdc: DCDC[dcdcKind(u) ?? ""] ?? null,
+  inv_khz: fig(Number(u.inverter.f_sw) / 1000, "kHz"),
+  boost_khz: fig(Number(u.boost?.f_sw) / 1000, "kHz"),
+});
+
 /** Everything known of the unit, for its stages' sentences. */
 export function unitKnown(u: UnitFile): Known {
   const fast = (Number(u.chargers?.dc_fast_kw) * 1000) / packOf(u).v;
   return {
-    slots: { ...packSlots(u), ...outputSlots(u), ...tapSlots(u) },
+    slots: { ...packSlots(u), ...outputSlots(u), ...tapSlots(u), ...rateSlots(u) },
     facts: {
       grid: u.grid ? "yes" : "no",
       motor: u.load.motor_kw ? "yes" : "no",
       back: u.load.back_kw ? "yes" : "no",
+      boost: u.boost ? "yes" : "no",
+      dcdc: dcdcKind(u),
       fast: u.chargers ? (fast > Number(u.pack.i_charge) ? "cells" : "inlet") : null,
     },
     waiting: false,

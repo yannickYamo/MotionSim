@@ -235,13 +235,13 @@ describe("the unit's parts, a chip a stage", () => {
     expect(document.activeElement).toBe($('.stage-chips [data-parts-stage="aux"]'));
   });
 
-  it("presses from the power switch's stages to the same stage on Parts", async () => {
+  it("presses from a stage's block to the same stage on Parts", async () => {
     await takeUnit();
     app.state.step = DESIGN;
     app.state.reached = DESIGN;
-    board.open = "switch";
+    board.open = "charger";
     renderPanel();
-    press('#panel #block-switch .path-line [data-parts-stage="charger"]');
+    press('#panel #block-charger [data-parts-stage="charger"]');
     expect(app.state.step).toBe(DEVICE);
     expect($(".stage-chips .is-on")!.dataset.partsStage).toBe("charger");
     expect($("#panel h2")!.textContent).toBe("Chargers");

@@ -44,7 +44,7 @@ import { initial } from "../src/state";
 import { APPLICATION, DESIGN } from "../src/steps";
 import { app, res, ui } from "../src/store";
 import { ACCEPTS, actNow, backToOurs, dropFor, marks, rowWord } from "../src/views/blockacts";
-import type { BlockId } from "../src/views/blocks";
+import type { BlockId, DriveBlock } from "../src/views/blocks";
 import { connect, frame, renderPanel, topBar } from "../src/views/render";
 import { board as doors } from "../src/views/design";
 
@@ -202,7 +202,7 @@ describe("a board's blocks in the design", () => {
 
 describe("a board brought to a block's Import", () => {
   it("is taken by every block that imports, and gives that block alone its part", async () => {
-    for (const id of Object.keys(ACCEPTS) as BlockId[]) {
+    for (const id of Object.keys(ACCEPTS) as DriveBlock[]) {
       if (!ACCEPTS[id].input) continue;
       const d = document.createElement("div");
       d.innerHTML = dropFor(id);

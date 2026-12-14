@@ -108,6 +108,13 @@ SLOTS = frozenset(
         "boost_x",
         "phases",
         "i_full",
+        "inv_khz",
+        "boost_khz",
+        "dcdc",
+        "stage_out",
+        "stage_w",
+        "stage_more",
+        "stage_tj",
     ]
 )
 # What the page tells of a design, and the values each can take ("" where any value is one).
@@ -131,6 +138,10 @@ FACTS: dict[str, tuple[str, ...]] = {
     "motor": ("yes", "no"),
     "back": ("yes", "no"),
     "fast": ("cells", "inlet"),
+    "boost": ("yes", "no"),
+    "dcdc": ("boost", "dab", "cllc"),
+    "stage": ("integrated", "diode", "sync"),
+    "built": ("class", "parts"),
 }
 
 _CONDUCTION, _SWITCHING, _EVEN = {"lead": "conduction"}, {"lead": "switching"}, {"lead": "even"}
@@ -648,8 +659,82 @@ DRIVES: dict[str, dict[str, Block]] = {
     },
 }
 
+_INTEGRATED, _DIODE, _SYNC = {"stage": "integrated"}, {"stage": "diode"}, {"stage": "sync"}
+_HOT = "What would make it bad is a part too small for what it blocks or too hot on its copper: here the hottest settles at {stage_tj}."
+# A choice inside a block, by what is chosen for: how a switching rail's power stage is built.
+CHOICES: dict[str, dict[str, Block]] = {
+    "supply_stage": {
+        "buck": _b(
+            "How this rail's power stage is built decides who chooses its switches: an integrated converter brings "
+            "its own, a controller lets you pick the MOSFET and what rectifies beside it.",
+            (
+                "At {stage_out} it loses {stage_w} as one part with its switches inside, which is hard to beat at "
+                "this current and is why it is proposed.",
+                _INTEGRATED,
+            ),
+            (
+                "With a MOSFET and a diode it loses {stage_w}, {stage_more} the integrated converter: the diode's "
+                "drop is paid for the whole of the off-time, which costs most where the output is low.",
+                _DIODE,
+            ),
+            (
+                "With two MOSFETs it loses {stage_w}, {stage_more} the integrated converter: no diode's drop, for "
+                "two gates to drive at every edge and a dead time between them.",
+                _SYNC,
+            ),
+            (_HOT, _DIODE),
+            (_HOT, _SYNC),
+        ),
+        "flyback": _b(
+            "How the flyback's power stage is built decides who chooses its switch: an integrated converter brings "
+            "its own, a controller lets you pick the primary MOSFET and what rectifies each output.",
+            (
+                "For {stage_out} it loses {stage_w} as one part with its switch inside, which is hard to beat at a "
+                "few watts and is why it is proposed.",
+                _INTEGRATED,
+            ),
+            (
+                "With a MOSFET and a diode on each output it loses {stage_w}, {stage_more} the integrated "
+                "converter: the switch turns on in a valley of its ringing, so what its own output charge holds "
+                "there is what each period costs.",
+                _DIODE,
+            ),
+            (
+                "With a MOSFET on each output in a diode's place it loses {stage_w}, {stage_more} the integrated "
+                "converter: the outputs keep the drop a diode would take, for a gate to drive on each.",
+                _SYNC,
+            ),
+            (
+                "Its switch has to stand the input, the voltage reflected from the outputs and the clamp's spike "
+                "together; here the hottest part settles at {stage_tj}.",
+                _DIODE,
+            ),
+            (
+                "Its switch has to stand the input, the voltage reflected from the outputs and the clamp's spike "
+                "together; here the hottest part settles at {stage_tj}.",
+                _SYNC,
+            ),
+        ),
+        # Over the rails on the Supply's door: what each is built from, with Change beside it.
+        "rails": _b(
+            "What each switching rail is built from is yours to change: an integrated converter brings its "
+            "switches, a controller takes the MOSFET and the rectifier you pick.",
+            (
+                "Each is an integrated converter now, the fewest parts for what these rails carry.",
+                {"built": "class"},
+            ),
+            (
+                "The rails built from parts you chose lose {stage_w} between them, each part judged with its "
+                "rail's checks.",
+                {"built": "parts"},
+            ),
+        ),
+    },
+}
+
 SO_WHAT: dict[str, dict[str, Block]] = {
     **DRIVES,
+    **CHOICES,
     **{k: {b: _b(*lines) for b, lines in v.items()} for k, v in UNITS.items()},
 }
 

@@ -67,8 +67,22 @@ def _test(n: int, t: dict, word: str) -> list[str]:
     return [*lines, ""]
 
 
+def nothing_fails(words: dict[str, str]) -> str:
+    """The line under "What the twin fails" where no test fails. "Every test passes" is said only
+    where every test was twinned: a test not twinned was not simulated, so it is counted apart
+    and the reader is sent to its row for the reason."""
+    passing = sum(w == "passes" for w in words.values())
+    left = sum(w == "not twinned" for w in words.values())
+    if not left:
+        return "- Nothing: every test passes."
+    passed = "1 test passes" if passing == 1 else f"{passing} tests pass"
+    rows = "see its row" if left == 1 else "see their rows"
+    return f"- Nothing fails: {passed}, {left} could not be twinned ({rows})."
+
+
 def markdown(plan: dict) -> str:
-    """The plan as a reader takes it to the bench."""
+    """The plan as a reader takes it to the bench: the lead, the equipment, each test in order
+    under its word (passes, fails or not twinned), then what fails with its fix."""
     words = verdicts(plan)
     rows = [[it["name"], it["id"], _figures(it)] for it in plan["equipment"]]
     lines = ["# The bench", "", plan["lead"], "", "## Equipment", "", *table(["Item", "Id", "Figures"], rows), "",
@@ -76,9 +90,7 @@ def markdown(plan: dict) -> str:
     for n, t in enumerate(plan["tests"], 1):
         lines += _test(n, t, words[t["id"]])
     lines += ["## What the twin fails, and its fix", ""]
-    lines += [f"- {f['test']}: {f['said']}. Fix: {f['fix']}." for f in plan["fails"]] or [
-        "- Nothing: every test passes."
-    ]
+    lines += [f"- {f['test']}: {f['said']}. Fix: {f['fix']}." for f in plan["fails"]] or [nothing_fails(words)]
     lines += [
         "",
         plan["note"],
@@ -120,7 +132,13 @@ def bench_section(s: Solved, ws: Workspace) -> tuple[dict[str, str], dict]:
 
 
 def again(files: dict[str, str], ws: Workspace) -> tuple[str, str]:
-    """The plan made again from the pack's request: each test's pass or fail as the pack has it."""
+    """The plan made again from the pack's request, held to the plan the pack stores: the check
+    passes where every test comes out with the word it has in the pack (passes, fails or not
+    twinned), and fails naming each that differs.
+
+    What it shows is that the rehearsal reproduces, not that the bench day passes: a pack whose
+    tests fail the same way again passes this check. So the sentence gives the three counts, and
+    says so in words where a test fails or was not twinned."""
     if REQUEST not in files:
         return "not run", "the pack holds no bench plan"
     kept = verdicts(json.loads(files[PLAN]))
@@ -130,5 +148,10 @@ def again(files: dict[str, str], ws: Workspace) -> tuple[str, str]:
     if apart:
         return "fail", "; ".join(apart)
     counts = {w: sum(v == w for v in kept.values()) for w in ("passes", "fails", "not twinned")}
-    return "pass", (f"{len(kept)} tests the same on the bench planned: {counts['passes']} pass, {counts['fails']} "
-                    f"fail" + (f", {counts['not twinned']} not twinned" if counts["not twinned"] else ""))  # fmt: skip
+    said = (
+        f"the rehearsal reproduces: made again, each of its {len(kept)} tests has the verdict stored in the pack "
+        f"({counts['passes']} pass, {counts['fails']} fail, {counts['not twinned']} not twinned)"
+    )
+    if counts["fails"] or counts["not twinned"]:
+        said += "; this holds the pack to itself and does not say the bench day passes: see bench/BENCH.md"
+    return "pass", said

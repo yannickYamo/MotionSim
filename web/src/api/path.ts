@@ -66,6 +66,38 @@ export interface PathPiece {
   why?: string;
   /** A rail: the user's own supply in its place, by their figures, judged with our checks. */
   own?: boolean;
+  /** A switching rail: the builds its power stage could have, the one taken marked. */
+  builds?: Build[];
+  /** A rail whose power stage is built from parts chosen: its build and each part. */
+  stage?: { build: string; parts: StagePart[] };
+}
+
+/** One way a rail's power stage can be built: what it loses, what the supplies then draw, and a
+ *  line on what it is good and bad at here. */
+export interface Build {
+  id: string;
+  name: string;
+  taken: boolean;
+  proposed: boolean;
+  loss: number;
+  drawn: number;
+  level: Level;
+  said: string;
+}
+
+/** A part of a rail's power stage: the one proposed (made up by rule) or the user's, with what
+ *  it loses (W), what driving its gate takes, and its junction against its rating (°C). */
+export interface StagePart {
+  role: "switch" | "rectifier";
+  name: string;
+  proposed: boolean;
+  diode: boolean;
+  conduction: number;
+  switching: number;
+  gate: number;
+  tj: number;
+  tj_max: number;
+  v_max: number;
 }
 
 /** One stage on the path, in the order the power meets them. */

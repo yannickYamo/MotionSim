@@ -8,7 +8,7 @@ import { noteEntry } from "../actions/path";
 import { fromRail } from "../control/entry";
 import { app, draw, ui } from "../store";
 import type { Entered } from "../store";
-import { BLOCKS } from "./blocks";
+import { BLOCKS, UNIT_BLOCKS } from "./blocks";
 import type { BlockId } from "./blocks";
 import { openBlock } from "./design";
 
@@ -49,21 +49,21 @@ export const BLOCK_OF: Record<PartId, BlockId> = {
 };
 
 // The drawing's "Set it up" opens the door of the part's block on the design: a drive's parts by
-// BLOCK_OF, a unit's stages by the block they are set up in.
+// BLOCK_OF, a unit's stages by the block each is.
 const UNIT_BLOCK: Record<string, BlockId> = {
-  solar: "switch",
-  charger: "switch",
-  boost: "switch",
-  inverter: "switch",
-  pack: "supply",
-  aux: "supply",
+  solar: "solar",
+  charger: "charger",
+  boost: "dcdc",
+  inverter: "inverter",
+  pack: "battery",
+  aux: "aux",
   control: "control",
 };
 
 /** The block a door of the drawing is set up in, or null where it has none (then no "Set it up"
  *  is offered: it never lands on the design with nothing open). */
 export function blockOfModelDoor(id: string, unit: boolean): BlockId | null {
-  if (BLOCKS.includes(id as BlockId)) return id as BlockId;
+  if ((unit ? UNIT_BLOCKS : BLOCKS).includes(id as BlockId)) return id as BlockId;
   if (unit) return UNIT_BLOCK[id] ?? null;
   return (BLOCK_OF as Record<string, BlockId>)[id] ?? null;
 }

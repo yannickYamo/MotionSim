@@ -23,12 +23,13 @@ linear regulator in a power package) with the usual figures of the class; each i
 from __future__ import annotations
 
 import math
+from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 
 from motionsim import guard
 from motionsim.device.schema import Device
 from motionsim.errors import Refusal
-from motionsim.power import buckfilter, flybackbuilt
+from motionsim.power import auxstage, buckfilter, flybackbuilt
 from motionsim.power.buckfilter import e6 as _e6
 
 SAFE_TOUCH = 60.0  # V: under it a bus feeds a buck; over it a flyback
@@ -173,6 +174,7 @@ class Rail:
     why: str = ""  # why it is made this way, in a line
     beside: list[Choice] = field(default_factory=list)  # every way it can be made, the one taken first
     own: Own | None = None  # the person's own supply in its place, by its figures
+    stage: dict | None = None  # its power stage's build and parts, where it is not the integrated converter
 
     @property
     def level(self) -> guard.Level:
@@ -298,6 +300,7 @@ class How:
     farad: float | None = None
     volts: float | None = None
     own: Own | None = None
+    stage: auxstage.Stage | None = None  # its power stage of parts chosen, in the integrated converter's place
 
 
 @dataclass(frozen=True)
@@ -316,11 +319,12 @@ class Choice:
     parts: int = 0
 
 
-def entered(given: object) -> dict[str, How]:
+def entered(given: object, part: Callable[[str], Device] | None = None) -> dict[str, How]:
     """What was entered for the supplies' rails, read: by rail, the way it is made and its
-    inductor's and output capacitors' values, the logic rail's own voltage, or a supply of the
-    person's own in a rail's place (see auxown). Nothing entered is nothing."""
-    from motionsim.power import auxown
+    inductor's and output capacitors' values, how its power stage is built and from which parts
+    (see auxparts; `part` gives a part held by its name), the logic rail's own voltage, or a
+    supply of the person's own in a rail's place (see auxown). Nothing entered is nothing."""
+    from motionsim.power import auxown, auxparts
 
     if given is None:
         return {}
@@ -328,20 +332,31 @@ def entered(given: object) -> dict[str, How]:
         raise Refusal("the supplies' rails are entered by name, each with its way and its values")
     found = {}
     for rid, x in given.items():
-        if not isinstance(x, dict) or set(x) - {"way", "henry", "farad", "volts", "own"}:
-            raise Refusal(f"the rail {rid} takes a way, an inductance (henry) and a capacitance (farad), "
-                          "a voltage of your own (volts) or a supply of your own (own)")  # fmt: skip
+        if not isinstance(x, dict) or set(x) - {
+            "way",
+            "henry",
+            "farad",
+            "volts",
+            "own",
+            "build",
+            "switch",
+            "rectifier",
+        }:
+            raise Refusal(f"the rail {rid} takes a way, an inductance (henry) and a capacitance (farad), how its power "
+                          "stage is built (build) with its switch and its rectifier, a voltage of your own (volts) or "
+                          "a supply of your own (own)")  # fmt: skip
         values = {k: x.get(k) for k in ("henry", "farad")}
         for k, v in values.items():
             if v is not None and not (isinstance(v, int | float) and math.isfinite(v) and 1e-9 <= v <= 1.0):
                 raise Refusal(f"the rail {rid}'s {k} lies between 1e-9 and 1, and {v} was given")
         rail = str(rid)
         own = auxown.own_of(rail, x.get("own"))
-        if own is not None and (x.get("way") or any(v is not None for v in values.values())):
+        stage = auxparts.stage_of(rail, x, part)
+        if own is not None and (x.get("way") or stage or any(v is not None for v in values.values())):
             raise Refusal(f"the rail {rail} is either made by us (a way, its values) or a supply of your own, "
                           "not both", "keep its way and values, or your own supply's figures")  # fmt: skip
         found[rail] = How(str(x.get("way") or ""), values["henry"], values["farad"], auxown.volts_of(rail, x.get("volts")),
-                          own)  # fmt: skip
+                          own, stage)  # fmt: skip
     return found
 
 
@@ -422,9 +437,21 @@ def buck(rid: str, name: str, v_in: tuple[float, float], out: Output, t_air: flo
     with the other ways beside it. An inductance or a capacitance entered is held on every way:
     the ways are scored with it, so what is proposed is the best way of using it."""
     how = how or How()
-    held = How("", how.henry, how.farad)
-    made = [(w, _buck((rid, name), (v_in, t_air), out, (w, held))) for w in BUCK_WAYS]
-    return _chosen(made, _way(BUCK_WAYS, how.way))
+    held = How("", how.henry, how.farad, stage=how.stage)
+    ways = _common(BUCK_WAYS, how)
+    made = [(w, _buck((rid, name), (v_in, t_air), out, (w, held))) for w in ways]
+    return _chosen(made, _way(ways, how.way))
+
+
+def _common(ways: tuple[Way, ...], how: How) -> tuple[Way, ...]:
+    """The ways open to a rail: all of them for the class's integrated parts, the common one
+    alone for a power stage of parts chosen."""
+    if how.stage is None:
+        return ways
+    if how.way not in ("", ways[0].id):
+        raise Refusal(f"a rail made as a {how.way} is an integrated part here: its switches are not chosen",
+                      f"make it as a {ways[0].name} to choose its parts, or keep the integrated converter")  # fmt: skip
+    return ways[:1]
 
 
 def _buck(named: tuple[str, str], fed: tuple[tuple[float, float], float], out: Output, made: tuple[Way, How]) -> Rail:  # fmt: skip
@@ -438,29 +465,49 @@ def _buck(named: tuple[str, str], fed: tuple[tuple[float, float], float], out: O
     f_sw = way.f_times * BUCK_F_SW
     ask = buckfilter.Ask((way.share * lo, way.share * hi), v_out, i_out, f_sw, t_air, how.henry, how.farad)
     built = buckfilter.proposed(ask)
+    # A power stage of parts chosen, where it is not the class's integrated converter.
+    parts = how.stage and auxstage.buck(how.stage, auxstage.BuckAsk(v_in, v_out, i_out, built.henry, f_sw, t_air,
+                                                                    BUCK_R_ON))  # fmt: skip
     worst = inside = 0.0
-    for v, coil in zip((lo, hi), built.loss, strict=True):
+    for k, (v, coil) in enumerate(zip((lo, hi), built.loss, strict=True)):
         # Both switches together carry the output current all period: conduction does not
         # depend on the duty; switching grows with the input.
         mine = i_out**2 * BUCK_R_ON + way.edges * v * i_out * BUCK_T_SW * BUCK_F_SW + way.iq_times * BUCK_IQ * v
-        inside = max(inside, mine)
+        held = mine
+        if parts:  # the controller keeps its own draw and drives the gates; the rest is the parts'
+            mine, held = parts.loss[k] + BUCK_IQ * v, parts.drive + BUCK_IQ * v
+        inside = max(inside, held)
         worst = max(worst, mine + coil + (v_out * i_out + mine + coil) * (1 / way.ahead - 1))
     tj = t_air + inside * BUCK_RTH
-    checks = [*_buck_input(way, v_in, out), _hot(tj), *built.checks]
+    checks = [*_buck_input(way, v_in, out, parts.r_on if parts else BUCK_R_ON), _hot(tj), *built.checks]
     from_ = f"{lo:.3g} V" if lo == hi else f"{lo:.3g} to {hi:.3g} V"
     said = f"{from_} in, {v_out:g} V at {1e3 * i_out:.0f} mA, {worst:.2f} W lost at the worst"
     rail = Rail(named[0], named[1], "buck", v_in, v_out, i_out, worst, tj, said, out.feeds, checks, way=way.id)
     flying = _flying(way, hi, i_out)
     rail.parts, rail.figures = [*_buck_parts(built), *flying], _buck_figures(built)
+    if parts:
+        _staged(rail, how.stage, parts)
     rail.volume = built.volume + sum(p.volume for p in flying)
     return rail
 
 
-def _buck_input(way: Way, v_in: tuple[float, float], out: Output) -> list[guard.Check]:
+def _staged(rail: Rail, stage: auxstage.Stage | None, parts: auxstage.Made) -> None:
+    """A rail's power stage of parts chosen, put on the rail: its parts among what it is built
+    with, their checks with its own, and its hottest part's temperature."""
+    from motionsim.power import auxparts
+
+    assert stage is not None
+    rail.stage = {"build": stage.build, "parts": parts.parts}
+    rail.parts += [Part(rid, name, said, loss, 0.0) for rid, name, said, loss in auxparts.parts_said(parts)]
+    rail.checks += parts.checks
+    rail.tj = max(rail.tj or 0.0, parts.tj)
+
+
+def _buck_input(way: Way, v_in: tuple[float, float], out: Output, r_on: float = BUCK_R_ON) -> list[guard.Check]:
     """A buck's input against what it needs and stands, and its shortest on-time."""
     lo, hi = way.share * v_in[0], way.share * v_in[1]
     ok, fail = guard.Level.ok, guard.Level.fail
-    needs = out.v / BUCK_D_MAX + out.i * BUCK_R_ON
+    needs = out.v / BUCK_D_MAX + out.i * r_on
     on = out.v / max(hi, 1e-9) / (way.f_times * BUCK_F_SW)
     halved = "" if way.share == 1 else ", halved,"
     return [
@@ -508,12 +555,14 @@ def flyback(v_in: tuple[float, float], outputs: list[tuple[float, float]], t_air
             how: How | None = None) -> Rail:  # fmt: skip
     """A flyback of the class, its leakage's energy burnt in a clamp or given back by an active
     one: the way entered, else the way with the best score, with the other beside it."""
-    made = [(w, _flyback(v_in, outputs, (t_air, feeds), w)) for w in FLYBACK_WAYS]
-    return _chosen(made, _way(FLYBACK_WAYS, (how or How()).way))
+    how = how or How()
+    ways = _common(FLYBACK_WAYS, how)
+    made = [(w, _flyback(v_in, outputs, (t_air, feeds), w, how.stage)) for w in ways]
+    return _chosen(made, _way(ways, how.way))
 
 
 def _flyback(v_in: tuple[float, float], outputs: list[tuple[float, float]], at: tuple[float, list[str]],
-             way: Way) -> Rail:  # fmt: skip
+             way: Way, stage: auxstage.Stage | None = None) -> Rail:  # fmt: skip
     """A flyback of the class with its transformer, its clamp, its rectifiers, its output
     capacitors and its loop (see flybackbuilt), judged at both ends of its input."""
     lo, hi = v_in
@@ -521,11 +570,19 @@ def _flyback(v_in: tuple[float, float], outputs: list[tuple[float, float]], at: 
     rid = "flyback"
     rated = next((c for c in FLYBACK_CLASSES if 0.8 * c >= hi), FLYBACK_CLASSES[-1])
     p_out = sum(v * i for v, i in outputs)
-    built = flybackbuilt.built(flybackbuilt.Ask(v_in, tuple(outputs), rated, t_air))
+    ask = flybackbuilt.Ask(v_in, tuple(outputs), rated, t_air)
+    built = flybackbuilt.built(ask)
     if way.id == "active_clamp":
         built.at = flybackbuilt.active(built)
+    parts = None
+    if stage is not None:
+        # Parts chosen: the switch's and the rectifiers' loss theirs, and the part's own rating
+        # held against the clamp's spike in place of the class's.
+        parts, built.at = auxstage.flyback(stage, ask, built)
+        built.checks = [c for c in built.checks if c.topic != "switch"]
     loss = built.loss
-    tj = t_air + max(x.inside for x in built.at) * FLYBACK_RTH
+    inside = max(x.inside for x in built.at) if parts is None else flybackbuilt.P_CONTROL + parts.drive
+    tj = t_air + inside * FLYBACK_RTH
     checks = [
         guard.Check(guard.Level.ok if lo >= FLYBACK_V_MIN else guard.Level.fail, "input",
                     f"its input falls to {lo:.3g} V, against the {FLYBACK_V_MIN:g} V the class starts from", "aux.input"),
@@ -540,6 +597,9 @@ def _flyback(v_in: tuple[float, float], outputs: list[tuple[float, float]], at: 
     rail = Rail(rid, "Flyback from the bus", "flyback", v_in, v_main, p_out / v_main, loss, tj, said, feeds, checks)
     rail.way = way.id
     rail.parts, rail.figures, rail.volume = _flyback_parts(built, outputs, way), _flyback_figures(built), built.volume
+    if parts:
+        rail.parts = [p for p in rail.parts if p.id != "rectifiers"]
+        _staged(rail, stage, parts)
     return rail
 
 
@@ -809,6 +869,8 @@ def _assumed(d: Drive, logic: tuple[Load, ...], rails: list[Rail], how: dict[str
     rail made of the person's own figures, and any entered for a rail this design has not."""
     made = {r.id for r in rails}
     own = [f"{r.name}: your figures, judged with our checks" for r in rails if r.own is not None]
+    own += [f"{r.name}: its power stage of parts chosen, on the class's controller; a part proposed is made up by "
+            "rule, not a real part" for r in rails if r.stage is not None]  # fmt: skip
     unused = [f"your figures for {rid} are not used: this design has no such rail"
               for rid, h in how.items() if (h.own is not None or h.volts is not None) and rid not in made]  # fmt: skip
     return [

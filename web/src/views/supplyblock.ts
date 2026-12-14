@@ -9,6 +9,7 @@ import { sentence } from "../format";
 import { ui } from "../store";
 import { linkParts } from "./path";
 import { movedLine } from "./supplies";
+import { builtRows } from "./supplyparts";
 import { supplyRails } from "./supplyrails";
 import { ACCEPTS, actsDoor, dropFor } from "./blockacts";
 import { readTable } from "./blockimport";
@@ -100,9 +101,17 @@ export function supplyRow(): BlockRow {
   if (!aux || !rails.length) return { said: "Proposed once the design is worked out", tone: "", why: "", ...HELD };
   const high = aux.gate === "isolated" ? "an isolated bias for each high side" : "bootstrapped high sides";
   const first = rails[0];
-  const said = `${first.own ? "Your supply" : (first.name ?? "")}, ${high}`;
+  const parts = rails.filter((r) => !!r.stage).length;
+  const chosen = parts ? `, ${parts === 1 ? "one rail" : `${parts} rails`} from parts you chose` : "";
+  const said = `${first.own ? "Your supply" : (first.name ?? "")}, ${high}${chosen}`;
   const level = tone(aux.level);
-  return { said, tone: level, why: whyOf(rails, level ?? ""), ...links(aux, rails), own: rails.some((r) => !!r.own) };
+  return {
+    said,
+    tone: level,
+    why: whyOf(rails, level ?? ""),
+    ...links(aux, rails),
+    own: rails.some((r) => !!r.own || !!r.stage),
+  };
 }
 
 /** What the last choice or entry moved, while the design still stands as it left it. */
@@ -130,7 +139,8 @@ export function supplyDoor(): string {
     modify: "Compare each rail's circuits, then set its figures; the DC link's parts under them.",
     import: ACCEPTS.supply.said,
   };
-  return actsDoor("supply", ours, said, { keep: "", import: dropFor("supply", readTable("supply")) });
+  const built = builtRows(auxOf(answerNow())?.rails ?? []);
+  return actsDoor("supply", ours, said, { keep: built, import: dropFor("supply", readTable("supply")) });
 }
 
 /** Modify's panel: the control supplies first, each rail proposed with its reason and open to its

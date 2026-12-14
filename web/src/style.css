@@ -8236,6 +8236,13 @@ body[data-at="2"][data-door-open="motor"]
   font-variant-numeric: tabular-nums;
   text-wrap: pretty;
 }
+/* Under a unit's stage the line keeps two lines' room at phone width: the chart stays where it is
+   while another unit's ways are worked out and only the way in use is named. */
+@media (max-width: 600px) {
+  .stage-chart .trade-meaning {
+    min-height: 2lh;
+  }
+}
 .rail-ways {
   margin-top: var(--s2);
 }

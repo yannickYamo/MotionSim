@@ -162,7 +162,14 @@ def _reverse(obs: ObservationSet, allow: bool, i_rated: float) -> ConductionMode
     except MissingData:
         return None
     return ConductionModel(
-        curves=[Curve(tj=v_sd.tj_c or 25.0, current=[0.0, i_rated], value=[typical(v_sd), typical(v_sd)])],
+        # A reading with no temperature beside it is taken at 25 °C; one at 0 °C is at 0 °C.
+        curves=[
+            Curve(
+                tj=25.0 if v_sd.tj_c is None else v_sd.tj_c,
+                current=[0.0, i_rated],
+                value=[typical(v_sd), typical(v_sd)],
+            )
+        ],
         basis=Basis.point,
         assumption=REVERSE_ASSUMPTION,
         source=_source(obs, [v_sd], f"{_printed(v_sd)} at {v_sd.current_a:g} A, gate off"),
@@ -367,7 +374,7 @@ def _from_times(obs: ObservationSet, allow: bool, i_rated: float) -> tuple[Switc
     v_ref = fall.voltage_v or rise.voltage_v or q_oss.voltage_v
     if not v_ref:
         raise MissingData("the rise and fall times have no test voltage with them")
-    tj = fall.tj_c or 25.0
+    tj = 25.0 if fall.tj_c is None else fall.tj_c  # a test at 0 °C is at 0 °C
     charged = typical(q_oss) * v_ref * (v_ref / q_oss.voltage_v) ** 0.5 if q_oss.voltage_v else typical(q_oss) * v_ref
     printed = f"rise {_printed(rise)}, fall {_printed(fall)}, output charge {_printed(q_oss)}, at {v_ref:g} V"
 

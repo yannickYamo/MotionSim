@@ -311,7 +311,7 @@
     },
     {
      "current": 89.5898978188846,
-     "tj": 81.83596028324776,
+     "tj": 81.83596028324777,
      "torque": 9.484165427772224,
      "why": "the motor itself: its current limit, or its reach on this supply"
     },
@@ -632,7 +632,7 @@
     "loss_energy": 76.16088582086913,
     "mean_loss": 5.1401450368161505,
     "peak": 61.995504438361145,
-    "peak_top": 63.25658861144954,
+    "peak_top": 63.25658861144953,
     "returned": 99.08773498024529,
     "returned_peak": 209.91140273806448,
     "ripple_pp_worst": 2.6340276755769705,
@@ -698,8 +698,8 @@
      }
     ],
     "drawn": {
-     "i_peak": 10.221520554474894,
-     "i_rms": 3.3011175429169914
+     "i_peak": 10.22146430232158,
+     "i_rms": 3.3011080046202133
     },
     "life": {
      "chip": "inverter bridge, diode",
@@ -708,11 +708,11 @@
       30.0,
       80.0
      ],
-     "hours": 5125.753400189932,
-     "repeats": 4011459.1827573385,
-     "swing": 34.523,
+     "hours": 5126.489163869728,
+     "repeats": 4012034.997811092,
+     "swing": 34.522,
      "swing_mean": 77.288,
-     "swing_share": 0.9901453630667502,
+     "swing_share": 0.990142956485947,
      "swings": 77,
      "within_turn": false
     },
@@ -725,17 +725,17 @@
      "method": "sensor"
     },
     "summary": {
-     "c_needed": 0.0007185859658019235,
+     "c_needed": 0.000718630559013512,
      "capacitor_rms": 4.1379279395826245,
      "capacitor_rms_worst": 10.562055681159443,
      "duration": 4.6,
-     "forever": 119.6294835610879,
-     "loss_energy": 263.59174311573565,
-     "mean_loss": 45.88598357917844,
-     "peak": 94.54983623730188,
-     "peak_top": 122.5804466038504,
-     "returned": 81.95329222777777,
-     "returned_peak": 178.84668667951658,
+     "forever": 119.62947848983126,
+     "loss_energy": 263.5839762657997,
+     "mean_loss": 45.8842951335402,
+     "peak": 94.5492200930276,
+     "peak_top": 122.57982074818125,
+     "returned": 81.95837799437301,
+     "returned_peak": 178.85088092945392,
      "ripple_pp_worst": 2.6340276755769705,
      "rms_torque": 1.837939732538382,
      "shaft_energy": 105.96702987136266,
@@ -833,7 +833,7 @@
      "loss_energy": 76.16088582086913,
      "mean_loss": 5.1401450368161505,
      "peak": 61.995504438361145,
-     "peak_top": 63.25658861144954,
+     "peak_top": 63.25658861144953,
      "returned": 99.08773498024529,
      "returned_peak": 209.91140273806448,
      "ripple_pp_worst": 2.6340276755769705,
@@ -1436,7 +1436,7 @@
     "rpm": 3000,
     "t_sink": 60,
     "torque": 4.74,
-    "v_dc": 48
+    "v_dc": 48.0
    },
    "devices": [
     "example-mosfet",
@@ -1809,7 +1809,7 @@
        "topic": "standstill"
       }
      ],
-     "efficiency": 0.8235516784925601,
+     "efficiency": 0.8235542519219217,
      "fix": "",
      "gate": {
       "kind": "datasheet",
@@ -1831,7 +1831,7 @@
       "capacitor_rms": 17.921027796458493,
       "ripple_pp": 4.620886957643001
      },
-     "margin": -167.74470580761715,
+     "margin": -167.73989069282436,
      "name": "made-up 600 V IGBT",
      "needs": [
       "1 package for the 6 switches",
@@ -1841,10 +1841,10 @@
      "pwm": {
       "current": 45.88305001674828,
       "duty": 0.8881679018112465,
-      "e_off": 0.00019709841345900056,
-      "e_on": 0.0002338048534723992,
+      "e_off": 0.0001970970371201269,
+      "e_on": 0.00023380347713352552,
       "f_sw": 20000.0,
-      "p_on": 136.43054967045376,
+      "p_on": 136.4300436545204,
       "position": "inverter bridge"
      },
      "result": {
@@ -1888,20 +1888,20 @@
         "text": "recovery energy: scaled linearly from 400 V test voltage to 48 V"
        }
       ],
-      "conduction": 217.87522063969843,
-      "efficiency": 0.8685492728521131,
+      "conduction": 217.86971632497722,
+      "efficiency": 0.8685519868896885,
       "hottest": {
-       "conduction": 32.792748700287795,
+       "conduction": 32.79223843868658,
        "dead_time": 0.0,
-       "diode_conduction": 3.5197880729952784,
-       "diode_recovery": 0.5252428750677469,
+       "diode_conduction": 3.519380948809616,
+       "diode_recovery": 0.525236351181216,
        "recovery": 0.0,
-       "total": 39.614036751580635,
-       "turn_off": 1.3273318936738536,
-       "turn_on": 1.4489252095559648
+       "total": 39.61309506551239,
+       "turn_off": 1.3273226395056665,
+       "turn_on": 1.448916687329307
       },
       "limits": [],
-      "loss": 237.6842205094838,
+      "loss": 237.67857039307432,
       "notes": [
        "the stage gives 86.0% of the ideal output voltage (dead time, shortest pulse and the devices' own drop); the motor's reach is worked out with that",
        "switch conduction: 173 \u00b0C is outside the data (25 to 150 \u00b0C)",
@@ -1914,42 +1914,42 @@
       "peak_basis": "transient",
       "positions": [
        {
-        "conduction": 32.792748700287795,
+        "conduction": 32.79223843868658,
         "count": 6,
         "dead_time": 0.0,
-        "diode_conduction": 3.5197880729952784,
-        "diode_recovery": 0.5252428750677469,
+        "diode_conduction": 3.519380948809616,
+        "diode_recovery": 0.525236351181216,
         "name": "inverter bridge",
         "recovery": 0.0,
-        "tj": 180.97654502826134,
-        "tj_diode": 143.9025354989261,
-        "tj_diode_mean": 142.47945516156324,
-        "tj_switch": 180.97654502826134,
-        "tj_switch_mean": 173.0991710634692,
-        "total": 39.614036751580635,
-        "turn_off": 1.3273318936738536,
-        "turn_on": 1.4489252095559648
+        "tj": 180.97420877941917,
+        "tj_diode": 143.90004922374487,
+        "tj_diode_mean": 142.47686370710107,
+        "tj_switch": 180.97420877941917,
+        "tj_switch_mean": 173.09682757334673,
+        "total": 39.61309506551239,
+        "turn_off": 1.3273226395056665,
+        "turn_on": 1.448916687329307
        }
       ],
       "range_lead": "between chips",
-      "switching": 19.808999869785392,
-      "t_case": 83.76842205094837,
+      "switching": 19.80885406809714,
+      "t_case": 83.76785703930743,
       "t_sink": 60.0,
-      "tj_diode": 142.47945516156324,
-      "tj_diode_peak": 143.9025354989261,
+      "tj_diode": 142.47686370710107,
+      "tj_diode_peak": 143.90004922374487,
       "tj_max": 150.0,
-      "tj_peak": 180.97654502826134,
+      "tj_peak": 180.97420877941917,
       "tj_range": [
-       132.59242422303953,
-       317.74470580761715
+       132.59125336705645,
+       317.73989069282436
       ],
-      "tj_switch": 173.0991710634692,
-      "tj_switch_peak": 180.97654502826134,
+      "tj_switch": 173.09682757334673,
+      "tj_switch_peak": 180.97420877941917,
       "validity": "extrapolated",
       "warnings": []
      },
-     "stall_margin": -211.65744440506614,
-     "stall_tj": 236.28278297284885,
+     "stall_margin": -211.65741514544095,
+     "stall_tj": 236.28277218803316,
      "switching": {
       "kind": "measured",
       "text": "measured at 400 V; brought to 48 V in proportion"
@@ -2043,7 +2043,7 @@
   "edge": [
    {
     "current": 89.5941246692062,
-    "tj": 90.94304382842327,
+    "tj": 90.9430438284233,
     "torque": 9.48462890625,
     "why": "the motor itself: its current limit, or its reach on this supply"
    },
@@ -2588,20 +2588,20 @@
        "text": "recovery energy: scaled linearly from 400 V test voltage to 300 V"
       }
      ],
-     "conduction": 9.84962131813063,
+     "conduction": 9.849621318130627,
      "efficiency": 0.9943168824502526,
      "hottest": {
-      "conduction": 1.4778873821494238,
+      "conduction": 1.4778873821494234,
       "dead_time": 0.16371617087234785,
       "diode_conduction": 0.0,
       "diode_recovery": 0.0,
       "recovery": 0.019201127534469117,
-      "total": 1.9400204416112512,
+      "total": 1.9400204416112508,
       "turn_off": 0.08093827973998238,
       "turn_on": 0.19827748131502798
      },
      "limits": [],
-     "loss": 11.640122649667507,
+     "loss": 11.640122649667504,
      "notes": [
       "the stage gives 98.0% of the ideal output voltage (dead time, shortest pulse and the devices' own drop); the motor's reach is worked out with that",
       "turn-on energy: scaled linearly from 400 V test voltage to 300 V",
@@ -2613,41 +2613,41 @@
      "peak_basis": "transient",
      "positions": [
       {
-       "conduction": 1.4778873821494238,
+       "conduction": 1.4778873821494234,
        "count": 6,
        "dead_time": 0.16371617087234785,
        "diode_conduction": 0.0,
        "diode_recovery": 0.0,
        "name": "inverter bridge",
        "recovery": 0.019201127534469117,
-       "tj": 85.25608976788496,
-       "tj_diode": 85.25608976788496,
+       "tj": 85.25608976788494,
+       "tj_diode": 85.25608976788494,
        "tj_diode_mean": 83.5296196163316,
-       "tj_switch": 85.25608976788496,
+       "tj_switch": 85.25608976788494,
        "tj_switch_mean": 83.5296196163316,
-       "total": 1.9400204416112512,
+       "total": 1.9400204416112508,
        "turn_off": 0.08093827973998238,
        "turn_on": 0.19827748131502798
       }
      ],
      "range_lead": "between chips",
      "switching": 1.7905013315368767,
-     "t_case": 71.16401226496676,
+     "t_case": 71.16401226496674,
      "t_sink": 70.0,
      "tj_diode": 83.5296196163316,
-     "tj_diode_peak": 85.25608976788496,
+     "tj_diode_peak": 85.25608976788494,
      "tj_max": 175.0,
-     "tj_peak": 85.25608976788496,
+     "tj_peak": 85.25608976788494,
      "tj_range": [
       80.59678598744804,
       94.67941635117649
      ],
      "tj_switch": 83.5296196163316,
-     "tj_switch_peak": 85.25608976788496,
+     "tj_switch_peak": 85.25608976788494,
      "validity": "interpolated",
      "warnings": []
     },
-    "stall_margin": 73.4054710785563,
+    "stall_margin": 73.40547107855632,
     "stall_tj": 92.0423507297774,
     "switching": {
      "kind": "measured",
@@ -2693,7 +2693,7 @@
       "topic": "trip"
      }
     ],
-    "efficiency": 0.9082587824208322,
+    "efficiency": 0.9082587827978781,
     "fix": "",
     "gate": {
      "kind": "datasheet",
@@ -2714,7 +2714,7 @@
      "capacitor_rms": 3.3245235585669164,
      "ripple_pp": 0.36213583080560396
     },
-    "margin": 43.752400646195525,
+    "margin": 43.752401408414144,
     "name": "made-up 600 V IGBT",
     "needs": [
      "1 package for the 6 switches",
@@ -2724,10 +2724,10 @@
     "pwm": {
      "current": 10.062344068509187,
      "duty": 0.963292917097841,
-     "e_off": 0.0002016517900973797,
-     "e_on": 0.00025196351043992564,
+     "e_off": 0.00020165178976671176,
+     "e_on": 0.0002519635101092577,
      "f_sw": 16000.0,
-     "p_on": 12.35195867309476,
+     "p_on": 12.351958671410497,
      "position": "inverter bridge"
     },
     "result": {
@@ -2756,20 +2756,20 @@
        "text": "recovery energy: scaled linearly from 400 V test voltage to 300 V"
       }
      ],
-     "conduction": 22.084602276989067,
-     "efficiency": 0.9814599912395271,
+     "conduction": 22.084601442077666,
+     "efficiency": 0.981459991646961,
      "hottest": {
-      "conduction": 3.164086641471763,
+      "conduction": 3.1640865153707693,
       "dead_time": 0.0,
-      "diode_conduction": 0.5166804046930815,
-      "diode_recovery": 0.41954267777929655,
+      "diode_conduction": 0.5166803916421752,
+      "diode_recovery": 0.4195426769226266,
       "recovery": 0.0,
-      "total": 6.4128370071080205,
-      "turn_off": 1.0442194152881017,
-      "turn_on": 1.2683078678757773
+      "total": 6.412836863517837,
+      "turn_off": 1.0442194134726106,
+      "turn_on": 1.268307866109655
      },
      "limits": [],
-     "loss": 38.47702204264812,
+     "loss": 38.47702118110702,
      "notes": [
       "the stage gives 97.6% of the ideal output voltage (dead time, shortest pulse and the devices' own drop); the motor's reach is worked out with that",
       "turn-on energy: scaled linearly from 400 V test voltage to 300 V",
@@ -2779,41 +2779,41 @@
      "peak_basis": "transient",
      "positions": [
       {
-       "conduction": 3.164086641471763,
+       "conduction": 3.1640865153707693,
        "count": 6,
        "dead_time": 0.0,
-       "diode_conduction": 0.5166804046930815,
-       "diode_recovery": 0.41954267777929655,
+       "diode_conduction": 0.5166803916421752,
+       "diode_recovery": 0.4195426769226266,
        "name": "inverter bridge",
        "recovery": 0.0,
-       "tj": 89.85091120088866,
-       "tj_diode": 84.56815900556398,
-       "tj_diode_mean": 83.91110575461256,
-       "tj_switch": 89.85091120088866,
-       "tj_switch_mean": 88.00300000233437,
-       "total": 6.4128370071080205,
-       "turn_off": 1.0442194152881017,
-       "turn_on": 1.2683078678757773
+       "tj": 89.85091078988258,
+       "tj_diode": 84.56815871034229,
+       "tj_diode_mean": 83.911105457146,
+       "tj_switch": 89.85091078988258,
+       "tj_switch_mean": 88.00299959156038,
+       "total": 6.412836863517837,
+       "turn_off": 1.0442194134726106,
+       "turn_on": 1.268307866109655
       }
      ],
      "range_lead": "between chips",
-     "switching": 16.392419765659056,
-     "t_case": 73.8477022042648,
+     "switching": 16.392419739029354,
+     "t_case": 73.8477021181107,
      "t_sink": 70.0,
-     "tj_diode": 83.91110575461256,
-     "tj_diode_peak": 84.56815900556398,
+     "tj_diode": 83.911105457146,
+     "tj_diode_peak": 84.56815871034229,
      "tj_max": 150.0,
-     "tj_peak": 89.85091120088866,
+     "tj_peak": 89.85091078988258,
      "tj_range": [
-      82.7243003885187,
-      106.24759935380447
+      82.72430013384856,
+      106.24759859158586
      ],
-     "tj_switch": 88.00300000233437,
-     "tj_switch_peak": 89.85091120088866,
+     "tj_switch": 88.00299959156038,
+     "tj_switch_peak": 89.85091078988258,
      "validity": "interpolated",
      "warnings": []
     },
-    "stall_margin": 33.32541862700538,
+    "stall_margin": 33.32541862700539,
     "stall_tj": 99.32968764049542,
     "switching": {
      "kind": "measured",
@@ -2915,19 +2915,19 @@
  },
  "sweep": {
   "20000": {
-   "example": 42.80469399622787,
-   "sic": 12.17279404615541
+   "example": 42.80468921294527,
+   "sic": 12.172794046155403
   },
   "4000": {
-   "example": 25.962901390185188,
+   "example": 25.96283875022951,
    "sic": 9.438691306634357
   },
   "40000": {
-   "example": 65.75631928468488,
+   "example": 65.75631897137639,
    "sic": 15.680723861684829
   },
   "8000": {
-   "example": 30.057509022587368,
+   "example": 30.057486472720715,
    "sic": 10.112871205817934
   }
  }

@@ -5,7 +5,7 @@
 
 import { notRefused } from "../api";
 import type { Candidate } from "../api";
-import { resultOf, series } from "../compare";
+import { levelWith, resultOf, series } from "../compare";
 import type { Series } from "../compare";
 import { escape, num, percent, sentence, watts } from "../format";
 import { icon } from "../icons";
@@ -24,7 +24,9 @@ function differences(top: Candidate, next: Candidate): { wins: string[]; gives: 
   const say = (d: number, least: number, more: string, less: string, words: (x: number) => string) => {
     if (Math.abs(d) >= least) (d > 0 ? wins : gives).push(`${words(Math.abs(d))} ${d > 0 ? more : less}`);
   };
-  say(o.loss - r.loss, 0.01, "less loss", "more loss", (x) => watts(x));
+  // Losses closer than the engine tells apart (a share of the lower one) are not a difference.
+  const apart = levelWith(r.loss, o.loss, res.proposal?.level ?? 0.05) ? Infinity : 0;
+  say(o.loss - r.loss, apart, "less loss", "more loss", (x) => watts(x));
   say(r.tj_max - r.tj_peak - (o.tj_max - o.tj_peak), 1, "more margin", "less margin", (x) => `${num(x, 2)} K`);
   if (top.stall_tj != null && next.stall_tj != null)
     say(next.stall_tj - top.stall_tj, 2, "cooler held still", "hotter held still", (x) => `${num(x, 2)} K`);

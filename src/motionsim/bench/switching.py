@@ -15,7 +15,7 @@ import numpy as np
 from motionsim.bench import equipment as eq
 from motionsim.bench.judge import Envelope, down, shown
 from motionsim.bench.scope import HIDDEN, Chain, hidden_share, seen
-from motionsim.bench.traces import band, chain, trace
+from motionsim.bench.traces import band, chain, figured, trace
 from motionsim.text import written
 
 LOOP_TOLERANCE = 0.3  # the loop inductance, ±
@@ -37,6 +37,12 @@ class Switched:
     f_sw: float
     t_dead: float
     event: dict | None  # the switching event's answer (event_out), None where it was not worked out
+    # Why the event was not worked out, in the words of whatever refused it, and what would let
+    # it be: the two tests that read the event say both in place of a prediction.
+    unworked: tuple[str, str] = (
+        "the switching event could not be worked out for this part at this voltage and current",
+        "give the part switching energies or gate and output charges the event can be worked out from",
+    )
 
 
 def stop_voltage(s: Switched) -> float:
@@ -64,8 +70,20 @@ def fed(instrument: str, volts: float, amps: float) -> dict:
 
 
 def closed(test: dict, env: Envelope) -> dict:
+    """The test with what its equipment was held to: every envelope row, and those that fail."""
     test["envelope"], test["fails"] = env.rows, env.fails
     return test
+
+
+def untwinned(test: dict, env: Envelope, s: Switched) -> dict:
+    """A test whose prediction is read from a switching event that was not worked out: it stands
+    not twinned, with the reason and what would let it be twinned ahead of its settings, and no
+    trace. Its equipment is still held to what the set-up alone asks of it (the link's voltage,
+    the probe's range), so those failures show; nothing says it passes, since nothing was simulated."""
+    why, fix = s.unworked
+    test["untwinned"] = why
+    test["setup"]["settings"] = [f"not twinned: {why}", fix, *test["setup"]["settings"]]
+    return closed(test, env)
 
 
 def stop(instrument: str, measure: str, limit: float, unit: str, said: str) -> dict:
@@ -147,7 +165,12 @@ def _source(items: list[eq.Item]) -> str:
     return "supply" if any(it.id == "supply" for it in items) else "battery"
 
 
+@figured
 def double_pulse(s: Switched, items: list[eq.Item]) -> dict:
+    """The double pulse at the stage's peak current: the turn-off voltage as the probe and the
+    scope will show it, in the band the loop inductance's tolerance gives, with the failures of
+    a chain that hides the overshoot or a current probe whose delay moves the energy read.
+    Where the switching event was not worked out it is not twinned (see `untwinned`)."""
     by = {it.id: it for it in items}
     v_stop, src = stop_voltage(s), _source(items)
     inductor = s.v * FIRST_PULSE / max(s.i_peak, 1e-6)
@@ -171,7 +194,7 @@ def double_pulse(s: Switched, items: list[eq.Item]) -> dict:
         stop(src, "voltage", s.v * 1.02, "V", f"never past {written(s.v * 1.02, 3)} V on the link"),
     ]
     if s.event is None:
-        return closed(test, env)
+        return untwinned(test, env, s)
     off = s.event["turn_off"]
     t, v = list(off["t"]), list(off["v_ds"])
     corners = [
@@ -179,7 +202,7 @@ def double_pulse(s: Switched, items: list[eq.Item]) -> dict:
     ]
     view = chain(by, "vprobe")
     what = ("voltage across the switch at turn-off", "V", "the loop inductance ±30%")
-    test["trace"] = trace(what, (t, v), band(t, corners), view, settled=s.v)
+    trace(test, what, (t, v), band(t, corners), view, settled=s.v)
     env.need("vprobe", "range", max(test["trace"]["high"]), "the overshoot's top at the band's edge")
     overshoot_seen(env, test["trace"], (t, v), view, s.v)
     skew(env, off, by["iprobe"]["delay"])
@@ -192,11 +215,13 @@ def _edge(t_dead: float, t_rise: float, v: float) -> tuple[list[float], list[flo
     return [-0.5 * t_dead, t_dead, t_dead + t_rise, 3.0 * t_dead + t_rise], [0.0, 0.0, v, v]
 
 
+@figured
 def pwm_test(s: Switched, items: list[eq.Item], trickle: float) -> dict:
     """With every leg at half duty and no current asked: `trickle` is the supply current that
-    says a leg conducts through."""
+    says a leg conducts through. The edge drawn rises at the switching event's own rate; where
+    the event was not worked out, or gave no rate for its turn-on edge, the test is not twinned
+    (see `untwinned`): its equipment is still held to the link's voltage and the sample rate."""
     by, src = {it.id: it for it in items}, _source(items)
-    rate = abs(((s.event or {}).get("turn_on") or {}).get("dv_dt") or 1e9)
     test = new_test(
         s.stage, "pwm_test", f"PWM test of {s.said}: edges, dead time and gates", "pwm_test",
         {"equipment": [src, "vprobe", "scope"],
@@ -208,13 +233,20 @@ def pwm_test(s: Switched, items: list[eq.Item], trickle: float) -> dict:
     test["source"] = fed(src, s.v, trickle)
     env = Envelope(test["id"], items)
     env.need(src, "v_max", s.v, "the link at the stage's voltage")
-    t, v = _edge(s.t_dead, s.v / rate, s.v)
-    corners = [_edge(s.t_dead * k, s.v / rate, s.v) for k in (0.9, 1.1)]
-    what = ("switching node through a rising edge", "V", "the dead time as the gate driver makes it, ±10%")
-    test["trace"] = trace(what, (t, v), band(t, corners), chain(by, "vprobe"))
     env.need("scope", "rate", EDGE_SAMPLES / s.t_dead, f"{EDGE_SAMPLES} samples across the dead time")
     test["stops"] = [
         stop(src, "current", trickle, "A", f"stop if the source gives more than {written(trickle, 2)} A: a leg "
              "conducts through, or a gate is wrong"),
     ]  # fmt: skip
+    if s.event is None:
+        return untwinned(test, env, s)  # the edge's rate is the event's: without it there is no edge to draw
+    rate = abs((s.event.get("turn_on") or {}).get("dv_dt") or 0.0)
+    if not rate:
+        # An edge is drawn at the rate the event found, never at one made up for it.
+        why = "the switching event gave no rate for the voltage's edge at turn-on, so there is no edge to draw"
+        return untwinned(test, env, replace(s, unworked=(why, "read the edge and the dead time on the bench")))
+    t, v = _edge(s.t_dead, s.v / rate, s.v)
+    corners = [_edge(s.t_dead * k, s.v / rate, s.v) for k in (0.9, 1.1)]
+    what = ("switching node through a rising edge", "V", "the dead time as the gate driver makes it, ±10%")
+    trace(test, what, (t, v), band(t, corners), chain(by, "vprobe"))
     return closed(test, env)

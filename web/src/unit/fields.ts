@@ -2,7 +2,8 @@
 // step it belongs to: the boost and the bus resistor on the power path, the loads and the
 // output, the battery with its charging and its 12 V, and the air, under the duty's switch. A
 // choice that changes the unit is a visible press, never a dropdown. Nothing of the unit's
-// figures is left out: each is on one step.
+// figures is left out: each is on one step. The kind of cell and of module are chosen in their
+// blocks' doors on the design (views/unitkinds.ts), each kind with what it does here.
 
 import { escape } from "../format";
 import type { UnitFile } from "./types";
@@ -47,14 +48,6 @@ export const GROUPS: Group[] = [
   {
     section: "pack",
     title: "Battery",
-    choice: {
-      key: "chemistry",
-      label: "Cells",
-      options: [
-        ["lfp", "Iron phosphate"],
-        ["li-ion", "Lithium-ion"],
-      ],
-    },
     fields: [
       { key: "series", label: "In series", unit: "cells" },
       { key: "capacity", label: "Capacity", unit: "Ah" },
@@ -101,15 +94,6 @@ export const GROUPS: Group[] = [
     section: "solar",
     title: "Solar array",
     sun: true,
-    choice: {
-      key: "module",
-      label: "Modules",
-      options: [
-        ["roof_400", "400 W roof"],
-        ["field_550", "550 W field"],
-        ["portable_100", "100 W portable"],
-      ],
-    },
     fields: [
       { key: "series", label: "In series", unit: "modules" },
       { key: "strings", label: "Strings", unit: "" },
@@ -189,6 +173,10 @@ function group(g: Group, u: UnitFile): string {
 
 /** The groups by name. */
 const named = (section: Group["section"]): Group => GROUPS.find((g) => g.section === section)!;
+
+/** A section's figures where the unit has it, under its title: a block's own, in its door. */
+export const sectionFields = (section: Group["section"], u: UnitFile): string =>
+  u[section] === null || u[section] === undefined ? "" : group(named(section), u);
 
 /** The duty's three sections of the unit: its loads and the output it makes, its battery with
  *  its charging and its 12 V, and the air it works in. */

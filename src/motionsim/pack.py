@@ -12,9 +12,11 @@ falls below its cut-off voltage under load, when the current passes what it allo
 a charging current (a braking drive's returned energy) lifts a cell past its top voltage: so a
 full pack takes only what its resistance holds under that voltage, and a freezing one none.
 
-The figures a pack is not given are those common for its chemistry: the curves of a
-lithium-ion (nickel-rich) cell and of a lithium iron phosphate one, and a resistance that
-scales as one over the capacity (a cell of twice the ampere-hours has half the resistance).
+The figures a pack is not given are those common for its chemistry: the curve of each kind of
+cell (a nickel-rich lithium-ion one, lithium iron phosphate, nickel manganese cobalt, nickel
+cobalt aluminium, lithium titanate, sodium-ion), where it stops taking charge in the cold, and a
+resistance that scales as one over the capacity (a cell of twice the ampere-hours has half the
+resistance). Each is the textbook figure for its kind, not a product's.
 """
 
 from __future__ import annotations
@@ -45,6 +47,7 @@ class Chemistry:
     r_ah: float
     t_freeze: float = 0.0  # °C, below which the cells take no charge
     t_full_charge: float = 10.0  # °C, above which they take their full charging current
+    cycles: float = 6000.0  # full cycles a cell of the kind is counted to last
 
     @property
     def v_full(self) -> float:
@@ -59,6 +62,7 @@ CHEMISTRIES = {
         2.8,
         4.25,
         0.06,
+        cycles=1500.0,
     ),
     "lfp": Chemistry(
         "lithium iron phosphate",
@@ -67,6 +71,46 @@ CHEMISTRIES = {
         2.5,
         3.75,
         0.08,
+    ),
+    "nmc": Chemistry(
+        "lithium nickel manganese cobalt",
+        (3.0, 3.35, 3.45, 3.55, 3.61, 3.66, 3.72, 3.80, 3.89, 3.98, 4.08, 4.14, 4.2),
+        3.7,
+        2.8,
+        4.25,
+        0.05,
+        cycles=2500.0,
+    ),
+    "nca": Chemistry(
+        "lithium nickel cobalt aluminium",
+        (2.7, 3.2, 3.38, 3.5, 3.57, 3.63, 3.69, 3.77, 3.86, 3.95, 4.05, 4.12, 4.2),
+        3.6,
+        2.5,
+        4.25,
+        0.07,
+        cycles=1500.0,
+    ),
+    "lto": Chemistry(
+        "lithium titanate",
+        (1.7, 2.0, 2.1, 2.17, 2.21, 2.24, 2.27, 2.30, 2.34, 2.39, 2.46, 2.55, 2.7),
+        2.3,
+        1.5,
+        2.85,
+        0.03,
+        t_freeze=-30.0,
+        t_full_charge=-10.0,
+        cycles=15000.0,
+    ),
+    "na-ion": Chemistry(
+        "sodium-ion",
+        (2.0, 2.45, 2.65, 2.85, 2.97, 3.05, 3.12, 3.20, 3.30, 3.42, 3.58, 3.72, 3.95),
+        3.1,
+        1.8,
+        4.0,
+        0.10,
+        t_freeze=-20.0,
+        t_full_charge=0.0,
+        cycles=3000.0,
     ),
 }
 

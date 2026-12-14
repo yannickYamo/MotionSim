@@ -19,6 +19,9 @@ class FakeWorker {
   postMessage(m: Posted) {
     this.posted.push(m);
   }
+  terminate() {
+    this.onmessage = null;
+  }
   /** The requests handed to the engine, without the message that started it. */
   get asked() {
     return this.posted.filter((m) => !m.start);
@@ -75,7 +78,7 @@ beforeEach(() => {
 });
 
 describe("the engine in the browser", () => {
-  it("settles every waiting request when it dies, and every request after", async () => {
+  it("settles every waiting request when it dies, and starts again for the request after", async () => {
     const { api, w } = await bootInBrowser();
     const first = api.stage({});
     const second = api.proposal({});
@@ -83,7 +86,15 @@ describe("the engine in the browser", () => {
     w.onerror!({ message: "Uncaught PythonError: MemoryError" });
     expect(await outcome(first)).toBe("failed: the engine in this browser stopped: Uncaught PythonError: MemoryError");
     expect(await outcome(second)).toMatch(/^failed: the engine in this browser stopped/);
-    expect(await outcome(api.stage({}))).toMatch(/^failed: the engine in this browser stopped/);
+    const after = api.stage({ n: 3 });
+    await tick();
+    const fresh = FakeWorker.last;
+    expect(fresh).not.toBe(w);
+    fresh.onmessage!({ data: { ready: true } });
+    await tick();
+    expect(fresh.asked.map((m) => m.payload)).toEqual(['{"n":3}']);
+    fresh.answer(good);
+    expect(await outcome(after)).toBe("answered");
   });
   it("is asked for a device's reading with an empty record, never with null", async () => {
     const { api, w } = await bootInBrowser();

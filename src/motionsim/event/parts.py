@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from motionsim.device.schema import ChipKind, Device
+from motionsim.device.schema import ChipKind, Device, SourceKind
 from motionsim.engine import lookup
 from motionsim.engine.losses import energy, voltage
 from motionsim.engine.mosfet import output_charge, recovery_charge
@@ -145,7 +145,9 @@ def _resistors(device: Device, given: Detail, out: Built) -> tuple[float, float]
         if value is None:
             tested = table.rg if table is not None else None
             outside = tested if tested is not None else d.test_resistor(kind, device.ratings.i_nominal)
-            whose = "the datasheet's test resistor" if tested is not None else "the usual test resistor"
+            measured = table is not None and table.source.kind is SourceKind.measured
+            whose = "the measurement's gate resistor" if measured else "the datasheet's test resistor"
+            whose = whose if tested is not None else "the usual test resistor"
             value = outside + own
             out.assumed.append(
                 Assumed(

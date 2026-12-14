@@ -91,6 +91,12 @@ def _voltages(motor: Motor, w: float, i_d: float, i_q: float) -> tuple[float, fl
     return v_d, v_q
 
 
+# The saturated point has settled where its last two passes agree within this share.
+SETTLED = 1e-6
+# Pairs of further passes a point slow to settle is given.
+FURTHER = 20
+
+
 def operating_state(motor: Motor, rpm: float, torque: float, v_max: float, i_d: float | None = None) -> DriveState:
     """Currents and voltages for a speed and torque, within a peak phase voltage v_max.
 
@@ -103,12 +109,47 @@ def operating_state(motor: Motor, rpm: float, torque: float, v_max: float, i_d: 
     """
     if not motor.i_sat:
         return _state(motor, rpm, torque, v_max, i_d)
-    now = motor
+    now, before, fallen = motor, 0.0, 0.0
     for _ in range(12):
         s = _state(now.model_copy(update={"i_max": None}), rpm, torque, v_max, i_d)
-        fallen = saturated(motor.i_sat, s.i_d, s.i_q)
+        before, fallen = fallen, saturated(motor.i_sat, s.i_d, s.i_q)
+        now = motor.model_copy(update={"ld": motor.ld / fallen, "lq": motor.lq / fallen})
+    # The last two passes agree where the point has settled; where they do not, it is looked for further.
+    if abs(fallen - before) > SETTLED * fallen:
+        fallen = _settled(motor, rpm, torque, v_max, i_d, fallen)
         now = motor.model_copy(update={"ld": motor.ld / fallen, "lq": motor.lq / fallen})
     return _state(now, rpm, torque, v_max, i_d)
+
+
+def _settled(motor: Motor, rpm: float, torque: float, v_max: float, i_d: float | None, start: float) -> float:
+    """What the inductances are divided by where a point slow to settle does settle: the value
+    that the point found with it gives back. Each pair of further passes is carried on to where
+    their steps, shrinking in a steady ratio, would end, which a slow approach reaches in a few.
+    Refused where no such value is found: the passes still disagree at the end."""
+    i_sat = motor.i_sat
+    assert i_sat is not None
+
+    def passed(by: float) -> float:
+        now = motor.model_copy(update={"ld": motor.ld / by, "lq": motor.lq / by, "i_max": None})
+        s = _state(now, rpm, torque, v_max, i_d)
+        return saturated(i_sat, s.i_d, s.i_q)
+
+    at = start
+    for _ in range(FURTHER):
+        one = passed(at)
+        if abs(one - at) <= SETTLED * one:
+            return one
+        two = passed(one)
+        if abs(two - one) <= SETTLED * two:
+            return two
+        first, second = one - at, two - one
+        shrinking = first * second > 0 and abs(second) < abs(first)
+        at = at - first**2 / (second - first) if shrinking else two
+    raise Unreachable(
+        f"the motor's saturated point did not settle at {written(torque, 3)} N·m and {written(rpm, 4)} rpm: "
+        "its inductances were still changing from one pass to the next",
+        Code.reach_other,
+    )
 
 
 def saturated(i_sat: float, i_d: float, i_q: float) -> float:

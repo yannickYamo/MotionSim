@@ -3,16 +3,31 @@
 // for one thing. The supply is the control supply on every product: its rails off the bus, never
 // the battery or the pack. A drive: the power budget its source (the battery or the mains), the
 // front end its own block between the budget and the switch (on the mains), the switch its inverter
-// and the DC link it switches, the supply its control supplies. A unit: the power switch its stages
-// on the board, the supply its control supply alone; its battery is the budget's, and the array and
-// the rack are lit by no block. The control has no part of its own: its door lights nothing and
-// opens its block.
+// and the DC link it switches, the supply its control supplies. A unit: each stage on the board its
+// own block (the array's stage, the chargers, the battery's stage, the inverter, the 12 V side), its
+// battery where the pack enters the board and its bus the DC link; the array and the rack are lit by
+// no block. The control has no part of its own: its door lights
+// nothing and opens its block.
 
 import { buildScene } from "./scene";
 import type { SceneInput, SceneModel } from "./scene";
 import type { DoorState } from "./input";
 
 const ORDER = ["budget", "front_end", "switch", "motor", "supply", "controller", "control"] as const;
+const UNIT_ORDER = [
+  "solar",
+  "battery",
+  "charger",
+  "dcdc",
+  "bus",
+  "inverter",
+  "output",
+  "aux",
+  "controller",
+  "control",
+] as const;
+/** The blocks that are the design's own: their chips stand with or without a part to light. */
+const OWN = ["budget", "control", "battery", "bus", "output"];
 
 /** The block each of a drive's parts is set up in. */
 export const BLOCK_OF_PART: Record<string, string> = {
@@ -29,35 +44,30 @@ export const BLOCK_OF_PART: Record<string, string> = {
  *  switch it serves, its checks said by the power budget's door ("the bus and its DC link hold"). */
 const JUDGED_IN: Record<string, string> = { ...BLOCK_OF_PART, link: "budget" };
 
-/** The block a unit's part is lit by on the drawing: its stages the power switch, its control
- *  supply the supply. The battery is drawn off the board: the budget's, as its row says. */
+/** The block a unit's part is lit by on the drawing: each stage on the board its own. */
 const UNIT_LIT: Record<string, string> = {
-  solar: "switch",
-  charger: "switch",
-  boost: "switch",
-  inverter: "switch",
-  aux: "supply",
+  solar: "solar",
+  charger: "charger",
+  boost: "dcdc",
+  inverter: "inverter",
+  aux: "aux",
   control: "controller",
 };
 
-/** The block a unit's stage is judged in, as its panel row judges it (the battery in the budget). */
+/** The block a unit's stage is judged in, as its panel row judges it. */
 export const BLOCK_OF_STAGE: Record<string, string> = {
-  solar: "switch",
-  charger: "switch",
-  boost: "switch",
-  inverter: "switch",
-  loads: "switch",
-  resistor: "switch",
-  pack: "budget",
-  aux: "supply",
+  ...UNIT_LIT,
+  loads: "output",
+  resistor: "bus",
+  pack: "battery",
 };
 
 /** The scene with its doors as blocks: each block lights the groups of its parts. A unit's block
  *  lights only its parts on the board: the array and the chargers' posts are the product's own. */
 export function asBlocks(scene: SceneModel, unit = false): SceneModel {
-  const map = unit ? UNIT_LIT : BLOCK_OF_PART;
+  const [map, order] = unit ? [UNIT_LIT, UNIT_ORDER] : [BLOCK_OF_PART, ORDER];
   const doorGroups: Record<string, string[]> = {};
-  for (const block of ORDER) doorGroups[block] = [];
+  for (const block of order) doorGroups[block] = [];
   for (const [part, groups] of Object.entries(scene.doorGroups)) {
     const block = map[part];
     const own = unit ? groups.filter((g) => scene.boardGroups.includes(g)) : groups;
@@ -65,8 +75,7 @@ export function asBlocks(scene: SceneModel, unit = false): SceneModel {
   }
   const groupDoor: Record<string, string> = {};
   for (const [block, groups] of Object.entries(doorGroups)) for (const g of groups) groupDoor[g] = block;
-  // The budget and the control are the design's own: their chips stand with no part to light.
-  const doors = ORDER.filter((b) => b === "budget" || b === "control" || doorGroups[b].length > 0);
+  const doors = order.filter((b) => OWN.includes(b) || doorGroups[b].length > 0);
   return { ...scene, doors, doorGroups, groupDoor };
 }
 

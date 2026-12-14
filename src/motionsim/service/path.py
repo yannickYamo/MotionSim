@@ -228,8 +228,9 @@ def _front(data: dict, ws: Workspace) -> tuple[dict | None, float, float | None]
     return stage, capacitor_["slow"] or 0.0, capacitor_["capacitance"]
 
 
-def path(data: dict, ws: Workspace) -> dict:
-    """The power path of the drive the request describes, its link's parts judged."""
+def path(data: dict, ws: Workspace, builds: bool = False) -> dict:
+    """The power path of the drive the request describes, its link's parts judged. `builds`: with
+    each switching rail of the control supplies, the builds its power stage could have."""
     from motionsim.drivers import at_speed_and_torque
 
     motor = _motor(data["motor"])
@@ -275,7 +276,7 @@ def path(data: dict, ws: Workspace) -> dict:
     blocks = link.judged(src, c, parts)
     closer = next((b for b in blocks if b.id == "contactor"), None)
     bus = _Bus(_sagged(data, op.v_dc, src), closer, c if src.kind == "mains" else 0.0)
-    aux_stage, aux_assumed = _aux(device, op, at, src, data, bus)
+    aux_stage, aux_assumed = _aux(device, op, at, src, (data, ws, builds), bus)
     assumed += aux_assumed
     link_level = max([b.level for b in blocks] + [bank.level])
     worst = max([link_level, guard.Level[aux_stage["level"]]] + ([guard.Level[front["level"]]] if front else []))
@@ -408,8 +409,11 @@ def _held_on(op, found) -> float:
     return share / f_out if f_out > 0 else math.inf
 
 
-def _aux(device, op, found, src: link.Source, data: dict, bus: _Bus) -> tuple[dict, list[str]]:
-    """The supplies of the drive's control side, from the bus, judged."""
+def _aux(device, op, found, src: link.Source, asked: tuple[dict, Workspace, bool], bus: _Bus) -> tuple[dict, list[str]]:
+    """The supplies of the drive's control side, from the bus, judged. A rail's part may be one the
+    workspace holds by name; where the builds are asked for, each switching rail carries those
+    its power stage could have beside the one taken."""
+    data, ws, builds = asked
     v_low = bus.v_low
     # A relay on the mains is held by the drive's own supplies; a pack's contactor by its management.
     coil = aux.RELAY_COIL if bus.closer and src.kind == "mains" else 0.0
@@ -431,9 +435,18 @@ def _aux(device, op, found, src: link.Source, data: dict, bus: _Bus) -> tuple[di
         aux.kind_of(device), (device.ratings.i_nominal or 0.0) if device.package.topology.positions > 1 else 0.0, q_g, v_on, v_off, op.f_sw, positions,
         max(positions // 2, 1), duty, _held_on(op, found), lo, hi, coil=coil, store=bus.store,
     )  # fmt: skip
-    t = aux.tree(d, entered=aux.entered(data.get("supplies")))
+    how = aux.entered(data.get("supplies"), ws.device)
+    t = aux.tree(d, entered=how)
     assumed = list(t.assumed) + (["the gate charge, from the part's class"] if guessed else [])
-    return supplies_of(t), assumed
+    stage = supplies_of(t)
+    if builds:
+        from motionsim.power import auxparts
+
+        beside = auxparts.builds(lambda h: aux.tree(d, entered=h), how, t)
+        for rail in stage["rails"]:
+            if rail["id"] in beside:
+                rail["builds"] = [b | {"level": LEVEL_WORD[b["level"]]} for b in beside[rail["id"]]]
+    return stage, assumed
 
 
 def supplies_of(t: aux.Tree) -> dict:
@@ -448,6 +461,7 @@ def supplies_of(t: aux.Tree) -> dict:
          "beside": [{"id": c.id, "name": c.name, "loss": c.loss, "volume": c.volume, "said": c.said, "taken": c.taken, "proposed": c.proposed, "score": c.score, "passes": c.passes, "parts": c.parts}
                     for c in r.beside]}
         | ({"own": True} if r.own is not None else {})
+        | ({"stage": r.stage} if r.stage is not None else {})
         for r in t.rails
     ]  # fmt: skip
     return {"id": "aux", "name": "Control supplies", "said": t.why, "gate": t.gate, "loss": t.loss,
