@@ -1,6 +1,6 @@
 # MotionSim
 
-**The open-source digital lab for power electronics.** From idea to PCB, design, simulate and optimize motor drives and power converters with AI-assisted engineering, interactive digital twins and virtual experiments.
+**MotionSim is an open-source simulator for motor drives and power converters.** You can compare components, estimate losses and temperatures under load, and test control algorithms before building hardware.
 
 [![ci](https://github.com/yannickYamo/MotionSim/actions/workflows/ci.yml/badge.svg)](https://github.com/yannickYamo/MotionSim/actions/workflows/ci.yml)
 
@@ -63,9 +63,9 @@ From the answer, open the control lab on the scheme chosen for the application, 
 
 *A 1200 V SiC module, an eight-pole interior-magnet motor, an 800 V battery: can it drive an electric car, and what is the best way to control it?* The part is made up; every figure and graph below is the tool's own.
 
-**1. The verdict.** Passes. At 4500 rpm and 156 N·m the six switches lose 325 W, 200 W of it in switching. The hottest junction is 80 °C, at standstill, and the part would carry 2.14 times this load.
+**1. The verdict.** The design passes. At 4,500 rpm and 156 N·m, the six switches dissipate 325 W, including 200 W in switching losses. The hottest junction is 80 °C, at standstill, and the part would carry 2.14 times this load.
 
-**2. The drive cycle.** Town, main road, a hill, and town again. The Motion tab under the verdict follows the junction through all of it, 74 °C at its peak with the worst swing marked, and braking puts 3.74 MJ back in the battery. Press the graph and it opens full screen.
+**2. The drive cycle.** The route runs through town, along a main road, up a hill and back through town. The Motion tab plots junction temperature, which peaks at 74 °C, and marks the largest temperature swing. Regenerative braking returns 3.74 MJ to the battery. Select the graph to open it full screen.
 
 ![The junction temperature full screen: sixteen minutes of town, main road, a hill and town again, the start and the worst swing marked](https://raw.githubusercontent.com/yannickYamo/MotionSim/main/docs/images/motion.png)
 
