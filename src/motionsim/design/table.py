@@ -69,7 +69,7 @@ def outcome_said(result: dict) -> str:
         return outcome.capitalize()
     # The part the outcome is of: the one followed where it passes, or the first that does.
     passing = [x for x in result.get("verdict", {}).get("candidates", []) if x.get("level") in ("ok", "caution")]
-    part = next((x for x in passing if x.get("id") == result.get("followed")), passing[0] if passing else {})
+    part: dict = next((x for x in passing if x.get("id") == result.get("followed")), passing[0] if passing else {})
     motion = (result.get("motion") or {}).get("checks") or []
     front = ((result.get("front_end") or {}).get("result") or {}).get("checks") or []
     own = list(part.get("checks") or []) + [c for c in front if c.get("level") == "caution"]

@@ -207,7 +207,8 @@ jobs:
           "$RUNNER_TEMP/audit/bin/pip" install ".[all]"
       - run: pip install pip-audit
       # The package itself is skipped (it is the thing being built); everything it pulls in is checked.
-      - run: pip-audit --path "$("$RUNNER_TEMP/audit/bin/python" -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])')"
+      # Pillow 13.0.0 carries CVE-2026-137940 and no release has the fix yet: listed here until one does.
+      - run: pip-audit --ignore-vuln CVE-2026-137940 --path "$("$RUNNER_TEMP/audit/bin/python" -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])')"
 
   page:
     runs-on: ubuntu-latest

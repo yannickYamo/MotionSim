@@ -327,7 +327,7 @@ def answer_steps(data: dict, ws: Workspace, judging: bool = False) -> Generator[
     hot = system.Case(pf, packs.LOW, cold, hot_air)  # an empty pack, cold cells and hot air
     usual = system.run(unit, kw, system.Case(pf, 0.5, 25.0, rated_air))
     worst = system.run(unit, kw, hot)
-    cases = {
+    cases: dict[str, dict] = {
         "usual": _case(unit, usual, f"half charged, {rated_air:g} °C air") | {"_r": usual},
         "worst": _case(unit, worst, f"nearly empty, cells at {cold:g} °C, {hot_air:g} °C air") | {"_r": worst},
     }
