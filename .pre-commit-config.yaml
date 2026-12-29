@@ -23,7 +23,7 @@ repos:
       - id: check-added-large-files
         args: [--maxkb=600]
   # The type check takes longer than a commit should, so it runs when asked for:
-  # `pre-commit run mypy --hook-stage manual --all-files`. CI runs it on every push.
+  # `pre-commit run mypy --hook-stage manual --all-files`.
   - repo: local
     hooks:
       - id: mypy

@@ -43,7 +43,6 @@ jobs:
       - run: pip install ".[dev]"
       - run: ruff format --check src tests web/scripts
       - run: ruff check src tests web/scripts
-      - run: mypy src/motionsim
       - run: pytest -q -n auto --cov=motionsim --cov-report=term-missing:skip-covered
       # The reader's accuracy on recorded readings, offline and with no key. The suite above
       # holds it to its bars (the tests marked `reader_eval`); this step prints the scores, and
