@@ -127,9 +127,10 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  # The wheel as a user gets it, installed on its own with no extra, on Linux, Windows and
-  # macOS: the commands of the README, output sent to a file (where a terminal's own
-  # character set, not UTF-8, once refused the ohm and minus signs), and the quick tests.
+  # The wheel as a user gets it, installed on its own with no extra, on Linux and Windows:
+  # the commands of the README, output sent to a file (where a terminal's own character
+  # set, not UTF-8, once refused the ohm and minus signs), and the quick tests. macOS has
+  # the whole suite in the engine job above.
   smoke:
     name: smoke (${{ matrix.os }}, Python ${{ matrix.python }})
     needs: package
@@ -146,7 +147,6 @@ jobs:
           - { os: ubuntu-latest, python: "3.13" }
           - { os: windows-latest, python: "3.11" }
           - { os: windows-latest, python: "3.13" }
-          - { os: macos-latest, python: "3.13" }
     defaults:
       run:
         shell: bash
